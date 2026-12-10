@@ -13,6 +13,8 @@ export const MEANS = [
   ['電鋸', 'Chainsaw'], ['腳踏車', 'Bicycle'], ['熱水', 'Boiling water'], ['結他弦', 'Guitar string'], ['毛巾', 'Towel'], ['花盆', 'Flower pot'],
   ['毒菇', 'Toxic mushroom'], ['斧頭', 'Axe'], ['匕首', 'Dagger'], ['鉛筆', 'Pencil'], ['高爾夫球棍', 'Golf club'], ['玻璃碎', 'Broken glass'],
   ['滅火筒', 'Fire extinguisher'], ['炭爐', 'Charcoal stove'], ['魚絲', 'Fishing line'], ['車', 'Car'],
+  ['皮帶', 'Belt'], ['燭台', 'Candlestick'], ['乾冰', 'Dry ice'], ['電熨斗', 'Clothes iron'], ['保齡球', 'Bowling ball'], ['十字弓', 'Crossbow'],
+  ['蜂蜜', 'Honey'], ['電風扇', 'Electric fan'],
 ];
 export const CLUES = [
   ['口紅', 'Lipstick'], ['手錶', 'Watch'], ['戒指', 'Ring'], ['眼鏡', 'Glasses'], ['頭髮', 'Hair'], ['指紋', 'Fingerprint'],
