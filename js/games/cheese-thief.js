@@ -1,9 +1,9 @@
 import { tx, shuffle, randInt, ucfirst } from '../util.js';
 import { nightTrack, pickSeats } from './night-ui.js';
 
-const DICE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+export const DICE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
-const R = {
+export const R = {
   thief: { name: tx('芝士大盜', 'Cheese Thief'), team: 'evil', emoji: '🧀', desc: tx('醒來時一定要偷走芝士。不要被大家投中。', 'When you wake you must steal the cheese. Avoid getting the most votes.') },
   sleepy: { name: tx('貪睡鼠', 'Sleepyhead'), team: 'good', emoji: '😴', desc: tx('如果獨自醒來，可以偷看另一位玩家的骰子。投中芝士大盜即獲勝。', 'If you wake alone you may peek at one other die. Vote out the Cheese Thief to win.') },
   fall: { name: tx('背鍋鼠', 'Fall Mouse'), team: 'neutral', emoji: '🙈', desc: tx('和貪睡鼠一樣行動，但你要令自己得到最高票才獲勝（獨贏）。', 'Acts like a Sleepyhead, but you win alone if you get the most votes.') },
@@ -218,7 +218,7 @@ export default {
   },
 };
 
-const RESULT = {
+export const RESULT = {
   good: tx('芝士大盜被抓到了，貪睡鼠勝利！', 'The Cheese Thief was caught. The Sleepyheads win!'),
   evil: tx('芝士大盜逃脫了，芝士大盜和共犯勝利！', 'The Cheese Thief got away. The thief and the Followers win!'),
   neutral: tx('背鍋鼠得到最高票，背鍋鼠獨自勝利！', 'The Fall Mouse got the most votes and wins alone!'),

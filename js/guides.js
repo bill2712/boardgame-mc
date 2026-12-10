@@ -79,7 +79,7 @@ export const GUIDES = [
       { min: 5, max: 6, note: tx('最多遊戲適用的人數。可以開始玩有隱藏身份的推理遊戲。', 'The sweet spot for most games. Hidden-role deduction games start to work well.') },
       { min: 7, max: 8, note: tx('陣營推理遊戲的黃金人數，好人和壞人的比例最平衡。', 'The golden range for team deduction games, with the best balance of good and evil.') },
       { min: 9, max: 12, note: tx('大型聚會可以玩狼人殺、殺手遊戲，或者分隊對戰的派對遊戲。', 'Big parties can play Werewolf or Mafia, or split into teams for party games.') },
-      { min: 13, max: 20, note: tx('人數很多時，分隊遊戲最容易讓所有人一起參與。', 'With a crowd, team games keep everyone involved.') },
+      { min: 13, max: 20, note: tx('人數很多時，分隊遊戲或手機房間（最多 20 人，可以一局接一局）最容易讓所有人一起參與。', 'With a crowd, team games or a phone room (up to 20 players, round after round) keep everyone involved.') },
     ],
     sections: [
       {

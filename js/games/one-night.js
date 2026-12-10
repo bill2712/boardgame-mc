@@ -1,7 +1,7 @@
 import { tx, shuffle, ucfirst } from '../util.js';
 import { nightTrack, pickSeats } from './night-ui.js';
 
-const ROLES = [
+export const ROLES = [
   { id: 'doppelganger', emoji: '👻', name: tx('化身幽靈', 'Doppelgänger'), team: 'neutral', max: 1, desc: tx('查看一位玩家的卡並變成該角色。', 'Looks at another card and becomes that role.') },
   { id: 'werewolf', emoji: '🐺', name: tx('狼人', 'Werewolf'), team: 'evil', max: 2, desc: tx('互相確認；只有一隻狼人時可以看中間一張卡。', 'See each other; a lone wolf may view one center card.') },
   { id: 'minion', emoji: '😈', name: tx('爪牙', 'Minion'), team: 'evil', max: 1, desc: tx('知道誰是狼人，幫狼人獲勝。', 'Knows the werewolves and helps them win.') },
@@ -16,7 +16,7 @@ const ROLES = [
   { id: 'tanner', emoji: '🧵', name: tx('皮匠', 'Tanner'), team: 'neutral', max: 1, desc: tx('想死：被投死就獨贏。', 'Hates his job: wins only if he dies.') },
 ];
 
-const BY_ID = Object.fromEntries(ROLES.map((r) => [r.id, r]));
+export const BY_ID = Object.fromEntries(ROLES.map((r) => [r.id, r]));
 
 /**
  * Who wins, from the cards players hold at the end and the seats that died.
@@ -36,6 +36,16 @@ export function onuwWinner(final, dead) {
   if (final.includes('minion') && !deadRoles.includes('minion')) return { winner: 'evil', why: 'minion' };
   return { winner: null, why: 'nobody' };
 }
+
+export const ONUW_LINES = {
+  wolfDied: tx('有狼人死了，村民陣營勝利！', 'A werewolf died. The village wins!'),
+  wolfAndTanner: tx('有狼人死了，村民陣營勝利！皮匠也死了，皮匠同樣勝利！', 'A werewolf died, so the village wins! The Tanner died too, so the Tanner also wins!'),
+  tanner: tx('皮匠死了，皮匠獨自勝利！', 'The Tanner died. The Tanner wins alone!'),
+  wolvesLive: tx('沒有狼人死，狼人陣營勝利！', 'No werewolf died. The werewolves win!'),
+  noWolvesNoDeath: tx('玩家之中沒有狼人，而且沒有人死，村民陣營勝利！', 'No player was a werewolf and nobody died. The village wins!'),
+  minion: tx('玩家之中沒有狼人，但有人死了，爪牙勝利！', 'No player was a werewolf, but someone died. The Minion wins!'),
+  nobody: tx('玩家之中沒有狼人，但有人死了，所有人都輸了！', 'No player was a werewolf, but someone died. Everyone loses!'),
+};
 
 // Order in which extra cards are added for bigger groups.
 const ADD_ORDER = ['villager', 'insomniac', 'drunk', 'minion', 'mason', 'mason', 'tanner', 'hunter', 'villager', 'villager', 'doppelganger'];
@@ -375,16 +385,7 @@ export default {
       await ctx.say(dead.length
         ? tx(`翻開所有卡牌！${ctx.seats(dead).zh}死亡。`, `Flip all the cards! ${ucfirst(ctx.seats(dead).en)} died.`)
         : tx('翻開所有卡牌！今晚沒有人死亡。', 'Flip all the cards! Nobody died.'));
-      const LINES = {
-        wolfDied: tx('有狼人死了，村民陣營勝利！', 'A werewolf died. The village wins!'),
-        wolfAndTanner: tx('有狼人死了，村民陣營勝利！皮匠也死了，皮匠同樣勝利！', 'A werewolf died, so the village wins! The Tanner died too, so the Tanner also wins!'),
-        tanner: tx('皮匠死了，皮匠獨自勝利！', 'The Tanner died. The Tanner wins alone!'),
-        wolvesLive: tx('沒有狼人死，狼人陣營勝利！', 'No werewolf died. The werewolves win!'),
-        noWolvesNoDeath: tx('玩家之中沒有狼人，而且沒有人死，村民陣營勝利！', 'No player was a werewolf and nobody died. The village wins!'),
-        minion: tx('玩家之中沒有狼人，但有人死了，爪牙勝利！', 'No player was a werewolf, but someone died. The Minion wins!'),
-        nobody: tx('玩家之中沒有狼人，但有人死了，所有人都輸了！', 'No player was a werewolf, but someone died. Everyone loses!'),
-      };
-      await ctx.say(LINES[why]);
+      await ctx.say(ONUW_LINES[why]);
     }
   },
 };

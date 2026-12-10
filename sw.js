@@ -1,5 +1,5 @@
 // Offline support: network first, cache as fallback, so updates show up right away.
-const CACHE = 'bgmc-v6';
+const CACHE = 'bgmc-v8';
 const FILES = [
   './',
   'index.html',
@@ -43,6 +43,26 @@ const FILES = [
   'js/games/fishbowl.js',
   'js/games/picker.js',
   'js/games/night-ui.js',
+  'js/room/ui.js',
+  'js/room/net.js',
+  'js/room/host.js',
+  'js/room/runtime.js',
+  'js/room/games/common.js',
+  'js/room/games/onuw.js',
+  'js/room/games/cheese.js',
+  'js/games/room-only.js',
+  'js/room/widgets.js',
+  'js/room/games/deception.js',
+  'js/room/games/endless.js',
+  'js/room/games/index.js',
+  'js/room/games/night.js',
+  'js/room/games/party.js',
+  'js/room/games/prompts.js',
+  'js/room/games/teams.js',
+  'js/room/games/wordgames.js',
+  'js/room/games/wordplay.js',
+  'js/vendor/peerjs.min.js',
+  'js/vendor/qrcode.js',
 ];
 
 self.addEventListener('install', (e) => {

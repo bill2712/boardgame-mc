@@ -1,0 +1,103 @@
+// Games that are played only as phone rooms (everyone answers on their own phone).
+// The single-device page shows the rules and a button to open a room.
+
+import { tx } from '../util.js';
+
+function roomOnly({ id, emoji, name, tagline, min = 2, def = 8, time = '15+', rules }) {
+  return {
+    id, emoji, name, tagline, roomOnly: true,
+    players: { min, max: 20, default: def },
+    time,
+    rules,
+    roles: [],
+    options: [],
+    defaults() { return { roles: {} }; },
+    deck() { return []; },
+    check(s) { return { errors: [], warnings: [], summary: tx(`${s.n} 位玩家，每人一部手機`, `${s.n} players, one phone each`) }; },
+    async run(ctx) {
+      await ctx.say(tx('這個遊戲要每人用自己的手機玩。請按「開房間」，其他人用 PIN 加入。', 'This game is played on everyone\'s phone. Tap "Open a room" and the others join with the PIN.'));
+    },
+  };
+}
+
+const ENDLESS = tx('一直玩下去，房主按「🏁 結算」就會顯示總分和冠軍。', 'Rounds keep coming until the host taps "🏁 Finish" to show the final scores.');
+
+export const ROOM_ONLY_GAMES = [
+  roomOnly({
+    id: 'draw-guess', emoji: '🖌️', min: 3, def: 6, name: tx('你畫我猜', 'Draw & Guess'), tagline: tx('在手機上畫，大家在自己手機看畫和搶答', 'Draw on your phone; everyone watches and races to guess'),
+    rules: {
+      zh: ['每回合輪到一人做畫家，從三個詞語中選一個。', '畫家在手機上畫畫，其他人的手機會即時看到畫作。不可以寫字。', '其他人在手機輸入答案，可以猜很多次。越早猜中分數越高（5、4、3、2、1 分），畫家每有一人猜中得 1 分。', ENDLESS.zh],
+      en: ['Each round one player is the artist and picks one of three words.', "The artist draws on their phone and everyone else sees it live on theirs. No letters.", 'Everyone else types guesses, as many as they like. Earlier correct guesses score more (5, 4, 3, 2, 1); the artist scores 1 per correct guesser.', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'most-likely', emoji: '👉', min: 3, def: 8, name: tx('誰最有可能', 'Most Likely To'), tagline: tx('「誰最有可能遲到？」大家秘密投票，猜中大多數就得分', '"Who is most likely to be late?" Vote secretly and match the group'),
+    rules: {
+      zh: ['每回合出現一條「誰最有可能……」的題目。', '每人在手機秘密投票選一位玩家，可以選自己。', '公布結果：得票最多的人會在畫面顯示，所有投給他們的人各得 1 分。', ENDLESS.zh],
+      en: ['Each round shows a "Who is most likely to…" question.', 'Everyone secretly votes for one player on their phone, themselves included.', 'The most-voted player is revealed, and everyone who voted for them scores 1.', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'herd', emoji: '🐑', min: 3, def: 8, name: tx('心有靈犀', 'Herd Mind'), tagline: tx('寫出大多數人會寫的答案，和大家想法一致就得分', 'Write what everyone else will write and score with the herd'),
+    rules: {
+      zh: ['每回合有一條開放問題，例如「說出一種水果」。', '每人在手機輸入答案。', '答案相同（大小寫、空格不計）的人歸為一群；人數最多、而且不平手的那一群每人得 1 分。', ENDLESS.zh],
+      en: ['Each round asks an open question such as "Name a fruit".', 'Everyone types an answer on their phone.', 'Matching answers (ignoring case and spaces) form a herd; everyone in the single biggest herd scores 1. Ties score nothing.', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'would-rather', emoji: '⚖️', min: 2, def: 8, name: tx('二選一', 'Would You Rather'), tagline: tx('兩個選擇選一個，和大多數人同一邊得分', 'Pick one of two, side with the majority to score'),
+    rules: {
+      zh: ['每回合出現兩個選擇，例如「可以飛」還是「可以隱形」。', '每人在手機秘密選一邊。', '公布每一邊有誰；人數較多那一邊每人得 1 分，平手沒有分。', '玩完可以聊聊為甚麼這樣選，這才是最好玩的部分！', ENDLESS.zh],
+      en: ['Each round shows two options, such as "fly" or "be invisible".', 'Everyone secretly picks a side on their phone.', 'Both sides are revealed with names; the bigger side scores 1 each. A tie scores nothing.', 'Talk about why you chose it: that is the best part!', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'two-truths', emoji: '🤥', min: 3, def: 6, name: tx('兩真一假', 'Two Truths and a Lie'), tagline: tx('說三件關於自己的事，大家猜哪一句是假', 'Share three facts about yourself; the others spot the lie'),
+    rules: {
+      zh: ['每回合輪到一人，在手機寫三句關於自己的事：兩句真、一句假，並標記哪一句是假。', '三句話會顯示在所有手機上。大家可以向這位玩家提問。', '其他人在手機選出謊話：猜中得 1 分；每騙到一人，說故事的人得 1 分。', ENDLESS.zh],
+      en: ['Each round one player writes three things about themselves on their phone, two true and one false, and marks the lie.', 'The three statements appear on every phone. Ask them questions.', 'Everyone picks the lie: a correct guess scores 1, and the storyteller scores 1 for each player fooled.', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'truth-dare', emoji: '🔥', min: 2, def: 6, name: tx('真心話大冒險', 'Truth or Dare'), tagline: tx('隨機抽中一人，選真心話還是大冒險', 'A random player chooses truth or dare'),
+    rules: {
+      zh: ['每回合隨機抽中一位玩家（不會連續兩次抽中同一人）。', '被抽中的人在手機選「真心話」或「大冒險」，題目會顯示在所有手機上。', '完成後按「完成」得 1 分；也可以按「放棄」。', '題目都是適合朋友聚會的輕鬆內容，可以隨時跳過。', ENDLESS.zh],
+      en: ['Each round picks a random player (never the same one twice in a row).', 'They choose Truth or Dare on their phone, and the prompt appears on every phone.', 'Tap "Done" to score 1, or chicken out.', 'Prompts are light-hearted and party-friendly; skip any time.', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'reaction', emoji: '⚡', min: 2, def: 8, name: tx('快手反應王', 'Reaction Race'), tagline: tx('畫面變綠就按！看誰的反應最快', 'Tap the moment it turns green. Who is fastest?'),
+    rules: {
+      zh: ['所有手機同時顯示紅色畫面。', '過了隨機的幾秒，畫面會變綠色，立刻按！', '最快的三人得 3、2、1 分；變綠之前就按的人扣 1 分。', '每部手機量度自己的反應時間，網絡速度不影響結果。', ENDLESS.zh],
+      en: ['Every phone shows a red screen.', 'After a random few seconds it turns green. Tap at once!', 'The three fastest score 3, 2 and 1; tapping before green costs 1 point.', 'Each phone times its own reaction, so network speed does not matter.', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'lowest', emoji: '🔢', min: 3, def: 8, name: tx('最小唯一數字', 'Lowest Unique Number'), tagline: tx('選一個最小、而且沒有人重複的數字', 'Pick the lowest number that nobody else picks'),
+    rules: {
+      zh: ['每人在手機秘密選一個數字（1 至玩家人數加 5）。', '公布後，沒有人重複的數字之中最小的那個勝出，得 2 分。', '選 1 很誘人，但很多人也會這樣想……', ENDLESS.zh],
+      en: ['Everyone secretly picks a number (1 to the number of players plus 5).', 'The lowest number that only one player chose wins 2 points.', 'Picking 1 is tempting, but so does everyone else...', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'rps', emoji: '✊', min: 2, def: 10, name: tx('剪刀石頭布大逃殺', 'Rock Paper Scissors Royale'), tagline: tx('所有人同時出拳，一直淘汰到最後一人', 'Everyone throws at once until one player is left'),
+    rules: {
+      zh: ['所有人同時在手機出剪刀、石頭或布。', '只出現兩種手勢時，輸的一方全部出局。', '三種手勢都出現時，人數最少的那種手勢出局；如果最少的有兩種一樣多，就重新出拳。', '最後生還的一人得 3 分，然後開始新的一場。', ENDLESS.zh],
+      en: ['Everyone throws rock, paper or scissors on their phone at the same time.', 'With two shapes, everyone on the losing shape is out.', 'With all three, the least-thrown shape is out; if two shapes tie for least, throw again.', 'The last player standing scores 3, then a new battle starts.', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'liars-dice', emoji: '🎲', min: 2, def: 6, name: tx('大話骰', "Liar's Dice"), tagline: tx('每人五粒骰只有自己看到，叫骰、開骰，被揭穿就罰', 'Five secret dice each. Bid, bluff, call, and the loser takes a penalty'),
+    rules: {
+      zh: ['每人有 5 粒骰，只在自己手機看到。', '輪流叫「全場最少有幾多粒某點數」，例如「7 個 4 點」。下一位要叫更多粒，或同樣粒數但更大點數（1 點最大）。', '覺得上一手是吹牛就按「開」。數一數全場的骰：夠數就是開的人輸，不夠就是叫的人輸。', '預設 1 點是萬能，可以當任何點數；叫 1 點時就不算萬能。', '輸的人罰 1 分並開始下一局。結算時罰分最少的人勝出。'],
+      en: ['Everyone has 5 dice, visible only on their own phone.', 'Take turns bidding how many of a face are on the whole table, e.g. "seven 4s". The next bid needs more dice, or the same number of a higher face (1 is highest).', 'Think it is a bluff? Call it. Count every die: if there are enough, the caller loses; otherwise the bidder loses.', 'By default 1s are wild and count as any face, except when 1s were bid.', 'The loser takes a penalty point and starts the next round. Fewest penalties at the end wins.'],
+    },
+  }),
+  roomOnly({
+    id: 'number-bomb', emoji: '💣', min: 2, def: 8, name: tx('數字炸彈', 'Number Bomb'), tagline: tx('炸彈藏在 1 至 100 之間，輪流猜，踩中就爆', 'A bomb hides between 1 and 100. Take turns guessing; hit it and boom'),
+    rules: {
+      zh: ['房主手機秘密選一個炸彈數字。', '輪流在手機輸入範圍內的數字；沒有爆的話，範圍會縮小到那個數字為止。', '踩中炸彈的人罰 1 分，然後開始新的炸彈。', '結算時罰分最少的人勝出。'],
+      en: ['The host phone secretly picks a bomb number.', 'Take turns typing a number inside the range; if it is safe, the range shrinks to it.', 'Whoever hits the bomb takes a penalty, then a new bomb is set.', 'Fewest penalties at the end wins.'],
+    },
+  }),
+];
