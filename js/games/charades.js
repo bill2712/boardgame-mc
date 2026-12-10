@@ -11,15 +11,15 @@ export default {
   id: 'charades',
   emoji: '🎭',
   name: tx('比手畫腳', 'Charades'),
-  tagline: tx('分隊鬥快估詞：做動作、形容或者畫畫', 'Team guessing race: act, describe or draw'),
+  tagline: tx('分隊比快猜詞：做動作、形容或者畫畫', 'Team guessing race: act, describe or draw'),
   players: { min: 2, max: 30, default: 8 },
   time: '15',
   category: 'party',
   rules: {
     zh: [
-      '分成兩隊或以上。每回合一隊派一位表演者拿手機，隊友負責估。',
+      '分成兩隊或以上。每回合一隊派一位表演者拿手機，隊友負責猜。',
       '表演者按模式提示隊友：做動作、用說話形容，或者畫出來。',
-      '估中按 ✅，太難可以按 ⏭ 跳過。時間到換下一隊。',
+      '猜中按 ✅，太難可以按 ⏭ 跳過。時間到換下一隊。',
       '全部回合完結，分數最高的隊伍勝利。',
     ],
     en: [
@@ -107,12 +107,12 @@ export default {
             wordEl,
             h('div', { class: 'ch-actions' },
               h('button', { class: 'btn big', onclick: () => { ctx.sfx('tick'); word = draw(); show(); } }, ctx.L(tx('⏭ 跳過', '⏭ Skip'))),
-              h('button', { class: 'btn big good', onclick: () => { ok++; countEl.textContent = `✅ ${ok}`; ctx.sfx('chime'); ctx.vibrate(40); word = draw(); show(); } }, ctx.L(tx('✅ 估中', '✅ Got it')))),
+              h('button', { class: 'btn big good', onclick: () => { ok++; countEl.textContent = `✅ ${ok}`; ctx.sfx('chime'); ctx.vibrate(40); word = draw(); show(); } }, ctx.L(tx('✅ 猜中', '✅ Got it')))),
           );
         });
         scores[t] += got;
         paintScores(t);
-        await ctx.say(tx(`時間到！第 ${t + 1} 隊估中 ${got} 個，總分 ${scores[t]} 分。`, `Time's up! Team ${t + 1} got ${got}, for ${scores[t]} points in total.`));
+        await ctx.say(tx(`時間到！第 ${t + 1} 隊猜中 ${got} 個，總分 ${scores[t]} 分。`, `Time's up! Team ${t + 1} got ${got}, for ${scores[t]} points in total.`));
       }
     }
     const best = Math.max(...scores);

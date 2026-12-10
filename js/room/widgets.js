@@ -276,7 +276,7 @@ export function renderExtraPanel(p, ctx) {
     paint();
     const step = (d) => h('button', { class: 'btn small', onclick: () => { q = Math.max(p.minQ, Math.min(p.maxQ, q + d)); paint(); } }, d > 0 ? '＋' : '－');
     return h('div', { class: cls }, head(p.title), ...text(p.text),
-      h('div', { class: 'bid-row' }, step(-1), qEl, step(1), h('span', { class: 'muted' }, T('粒', 'dice'))),
+      h('div', { class: 'bid-row' }, step(-1), qEl, step(1), h('span', { class: 'muted' }, T('顆', 'dice'))),
       h('div', { class: 'die-row' }, faces),
       h('div', { class: 'btn-col' }, bidBtn, callBtn));
   }

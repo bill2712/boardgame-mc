@@ -263,7 +263,7 @@ export const liarsDice = engine({
     { id: 'wild', type: 'toggle', label: tx('1 點是萬能（叫 1 點時除外）', 'Ones are wild (unless ones were bid)'), default: true },
     { id: 'bidSec', label: tx('每次叫骰時間', 'Time per bid'), min: 10, max: 60, step: 5, unit: 'sec', default: 25 },
   ],
-  summary: (s, n) => tx(`${n} 位玩家 · 每人 5 粒骰 · 輸的人罰 1 分`, `${n} players · 5 dice each · the loser takes a penalty`),
+  summary: (s, n) => tx(`${n} 位玩家 · 每人 5 顆骰子 · 輸的人罰 1 分`, `${n} players · 5 dice each · the loser takes a penalty`),
   async run(g, setup) {
     const seats = g.range();
     let starter = pick(seats);
@@ -278,7 +278,7 @@ export const liarsDice = engine({
       let i = 0;
       const minQ = Math.max(1, g.n);
       const maxQ = g.n * 5;
-      const show = (who) => g.board({ kind: 'text', emoji: '🎲', title: tx(`輪到 ${g.name(who)}`, `${g.name(who)}'s turn`), big: last ? tx(`${g.name(last.by)} 叫：${last.q} 個 ${DIE[last.f]}`, `${g.name(last.by)} bids ${last.q} × ${DIE[last.f]}`) : tx('還沒有人叫', 'No bid yet'), small: true, sub: tx(`全場共 ${maxQ} 粒骰${setup.opts.wild ? '，1 點是萬能' : ''}`, `${maxQ} dice in play${setup.opts.wild ? ', ones are wild' : ''}`) });
+      const show = (who) => g.board({ kind: 'text', emoji: '🎲', title: tx(`輪到 ${g.name(who)}`, `${g.name(who)}'s turn`), big: last ? tx(`${g.name(last.by)} 叫：${last.q} 個 ${DIE[last.f]}`, `${g.name(last.by)} bids ${last.q} × ${DIE[last.f]}`) : tx('還沒有人叫', 'No bid yet'), small: true, sub: tx(`全場共 ${maxQ} 顆骰子${setup.opts.wild ? '，1 點是萬能' : ''}`, `${maxQ} dice in play${setup.opts.wild ? ', ones are wild' : ''}`) });
       await g.say(tx(`搖骰！由 ${g.name(starter)} 開始叫。`, `Roll! ${g.name(starter)} bids first.`));
       for (; !caller; i++) {
         const who = order[i % order.length];

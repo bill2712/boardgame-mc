@@ -176,10 +176,10 @@ async function nightGame(g, setup, cfg) {
   teamOutcomes(g, (s) => R[role[s]].team, winner);
   g.reveal({
     rows: seats.map((s) => ({ seat: s, name: g.name(s), team: R[role[s]].team, dead: out.includes(s), main: roleText(s) })),
-    winner: winner === 'good' ? tx('😇 好人勝利！', '😇 The good side wins!') : tx(`${R[cfg.killer].emoji} ${R[cfg.killer].name.zh}勝利！`, `${R[cfg.killer].emoji} The ${R[cfg.killer].name.en} win!`),
+    winner: winner === 'good' ? tx('😇 好人勝利！', '😇 The good side wins!') : tx(`${R[cfg.killer].emoji} ${cfg.evilWin.zh}`, `${R[cfg.killer].emoji} ${cfg.evilWin.en}`),
     team: winner,
   });
-  await g.say(winner === 'good' ? tx('好人勝利！', 'The good side wins!') : tx(`${R[cfg.killer].name.zh}勝利！`, `The ${R[cfg.killer].name.en} win!`));
+  await g.say(winner === 'good' ? tx('好人勝利！', 'The good side wins!') : cfg.evilWin);
 }
 
 const commonOpts = [
@@ -208,7 +208,7 @@ export const werewolf = engine({
     if (setup.opts.win === 'side' && sp === n) warnings.push(tx('沒有村民，「屠邊」只看神職。', 'No villagers: "kill a side" only counts the powers.'));
   },
   summary: (s, n) => tx(`${n} 位玩家 · 狼人 ${s.roles.wolf || 0} · 村民 ${Math.max(0, n - Object.values(s.roles).reduce((a, b) => a + (b || 0), 0))}`, `${n} players · ${s.roles.wolf || 0} werewolves · ${Math.max(0, n - Object.values(s.roles).reduce((a, b) => a + (b || 0), 0))} villagers`),
-  run: (g, setup) => nightGame(g, setup, { roles: WW_ROLES, plain: 'villager', killer: 'wolf', seer: 'seer', guard: 'guard', witch: true, hunter: true, idiot: true, win: checkWin }),
+  run: (g, setup) => nightGame(g, setup, { roles: WW_ROLES, plain: 'villager', killer: 'wolf', evilWin: tx('狼人勝利！', 'The werewolves win!'), seer: 'seer', guard: 'guard', witch: true, hunter: true, idiot: true, win: checkWin }),
 });
 
 export const mafia = engine({
@@ -226,5 +226,5 @@ export const mafia = engine({
     if (setup.roles.killer * 2 >= n) warnings.push(tx('殺手太多，好人很難贏。', 'Too many Mafia for the town to win.'));
   },
   summary: (s, n) => tx(`${n} 位玩家 · 殺手 ${s.roles.killer || 0}`, `${n} players · ${s.roles.killer || 0} Mafia`),
-  run: (g, setup) => nightGame(g, setup, { roles: MAFIA_ROLES, plain: 'civilian', killer: 'killer', seer: 'police', guard: 'doctor', witch: false, hunter: false, idiot: false, win: (players) => mafiaWinner(players) }),
+  run: (g, setup) => nightGame(g, setup, { roles: MAFIA_ROLES, plain: 'civilian', killer: 'killer', evilWin: tx('殺手勝利！', 'The Mafia win!'), seer: 'police', guard: 'doctor', witch: false, hunter: false, idiot: false, win: (players) => mafiaWinner(players) }),
 });

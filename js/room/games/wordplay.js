@@ -332,7 +332,7 @@ export const wavelength = engine({
       const ans = await collect(g, {
         seats: [psychic], action: 'clue', sec: setup.opts.clueSec,
         say: tx(`${g.name(psychic)} 是通靈者。看著目標位置，想一個線索。`, `${g.name(psychic)} is the Psychic. Look at the target and think of a clue.`),
-        panel: () => inputPanel({ id: 'clue', title: tx('🔮 你的線索', '🔮 Your clue'), text: tx(`一個東西或概念，令大家估到目標在「${zl} ↔ ${zr}」之間的哪裡。`, `Something that places the target between "${el}" and "${er}".`), placeholder: tx('例如：火鍋', 'e.g. Hot pot'), max: 30, button: tx('送出', 'Send') }),
+        panel: () => inputPanel({ id: 'clue', title: tx('🔮 你的線索', '🔮 Your clue'), text: tx(`一個東西或概念，令大家猜到目標在「${zl} ↔ ${zr}」之間的哪裡。`, `Something that places the target between "${el}" and "${er}".`), placeholder: tx('例如：火鍋', 'e.g. Hot pot'), max: 30, button: tx('送出', 'Send') }),
         validate: (s, d) => String(d.value || '').trim().slice(0, 30) || null, label: tx('線索', 'Clue'),
       });
       const clue = ans.get(psychic) || '…';

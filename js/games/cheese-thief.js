@@ -100,7 +100,7 @@ export default {
       }));
     } else {
       await ctx.say(four
-        ? tx('每人抽一張角色卡，擲兩粒骰子，偷偷查看，然後蓋好骰盅。貪睡鼠請選其中一個點數作為醒來時間。芝士放在桌子中間。',
+        ? tx('每人抽一張角色卡，擲兩顆骰子，偷偷查看，然後蓋好骰盅。貪睡鼠請選其中一個點數作為醒來時間。芝士放在桌子中間。',
           'Everyone take a role card, roll two dice, peek, and cover them. Sleepyheads, pick one of your numbers as your wake-up hour. Put the cheese in the middle.')
         : tx('每人抽一張角色卡，擲骰子，偷偷查看點數，然後蓋好骰盅。芝士放在桌子中間。',
           'Everyone take a role card, roll your die, peek at it, and cover it. Put the cheese in the middle.'));
