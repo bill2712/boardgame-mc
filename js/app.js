@@ -1,6 +1,7 @@
 import { h, fmtTime, pick } from './util.js';
 import { settings, saveSettings, loadSetup, saveSetup, markPlayed, toggleFavorite, loadStats, recordPlay, recordWinner, clearStats } from './settings.js';
 import { statsPage } from './stats.js';
+import { presetCard } from './presets.js';
 import { loadPlays, loadNights } from './history.js';
 import { t, L, N, UI_LANGS } from './i18n.js';
 import { GAMES, gameById, makeSetup, restoreSetup } from './games/index.js';
@@ -336,6 +337,14 @@ function renderSetup(game) {
   const body = h('div', { class: 'setup-body' });
   const startBtn = h('button', { class: 'btn big primary start', onclick: () => startGame(game, setup) }, '▶ ', t('start'));
   const usesSeats = game.id !== 'codenames' && game.id !== 'charades';
+  const presets = presetCard({
+    scope: `game:${game.id}`,
+    current: () => setup,
+    apply: (saved) => { setup = restoreSetup(game, saved); paint(); },
+    detail: (s) => `${s.n} ${t('playersShort')}`,
+    suggest: () => `${setup.n} ${t('playersShort')} ${L(game.name)}`,
+    toast,
+  });
 
   const paint = () => {
     const res = game.check(setup);
@@ -344,6 +353,7 @@ function renderSetup(game) {
     startBtn.disabled = res.errors.length > 0;
 
     body.replaceChildren(
+      presets,
       h('section', { class: 'card-sec players-sec' },
         h('div', { class: 'row' },
           h('div', { class: 'row-label' }, h('b', {}, t('players'))),

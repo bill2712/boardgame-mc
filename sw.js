@@ -13,6 +13,7 @@ const FILES = [
   'js/settings.js',
   'js/history.js',
   'js/stats.js',
+  'js/presets.js',
   'js/i18n.js',
   'js/t2s-map.js',
   'js/speech.js',

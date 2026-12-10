@@ -81,7 +81,8 @@ export async function newPage(browser, errors, { name = null, viewport = { width
     // Lost peer connections are expected when a phone closes; missing favicons are harmless.
     if (m.type() === 'error' && !/favicon|404|ERR_|peer|vibrate|WebSocket/i.test(m.text())) errors.push(`[${tag}] console: ${m.text()}`);
   });
-  p.on('dialog', (d) => d.accept());
+  // Confirms are accepted; a prompt gets p.promptText (or its suggested answer).
+  p.on('dialog', (d) => d.accept(d.type() === 'prompt' ? p.promptText ?? d.defaultValue() : undefined));
   return p;
 }
 

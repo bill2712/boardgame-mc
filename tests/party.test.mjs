@@ -453,3 +453,33 @@ test('host: a narrator-only host who is lost is dropped from the list after a ta
   assert.equal(b.host.stage, 'lobby');
   b.host.close();
 });
+
+test('host: a saved setup sets the options, and its cards wait until enough players have joined', async () => {
+  const { host, net } = makeHost('werewolf');
+  await host.open(null);
+  await join(host, net(), ['p1', 'p2', 'p3', 'p4', 'p5']);
+  const roles = { wolf: 3, seer: 1, witch: 1, hunter: 1, guard: 1, idiot: 0 };
+  const engine = ROOM_GAMES.werewolf;
+  assert.ok(engine.check({ roles, opts: host.setup.opts }, 6).errors.length > 0, 'too many cards for 6');
+  assert.equal(engine.check({ roles, opts: host.setup.opts }, 10).errors.length, 0, 'fine for 10');
+
+  const fits = host.applyPreset({ n: 10, roles, opts: { nightSec: 45, selfSave: true, win: 'not-a-choice', bogus: 1 } });
+  assert.equal(fits, false);
+  assert.equal(host.setup.opts.nightSec, 45);
+  assert.equal(host.setup.opts.selfSave, true);
+  assert.equal(host.setup.opts.win, 'side', 'a value that no longer fits is left alone');
+  assert.equal('bogus' in host.setup.opts, false);
+  assert.deepEqual(host.setup.roles, engine.defaults(6), 'the default cards for now');
+
+  await join(host, net(), ['p6', 'p7', 'p8', 'p9']);
+  assert.deepEqual(host.setup.roles, roles, 'the saved cards once there are enough players');
+  assert.equal(host.check().errors.length, 0);
+
+  // Editing a card by hand forgets the saved cards.
+  host.setRole('wolf', 2);
+  assert.equal(host.presetRoles, null);
+  assert.equal(host.applyPreset({ roles: { wolf: 99, seer: 1 } }), false, 'no wolves: does not fit');
+  assert.equal(host.presetRoles.wolf, 0, 'a count out of range becomes 0');
+  assert.equal(host.check().errors.length, 0, 'the room keeps cards that work');
+  host.close();
+});

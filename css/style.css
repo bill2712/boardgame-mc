@@ -995,3 +995,15 @@ body.tv-mode .night-idle .panel-title { font-size: 40px; }
 .all-records { align-self: center; margin-top: 10px; }
 .stats-foot { margin-top: 18px; }
 .stats-cta { margin-top: 18px; }
+
+/* ---------- saved setups ---------- */
+.preset-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.preset { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); overflow: hidden; max-width: 100%; }
+.preset-use { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 12px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.preset-use b { font-size: 15px; overflow-wrap: anywhere; }
+.preset-use small { font-size: 12px; color: var(--muted); }
+.preset-use:active { background: var(--surface-2); }
+.preset-del { flex: none; width: 36px; border: 0; border-left: 1px solid var(--line); background: none; color: var(--muted); font: inherit; cursor: pointer; }
+
+.presets-sec .preset-list, .presets-sec > p { margin: 6px 0 12px; }
+.preset-save { margin-bottom: 12px; }

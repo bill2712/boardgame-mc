@@ -7,9 +7,26 @@ import { unlockWith, resetVoiceMemory } from '../speech.js';
 import { unlockAudio } from '../sound.js';
 import { ROOM_GAMES } from './games/index.js';
 import { T, kit, askName, inviteText } from './shared.js';
+import { presetCard } from '../presets.js';
+import { gameById } from '../games/index.js';
 
 /** Mixed into RoomScreen (see screen.js). */
 export const lobbyMethods = {
+  /** The host's saved setups for this game; the card is kept so it does not flicker on every update. */
+  renderPresets(v, n) {
+    const engine = ROOM_GAMES[v.game];
+    this.presetN = n;
+    return this.presetSec ??= presetCard({
+      scope: `room:${v.game}`,
+      current: () => ({ n: this.presetN, roles: { ...this.view.setup.roles }, opts: { ...this.view.setup.opts } }),
+      apply: (s) => (this.host.applyPreset(s) ? null
+        : T(`已套用設定；角色組合是給 ${s.n} 人的，夠人時會自動使用。`, `Setup applied; the cards are for ${s.n} players and are used once that many have joined.`)),
+      detail: (s) => (engine.roles.length && s.n ? T(`${s.n} 人`, `${s.n} players`) : ''),
+      suggest: () => (engine.roles.length ? T(`${this.presetN} 人${L(gameById(v.game)?.name || '')}`, `${this.presetN}-player ${L(gameById(v.game)?.name || '')}`) : L(gameById(v.game)?.name || '')),
+      toast: (m) => kit.toast(m),
+    });
+  },
+
   // ----- lobby -----
   showLobby(v) {
     document.body.classList.remove('night');
@@ -58,6 +75,7 @@ export const lobbyMethods = {
             h('div', { class: 'role-emoji' }, r.emoji),
             h('div', { class: 'row-label' }, h('b', {}, L(r.name)), h('div', { class: 'row-desc' }, L(r.desc))),
             kit.stepper(v.setup.roles[r.id] || 0, 0, r.max || 1, 1, (x) => host.setRole(r.id, x))))),
+          host.presetRoles && !host.customRoles ? h('p', { class: 'muted small preset-wait' }, '⭐ ', T('儲存的角色組合不適合現在的人數，夠人時會自動使用。', 'The saved cards do not fit this many players; they are used as soon as they do.')) : null,
           h('button', { class: 'link-btn small', onclick: () => host.resetRoles() }, '↺ ', T('按人數自動配置', 'Reset to the default for this player count')),
         ] : null,
         h('h3', {}, T('設定', 'Settings')),
@@ -123,7 +141,7 @@ export const lobbyMethods = {
       kit.moodBox()) : null;
 
     this.body.replaceChildren(h('div', { class: 'room-lobby' }, joined, pinCard, players, this.renderAwards(v), this.renderTotals(v.totals), this.renderAwardsButton(v),
-      settingsSec, this.renderWords(v), roomSec, host ? this.renderTvCard(v) : null, summary, start));
+      host ? this.renderPresets(v, n) : null, settingsSec, this.renderWords(v), roomSec, host ? this.renderTvCard(v) : null, summary, start));
   },
 
   /** The room word pack: the host edits the list, players can add words without seeing it. */

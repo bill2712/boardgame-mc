@@ -123,6 +123,7 @@ export class RoomHost {
     this.backupSent = { pid: null, json: null };
     this.tookOverFrom = null; // name of the host this phone replaced
     this.night = newId();     // this room's night, for the long-term records
+    this.presetRoles = null;  // cards from a saved setup, used once they fit the players
   }
 
   // ---------- room lifecycle ----------
@@ -139,6 +140,7 @@ export class RoomHost {
       this.customRoles = !!saved.customRoles;
       if (saved.totals && typeof saved.totals === 'object') this.totals = saved.totals;
       if (typeof saved.night === 'string') this.night = saved.night;
+      if (saved.presetRoles && typeof saved.presetRoles === 'object') this.presetRoles = saved.presetRoles;
       if (Array.isArray(saved.words)) this.words = cleanWords(saved.words);
     }
     if (takeover) {
@@ -212,7 +214,7 @@ export class RoomHost {
       gameId: this.engine.id, pin: this.pin, backupPin: this.backupPin, hostPid: this.hostPid,
       hostPlays: this.hostPlays, autoSkip: this.autoSkip, rotate: this.rotate, tvVoice: this.tvVoice,
       players: this.players.map(({ pid, name }) => ({ pid, name })), setup: this.setup, customRoles: this.customRoles, totals: this.totals, words: this.words,
-      night: this.night, game: this.gameState(),
+      night: this.night, presetRoles: this.presetRoles, game: this.gameState(),
     };
   }
 
@@ -368,8 +370,39 @@ export class RoomHost {
     this.save();
     this.push();
   }
-  setRole(id, v) { this.setup.roles[id] = v; this.customRoles = true; this.save(); this.push(); }
-  resetRoles() { this.customRoles = false; this.fitRoles(); this.save(); this.push(); }
+  setRole(id, v) { this.setup.roles[id] = v; this.customRoles = true; this.presetRoles = null; this.save(); this.push(); }
+  resetRoles() { this.customRoles = false; this.presetRoles = null; this.fitRoles(); this.save(); this.push(); }
+
+  /**
+   * Use a saved setup { roles, opts }. Options that no longer fit are left alone. Cards that do not
+   * fit the players here yet are kept and used as soon as they do. Returns true if the cards fit now.
+   */
+  applyPreset(saved) {
+    if (this.stage !== 'lobby' || !saved || typeof saved !== 'object') return false;
+    for (const o of this.engine.options) {
+      const v = saved.opts?.[o.id];
+      const ok = o.type === 'toggle' ? typeof v === 'boolean'
+        : o.type === 'select' ? o.choices.some((c) => c.value === v)
+          : typeof v === 'number' && Number.isFinite(v) && v >= o.min && v <= o.max;
+      if (ok) this.setup.opts[o.id] = v;
+      if (ok && o.pack) this.packChosen = true;
+    }
+    let fits = true;
+    if (this.engine.roles.length && saved.roles && typeof saved.roles === 'object') {
+      const roles = {};
+      for (const r of this.engine.roles) {
+        const v = saved.roles[r.id];
+        roles[r.id] = Number.isInteger(v) && v >= 0 && v <= (r.max || 1) ? v : 0;
+      }
+      this.presetRoles = roles;
+      this.customRoles = false;
+      this.fitRoles();
+      fits = this.customRoles;
+    }
+    this.save();
+    this.push();
+    return fits;
+  }
   setFlag(key, v) { if (['autoSkip', 'rotate', 'tvVoice'].includes(key)) { this[key] = !!v; this.save(); this.push(); } }
 
   // ---------- the room word pack ----------
@@ -393,6 +426,10 @@ export class RoomHost {
     const n = this.seated().length;
     if (!this.engine.roles.length) return;
     if (this.customRoles && this.engine.check(this.setup, n).errors.length === 0) return;
+    if (this.presetRoles) {
+      const s = { ...this.setup, roles: { ...this.presetRoles } };
+      if (this.engine.check(s, n).errors.length === 0) { this.setup.roles = s.roles; this.customRoles = true; return; }
+    }
     this.customRoles = false;
     this.setup.roles = this.engine.defaults(n);
   }
