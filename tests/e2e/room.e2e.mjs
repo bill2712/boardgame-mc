@@ -110,7 +110,8 @@ test('party night: TV, Hong Kong words, a phone drops out, host reload, result a
 
     // ----- awards on the TV, then the awards picture -----
     await host.click('.awards-btn .btn');
-    await tv.waitForSelector('.awards .award', { timeout: 15000 });
+    // (If everyone tied, e.g. the only undercover left, there are no awards yet: the card still shows.)
+    await tv.waitForSelector('.awards', { timeout: 15000 });
     await host.waitForSelector('.awards .share-img');
     const awards = await sharedPicture(host, '.awards .share-img');
     assert.ok(isPng(awards.buf));
