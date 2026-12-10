@@ -11,7 +11,7 @@ import { installBanner } from '../install.js';
 import { unlockAudio } from '../sound.js';
 import { gameById } from '../games/index.js';
 import { ClientNet, validPin } from './net.js';
-import { RoomHost, loadSavedRoom, forgetSavedRoom } from './host.js';
+import { RoomHost, loadSavedRoom, forgetSavedRoom, adoptRoom } from './host.js';
 import { ROOM_GAMES } from './games/index.js';
 import { gapScale } from '../speed.js';
 import { keepAwake } from '../awake.js';
@@ -179,18 +179,48 @@ function startJoining(app, pin, key) {
   const screen = new RoomScreen(app, { isHost: false, meta, pin });
   const client = new ClientNet(pin, devicePid(), {
     onMessage: (m) => {
+      if (m.t === 'backup' && typeof m.room === 'string') { saveBackup(m.room); return; }
       if (m.t !== 'view') return;
       if (client.bestRtt === Infinity && typeof m.now === 'number') client.offset = m.now - Date.now();
       client.lastView = m.v;
+      client.altPin = m.v.handoff?.pin || null;
       screen.show(m.v);
     },
     onState: (st) => screen.netStatus(st),
+    onPin: (newPin) => followPin('join', newPin),
   });
   screen.client = client;
   screen.send = (a, data) => client.send({ t: 'act', a, data });
+  screen.takeOver = takeOver;
   cur = { key, client, screen };
   keepAwake();
   client.start({ name: savedName(), v: 1 });
+}
+
+// ---------- taking over from a lost host ----------
+const BACKUP_KEY = 'bgmc-room-backup';
+function saveBackup(room) {
+  try { localStorage.setItem(BACKUP_KEY, JSON.stringify({ room, t: Date.now() })); } catch { /* full or private mode */ }
+}
+
+/** The room moved to the backup phone's PIN: keep the address in step (reloads land in the right room). */
+function followPin(page, pin) {
+  history.replaceState(null, '', `${location.pathname}${location.search}#/${page}/${pin}`);
+  if (cur) cur.key = `${page}/${pin}`;
+  kit.toast(T(`已轉到新主持的房間（PIN ${pin}）`, `Moved to the new host's room (PIN ${pin})`));
+}
+
+/** This phone is the backup: reopen the room here, on the backup PIN, where the game was. */
+function takeOver() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(BACKUP_KEY) || 'null'); } catch { /* ignore */ }
+  if (!saved?.room) { kit.toast(T('這部手機沒有房間的資料，不能接手。', 'This phone has no copy of the room.')); return; }
+  if (!confirm(T('確定由你接手主持？\n其他手機會自動轉到你的房間，遊戲在剛才的位置繼續。', 'Take over as host?\nThe other phones will move to your room and the game carries on where it was.'))) return;
+  const gameId = adoptRoom(saved.room);
+  if (!gameId) { kit.toast(T('房間資料損壞，不能接手。', 'The copy of the room is damaged.')); return; }
+  try { localStorage.removeItem(BACKUP_KEY); } catch { /* ignore */ }
+  unlockAudio();
+  location.hash = `#/host/${gameId}`;
 }
 
 /** Narration on this phone; voice() lets the big screen read it the same way. */
@@ -233,12 +263,14 @@ function startTv(app, pin, key) {
       if (m.t === 'view') {
         if (client.bestRtt === Infinity && typeof m.now === 'number') client.offset = m.now - Date.now();
         client.lastView = m.v;
+        client.altPin = m.v.handoff?.pin || null;
         screen.show(m.v);
       } else if (m.t === 'say') {
         speak(String(m.text || ''), { voiceLang: m.voiceLang, rate: m.rate, pitch: m.pitch }).then(() => client.send({ t: 'said', id: m.id }));
       } else if (m.t === 'hush') cancelSpeech();
     },
     onState: (st) => screen.netStatus(st),
+    onPin: (newPin) => followPin('tv', newPin),
   });
   screen.client = client;
   cur = { key, client, screen, tv: true };

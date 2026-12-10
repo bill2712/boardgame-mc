@@ -17,6 +17,8 @@ import { T, lines, kit, exitRoom, isActionable, toggleFullscreen } from './share
 import { lobbyMethods } from './lobby.js';
 import { resultMethods } from './results.js';
 
+const HANDOFF_WAIT = 12000; // ms without the host before the backup phone is offered to take over
+
 export class RoomScreen {
   constructor(app, { isHost, meta, pin, isTv = false, demo = false }) {
     this.app = app;
@@ -40,6 +42,7 @@ export class RoomScreen {
 
   destroy() {
     clearInterval(this.tick);
+    clearTimeout(this.handoffTimer);
     this.dialog?.close?.();
     document.body.classList.remove('tv-mode');
   }
@@ -97,9 +100,32 @@ export class RoomScreen {
   redraw() { this.sections.clear(); this.stage = null; this.paintShell(); if (this.view) this.show(this.view); }
 
   netStatus(st, detail) {
+    if (st === 'online') this.lostAt = 0;
+    else if (!this.isHost && !this.lostAt && this.net === 'online') this.lostAt = Date.now();
     this.net = st;
     this.netDetail = detail;
     this.paintStatus();
+  }
+
+  /**
+   * The host is gone for a while: the backup phone can take over; the others are told who will.
+   * Shown under the status banner.
+   */
+  handoffBox() {
+    const ho = this.view?.handoff;
+    if (this.isHost || !ho || !this.lostAt || this.net === 'online' || ['closed', 'removed'].includes(this.view?.stage)) return null;
+    const speed = Number(new URLSearchParams(location.search).get('speed')) || 1; // tests only
+    const wait = HANDOFF_WAIT / speed - (Date.now() - this.lostAt);
+    if (wait > 0) { clearTimeout(this.handoffTimer); this.handoffTimer = setTimeout(() => this.paintStatus(), wait + 50); return null; }
+    if (ho.me && !this.isTv) {
+      return h('div', { class: 'panel room-panel handoff-panel my-turn' },
+        h('div', { class: 'panel-title' }, '📵 ', T('主持斷線了', 'The host is gone')),
+        h('div', { class: 'panel-text' }, T('如果主持的手機沒電或者壞了，可以由你接手主持：其他手機會自動轉過來，遊戲在剛才的位置繼續。主持只是暫時斷線的話，請先等一等。',
+          'If the host\'s phone died or broke, you can take over: the other phones move to you and the game carries on where it was. If the host is just reconnecting, wait a little.')),
+        h('button', { class: 'btn big primary handoff-go', onclick: () => this.takeOver?.() }, '👑 ', T('由我接手主持', 'Take over as host')));
+    }
+    return h('div', { class: 'room-banner handoff-wait' }, h('span', { class: 'spinner small' }), ' ',
+      T(`主持斷線了。等主持回來，或者由 ${ho.name} 接手主持…`, `The host is gone. Waiting for them to come back, or for ${ho.name} to take over…`));
   }
 
   paintStatus() {
@@ -113,7 +139,7 @@ export class RoomScreen {
     else if (s === 'noroom') msg = T('找不到這個房間，請檢查 PIN，或者等房主開房。正在重試…', 'Room not found. Check the PIN or wait for the host. Retrying…');
     else if (s === 'offline') msg = T('連線中斷，正在重新連線…', 'Connection lost. Reconnecting…');
     else if (s === 'failed') msg = T('這個瀏覽器不支援連線，請改用 Chrome 或 Safari。', 'This browser cannot connect. Try Chrome or Safari.');
-    this.statusEl.replaceChildren(...(msg ? [h('div', { class: `room-banner ${s === 'online' ? '' : 'warn'}` }, s === 'connecting' || s === 'restoring' ? h('span', { class: 'spinner small' }) : '📡', ' ', msg)] : []));
+    this.statusEl.replaceChildren(...(msg ? [h('div', { class: `room-banner ${s === 'online' ? '' : 'warn'}` }, s === 'connecting' || s === 'restoring' ? h('span', { class: 'spinner small' }) : '📡', ' ', msg)] : []), ...lines(this.handoffBox()));
   }
 
   fatal(e) {
@@ -130,7 +156,8 @@ export class RoomScreen {
     if (this.isHost && !this.demo && v.words?.list && JSON.stringify(v.words.list) !== JSON.stringify(settings.roomWords)) { settings.roomWords = v.words.list; saveSettings(); }
     if (this.isHost && v.stage === 'play' && v.rotated && !this.rotNoted) { this.rotNoted = true; kit.toast(T('🔄 已輪換身份：上一局的特別角色這局會給其他人', '🔄 Roles rotated: last game\'s special roles go to others')); }
     if (v.stage === 'lobby') this.rotNoted = false;
-    if (v.pin && !this.pin) { this.pin = v.pin; }
+    if (v.pin) this.pin = v.pin; // it changes when a backup phone takes over
+    if (this.isHost && v.tookOverFrom && !this.tookNoted) { this.tookNoted = true; kit.toast(T(`你已接手主持（代替 ${v.tookOverFrom}）`, `You are the host now (instead of ${v.tookOverFrom})`)); }
     if (v.pin && !this.demo) this.pinBadge.textContent = `PIN ${v.pin}`;
     if (!this.meta && v.game) { this.meta = gameById(v.game); this.redraw(); return; }
     const stage = v.stage === 'end' ? 'play' : v.stage;

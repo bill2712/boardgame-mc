@@ -30,6 +30,9 @@ export const lobbyMethods = {
         p.me ? h('span', { class: 'pl-tag me' }, T('你', 'You')) : null,
         p.me ? h('button', { class: 'link-btn small', onclick: () => this.rename() }, '✏️') : null,
         host && !p.isHost ? h('button', { class: 'link-btn small', 'aria-label': T('移除', 'Remove'), onclick: () => { if (confirm(T(`把 ${p.name} 移出房間？`, `Remove ${p.name}?`))) host.removePlayer(host.players[i].pid); } }, '✕') : null))),
+      v.handoff ? h('p', { class: 'muted small handoff-note' }, '🛟 ', v.handoff.me
+        ? T('你是後備主持：如果主持的手機出事，你可以接手，遊戲會繼續。', 'You are the backup host: if the host\'s phone fails, you can take over and the game goes on.')
+        : T(`後備主持：${v.handoff.name}（主持的手機出事時可以接手）`, `Backup host: ${v.handoff.name} (can take over if the host's phone fails)`)) : null,
       host ? h('div', { class: 'row' },
         h('div', { class: 'row-label' }, h('b', {}, T('我也一起玩', 'I play too')), h('div', { class: 'row-desc' }, T('關掉的話，這部手機只做主持（例如放在桌子中間的平板）。', 'Turn off to use this device only as the narrator (e.g. a tablet in the middle).'))),
         kit.toggle(v.hostPlays, (x) => host.setHostPlays(x))) : null);

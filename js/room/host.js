@@ -11,6 +11,7 @@ const SAVE_KEY = 'bgmc-room-host';
 const SAVE_HOURS = 6;
 const MAX_SAVE = 2_000_000; // characters; a game log bigger than this is not kept for resuming
 const MAX_WORDS = 300;
+const MAX_BACKUP = 200_000; // characters sent to the backup phone (a data channel message must stay small)
 
 export function loadSavedRoom(gameId) {
   try {
@@ -22,6 +23,19 @@ export function loadSavedRoom(gameId) {
 
 export function forgetSavedRoom() {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+}
+
+/**
+ * Taking over: the backup phone saves the room it was sent as its own, on the backup PIN,
+ * and then opens #/host/<game> like a host that reloaded. Returns the game id, or null.
+ */
+export function adoptRoom(json) {
+  try {
+    const room = typeof json === 'string' ? JSON.parse(json) : json;
+    if (!room?.gameId || !room.backupPin || !Array.isArray(room.players)) return null;
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...room, pin: room.backupPin, backupPin: null, t: Date.now() }));
+    return room.gameId;
+  } catch { return null; }
 }
 
 /** Words typed by people: one line each, trimmed, no duplicates. */
@@ -54,6 +68,11 @@ export function rotateSeats(players, cards, hist, rnd = Math.random) {
   const out = new Array(n);
   seats.forEach((s, i) => { out[s.seat - 1] = order[i].p; });
   return out;
+}
+
+/** A random PIN different from `pin`. */
+export function otherPin(pin) {
+  for (;;) { const p = randomPin(); if (p !== pin) return p; }
 }
 
 export class RoomHost {
@@ -96,10 +115,14 @@ export class RoomHost {
     this.offlineSince = new Map();
     this.said = new Map();
     this.sayId = 0;
+    this.backupPin = null;    // where the backup phone reopens the room if this phone is lost
+    this.backupSent = { pid: null, json: null };
+    this.tookOverFrom = null; // name of the host this phone replaced
   }
 
   // ---------- room lifecycle ----------
   async open(saved) {
+    const takeover = !!(saved?.hostPid && saved.hostPid !== this.hostPid);
     if (saved) {
       this.players = saved.players.filter((p) => p && typeof p.pid === 'string');
       if (!this.players.some((p) => p.pid === this.hostPid)) this.players.unshift({ pid: this.hostPid, name: this.players[0]?.name || 'Host' });
@@ -111,6 +134,15 @@ export class RoomHost {
       this.customRoles = !!saved.customRoles;
       if (saved.totals && typeof saved.totals === 'object') this.totals = saved.totals;
       if (Array.isArray(saved.words)) this.words = cleanWords(saved.words);
+    }
+    if (takeover) {
+      // This phone replaces a host that was lost. It plays (it had a seat); the old host stays
+      // in the list only if they had a seat in the game, so the auto-skip and kick work for them.
+      const old = this.players.find((p) => p.pid === saved.hostPid);
+      this.tookOverFrom = old?.name || null;
+      const seated = (saved.game?.seats || []).some(([pid]) => pid === saved.hostPid);
+      if (old && !seated && (saved.hostPlays === false || !saved.game)) this.players = this.players.filter((p) => p !== old);
+      this.hostPlays = true;
     }
     this.fitRoles();
     // Reopening after a reload: the old registration can linger for up to a minute, so keep trying the same PIN.
@@ -137,6 +169,7 @@ export class RoomHost {
         pin = randomPin();
       }
     }
+    this.backupPin = !takeover && saved?.pin === this.pin && saved.backupPin && saved.backupPin !== this.pin ? saved.backupPin : otherPin(this.pin);
     this.monitor = setInterval(() => this.watchOffline(), 1000);
     const resume = saved?.game && saved.pin === this.pin ? saved.game : null;
     this.save();
@@ -167,19 +200,44 @@ export class RoomHost {
     };
   }
 
+  /** Everything needed to reopen the room: on this phone after a reload, or on the backup phone. */
+  snapshot() {
+    return {
+      gameId: this.engine.id, pin: this.pin, backupPin: this.backupPin, hostPid: this.hostPid,
+      hostPlays: this.hostPlays, autoSkip: this.autoSkip, rotate: this.rotate, tvVoice: this.tvVoice,
+      players: this.players.map(({ pid, name }) => ({ pid, name })), setup: this.setup, customRoles: this.customRoles, totals: this.totals, words: this.words,
+      game: this.gameState(),
+    };
+  }
+
   save() {
     clearTimeout(this.saveTimer);
     this.saveTimer = null;
+    const snap = this.snapshot();
+    this.shipBackup(snap);
     if (!this.persist) return;
-    const base = {
-      gameId: this.engine.id, pin: this.pin, t: Date.now(), hostPlays: this.hostPlays, autoSkip: this.autoSkip, rotate: this.rotate, tvVoice: this.tvVoice,
-      players: this.players.map(({ pid, name }) => ({ pid, name })), setup: this.setup, customRoles: this.customRoles, totals: this.totals, words: this.words,
-    };
     try {
-      let json = JSON.stringify({ ...base, game: this.gameState() });
-      if (json.length > MAX_SAVE) json = JSON.stringify(base);
+      let json = JSON.stringify({ ...snap, t: Date.now() });
+      if (json.length > MAX_SAVE) json = JSON.stringify({ ...snap, game: null, t: Date.now() });
       localStorage.setItem(SAVE_KEY, json);
     } catch { /* full or private mode */ }
+  }
+
+  // ---------- the backup phone ----------
+  /** The first player online (other than the host) keeps a copy of the room. */
+  backupPid() {
+    if (!this.backupPin || !this.net) return null;
+    return this.players.find((p) => p.pid !== this.hostPid && this.online(p.pid))?.pid || null;
+  }
+
+  /** Send the room to the backup phone when it changed (or the backup is someone new). */
+  shipBackup(snap = this.snapshot()) {
+    const pid = this.backupPid();
+    if (!pid) return;
+    let json = JSON.stringify(snap);
+    if (json.length > MAX_BACKUP) json = JSON.stringify({ ...snap, game: null }); // too big: the backup can still reopen the lobby
+    if (this.backupSent.pid === pid && this.backupSent.json === json) return;
+    if (this.net.send(pid, { t: 'backup', room: json })) this.backupSent = { pid, json };
   }
 
   /** Save soon (many small changes in a row become one write). */
@@ -224,6 +282,7 @@ export class RoomHost {
         p.name = this.uniqueName(msg.name, pid);
       }
       this.sent.delete(pid); // always send a full view after (re)connecting
+      if (this.backupSent.pid === pid) this.backupSent = { pid: null, json: null }; // it may have lost its copy
       this.save();
       this.push();
       return;
@@ -268,6 +327,8 @@ export class RoomHost {
   /** Offline players with an open question are skipped after a short grace period. */
   watchOffline() {
     const now = Date.now();
+    const bp = this.backupPid();
+    if (bp && bp !== this.backupSent.pid) this.shipBackup();
     for (const p of this.players) {
       if (this.online(p.pid)) this.offlineSince.delete(p.pid);
       else if (!this.offlineSince.has(p.pid)) this.offlineSince.set(p.pid, now);
@@ -524,6 +585,13 @@ export class RoomHost {
     }
   }
 
+  /** Where to go if the host disappears, and who can take over (the backup phone). */
+  handoffFor(pid) {
+    const bp = this.backupPid();
+    if (!this.backupPin || !bp) return null;
+    return { pin: this.backupPin, name: this.players.find((p) => p.pid === bp)?.name || '', me: pid === bp };
+  }
+
   viewFor(pid) {
     const isHost = pid === this.hostPid;
     const tv = this.tvs.has(pid);
@@ -545,6 +613,8 @@ export class RoomHost {
       totals: this.stage === 'play' ? null : this.leaderboard(),
       awards: this.stage === 'play' ? null : this.awards,
       flags: { autoSkip: this.autoSkip, rotate: this.rotate, tvVoice: this.tvVoice },
+      handoff: this.handoffFor(pid),
+      tookOverFrom: isHost ? this.tookOverFrom : null,
       music: tv && this.tvVoice ? this.speech.voice?.() || null : null, // the big screen plays the music when it narrates
     };
     if (this.stage === 'lobby') {

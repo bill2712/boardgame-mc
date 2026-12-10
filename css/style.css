@@ -942,7 +942,8 @@ body.big-text { zoom: 1.15; }
 .rs.tap { cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; }
 .rs.tap.off { opacity: 1; border-color: var(--neutral); background: var(--neutral-soft); color: var(--neutral); }
 .rs-off { font-weight: 800; }
-.resumed-panel { border: 2px solid var(--gold); }
+.resumed-panel, .handoff-panel { border: 2px solid var(--gold); }
+.handoff-note { margin: 8px 0 0; }
 .tv-sound { display: block; width: 100%; margin: 0 0 10px; padding: 14px; border-radius: 14px; border: 2px dashed var(--gold); background: color-mix(in srgb, var(--gold) 15%, var(--surface-solid)); color: var(--text); font: inherit; font-weight: 800; font-size: 18px; }
 .tv-lobby { display: grid; gap: 14px; }
 .tv-join { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 20px; }

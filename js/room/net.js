@@ -174,7 +174,9 @@ export class HostNet {
 
 /**
  * Player side. Keeps reconnecting until closed: phones lock, Wi-Fi drops, the host reloads.
- * events: onMessage(msg), onState('connecting' | 'online' | 'noroom' | 'offline' | 'failed', detail)
+ * If the host gave a backup PIN (altPin), failed attempts alternate between the two, so the
+ * phone follows a backup phone that took over the room.
+ * events: onMessage(msg), onState('connecting' | 'online' | 'noroom' | 'offline' | 'failed', detail), onPin(newPin)
  */
 export class ClientNet {
   constructor(pin, pid, events) {
@@ -189,6 +191,8 @@ export class ClientNet {
     this.bestRtt = Infinity;
     this.hello = {};
     this.retryTimer = null;
+    this.altPin = null;   // the backup host's PIN, from the latest view
+    this.useAlt = false;  // the next attempt dials altPin
     this.onVisible = () => { if (document.visibilityState === 'visible') this.checkNow(); };
   }
 
@@ -223,7 +227,7 @@ export class ClientNet {
     });
     peer.on('error', (e) => {
       if (this.closed || this.peer !== peer) return;
-      if (e.type === 'peer-unavailable') { this.ev.onState('noroom'); this.retry(3000); return; }
+      if (e.type === 'peer-unavailable') { this.ev.onState('noroom'); this.flip(); this.retry(this.altPin ? 1500 : 3000); return; }
       if (e.type === 'browser-incompatible') { this.ev.onState('failed', e.type); return; }
       this.ev.onState('offline', e.type);
       this.retry(3000, true);
@@ -233,18 +237,27 @@ export class ClientNet {
   dial() {
     if (this.closed || !this.peer || this.peer.destroyed) return;
     if (this.peer.disconnected) { try { this.peer.reconnect(); } catch { this.newPeer(); } return; }
-    const conn = this.peer.connect(PREFIX + this.pin, { reliable: true, serialization: 'json' });
+    const target = this.useAlt && this.altPin ? this.altPin : this.pin;
+    const conn = this.peer.connect(PREFIX + target, { reliable: true, serialization: 'json' });
     this.pending = conn;
     const timeout = setTimeout(() => {
       if (this.pending !== conn) return; // a newer attempt took over
       this.pending = null;
       try { conn.close(); } catch { /* ignore */ }
+      this.flip();
       this.retry(1000);
     }, 12000);
     conn.on('open', () => {
       clearTimeout(timeout);
       if (this.pending === conn) this.pending = null;
       if (this.closed) { conn.close(); return; }
+      if (target !== this.pin) {
+        // The backup phone is the host now: this is the room's PIN from here on.
+        this.pin = target;
+        this.altPin = null;
+        this.useAlt = false;
+        this.ev.onPin?.(target);
+      }
       this.conn = conn;
       this.lastHeard = Date.now();
       conn.send({ t: 'hello', pid: this.pid, ...this.hello });
@@ -275,6 +288,9 @@ export class ClientNet {
     conn.on('close', lost);
     conn.on('error', lost);
   }
+
+  /** Try the other PIN next time (when there is a backup PIN). */
+  flip() { this.useAlt = !!this.altPin && !this.useAlt; }
 
   retry(ms, fresh = false) {
     if (this.closed) return;
