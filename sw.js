@@ -1,5 +1,5 @@
 // Offline support: network first, cache as fallback, so updates show up right away.
-const CACHE = 'bgmc-v5';
+const CACHE = 'bgmc-v6';
 const FILES = [
   './',
   'index.html',
@@ -42,6 +42,7 @@ const FILES = [
   'js/games/just-one.js',
   'js/games/fishbowl.js',
   'js/games/picker.js',
+  'js/games/night-ui.js',
 ];
 
 self.addEventListener('install', (e) => {

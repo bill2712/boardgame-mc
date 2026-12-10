@@ -266,3 +266,29 @@ test('guide articles are bilingual standard written Chinese', async () => {
     for (const id of g.games) assert.ok(GAMES.some((x) => x.id === id), `${g.id} links unknown game ${id}`);
   }
 });
+
+test('one night: winner follows the official rules', async () => {
+  const { onuwWinner } = await import('../js/games/one-night.js');
+  const F = ['werewolf', 'seer', 'tanner', 'villager', 'minion', 'robber'];
+  assert.deepEqual(onuwWinner(F, [1]), { winner: 'good', why: 'wolfDied' });
+  assert.deepEqual(onuwWinner(F, [1, 3]), { winner: 'good', why: 'wolfAndTanner' });
+  assert.deepEqual(onuwWinner(F, [3]), { winner: 'neutral', why: 'tanner' });
+  assert.deepEqual(onuwWinner(F, [2]), { winner: 'evil', why: 'wolvesLive' });
+  assert.deepEqual(onuwWinner(F, []), { winner: 'evil', why: 'wolvesLive' });
+  const noWolf = ['seer', 'villager', 'minion', 'robber'];
+  assert.deepEqual(onuwWinner(noWolf, []), { winner: 'good', why: 'noWolvesNoDeath' });
+  assert.deepEqual(onuwWinner(noWolf, [1]), { winner: 'evil', why: 'minion' });
+  assert.deepEqual(onuwWinner(noWolf, [3]), { winner: null, why: 'nobody' });
+});
+
+test('cheese thief: who is awake and who wins', async () => {
+  const { cheeseWinner, awakeAt } = await import('../js/games/cheese-thief.js');
+  assert.deepEqual(awakeAt([[3], [1], [3], [6]], 3), [1, 3]);
+  assert.deepEqual(awakeAt([[3], [1], [3], [6]], 2), []);
+  const roles = ['sleepy', 'thief', 'sleepy', 'fall', 'sleepy', 'sleepy'];
+  assert.equal(cheeseWinner(roles, [2]), 'good');
+  assert.equal(cheeseWinner(roles, [1, 2]), 'good', 'a tie that includes the thief');
+  assert.equal(cheeseWinner(roles, [1]), 'evil');
+  assert.equal(cheeseWinner(roles, [4]), 'neutral');
+  assert.equal(cheeseWinner(roles, [2, 4]), 'neutral', 'the Fall Mouse wins alone');
+});
