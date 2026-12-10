@@ -1,11 +1,11 @@
 // Word and hidden-role games in a room: Spyfall, Undercover, Chameleon, Insider, Werewords.
 
 import { tx, shuffle, pick, random } from '../../util.js';
-import { UNDERCOVER_PAIRS, SPYFALL_LOCATIONS, TOPICS, INSIDER_WORDS } from '../../games/words.js';
+import { themed } from '../../games/words.js';
 import { pickPanel, infoPanel, buttonsPanel, inputPanel, checkPick } from '../runtime.js';
 import {
   engine, wordText, wordLangOption, lookAtCards, discuss, takeTurns, vote, tally, voteRows, collect,
-  playerItems, seatOf, randomStart, teamOutcomes, wordsOption, withPack, packWords, packPairs,
+  playerItems, seatOf, randomStart, teamOutcomes, wordsOption, themeOption, withPack, packWords, packPairs,
 } from './common.js';
 
 const wordItems = (list, mode) => list.map((w, i) => ({ id: `w${i}`, label: wordText(w, mode), group: 'w' }));
@@ -55,13 +55,13 @@ export const spyfall = engine({
   id: 'spyfall', min: 3, max: 20,
   options: [
     { id: 'minutes', label: tx('問答時間', 'Question time'), min: 3, max: 15, step: 1, unit: 'min', default: 8 },
-    wordLangOption,
+    wordLangOption, themeOption,
   ],
   summary: (s, n) => tx(`${n} 位玩家 · ${n >= 11 ? 2 : 1} 個間諜 · ${s.opts.minutes} 分鐘`, `${n} players · ${n >= 11 ? 2 : 1} spy · ${s.opts.minutes} min`),
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const places = shuffle(SPYFALL_LOCATIONS).slice(0, Math.min(SPYFALL_LOCATIONS.length, 24));
+    const places = shuffle(themed(setup.opts.theme).places).slice(0, 24);
     const loc = pick(places);
     const spies = shuffle(seats).slice(0, g.n >= 11 ? 2 : 1);
     const isSpy = (s) => spies.includes(s);
@@ -137,6 +137,23 @@ export const spyfall = engine({
   },
 });
 
+/**
+ * Undercover tie: the tied players describe once more, then everyone votes again
+ * among them only. Still tied after that? One of them is drawn at random.
+ */
+export async function tieBreak(g, tied, speak) {
+  const names = tied.map((s) => g.name(s)).join('、');
+  g.phase(tx('平票加賽', 'Tie-break'));
+  await g.say(tx(`平票！${names} 每人再描述一次，然後大家只在他們之中再投票。`, `A tie! ${tied.map((s) => g.name(s)).join(', ')} describe once more, then everyone votes again between them.`));
+  await takeTurns(g, tied, speak);
+  const votes = await vote(g, { candidates: tied, text: tx('再投一次：只可以投給平票的玩家。', 'Vote again: only the tied players can be picked.') });
+  const { top } = tally(votes, tied);
+  if (top.length === 1) return top[0];
+  const s = pick(top.length ? top : tied);
+  await g.say(tx(`仍然平票，隨機抽出 ${g.name(s)}。`, `Still a tie. ${g.name(s)} is drawn at random.`));
+  return s;
+}
+
 // ------------------------------------------------------------------ Undercover
 export const undercover = engine({
   id: 'undercover', min: 4, max: 20,
@@ -144,7 +161,7 @@ export const undercover = engine({
     { id: 'speak', label: tx('每人描述時間', 'Time per description'), min: 10, max: 90, step: 5, unit: 'sec', default: 30 },
     { id: 'blank', type: 'toggle', label: tx('加入白板（6 人或以上）', 'Add a Blank (6+ players)'), default: false },
     { id: 'reveal', type: 'toggle', label: tx('出局時公開身份', 'Reveal role when out'), default: false },
-    wordLangOption, wordsOption,
+    wordLangOption, wordsOption, themeOption,
   ],
   summary: (s, n) => {
     const u = n >= 13 ? 3 : n >= 8 ? 2 : 1;
@@ -154,7 +171,7 @@ export const undercover = engine({
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const [zh, en] = pick(withPack(UNDERCOVER_PAIRS, packPairs(setup), setup.opts.words));
+    const [zh, en] = pick(withPack(themed(setup.opts.theme).pairs, packPairs(setup), setup.opts.words));
     const flip = random() < 0.5 ? 1 : 0;
     const civWord = [zh[flip], en[flip]];
     const ucWord = [zh[1 - flip], en[1 - flip]];
@@ -194,10 +211,10 @@ export const undercover = engine({
       g.phase(tx(`第 ${round} 輪投票`, `Round ${round}: vote`));
       lastVotes = await vote(g, { text: tx('投票選出你認為是臥底的人。', 'Vote for who you think is undercover.') });
       const { top } = tally(lastVotes, alive);
-      if (top.length !== 1) {
-        await g.say(tx('票數相同，這一輪沒有人出局。', 'A tie, nobody is out this round.'));
+      const s = top.length === 1 ? top[0] : top.length ? await tieBreak(g, top, setup.opts.speak) : null;
+      if (s === null) {
+        await g.say(tx('沒有人投票，這一輪沒有人出局。', 'Nobody voted, so nobody is out this round.'));
       } else {
-        const s = top[0];
         out.push(s);
         g.setOut(out);
         const who = role[s] === 'civilian' ? tx('平民', 'a civilian') : role[s] === 'undercover' ? tx('臥底', 'undercover') : tx('白板', 'the Blank');
@@ -211,7 +228,7 @@ export const undercover = engine({
     g.board({ kind: 'words', cols: 2, items: [{ label: tx(`平民：${wordText(civWord, mode).zh}`, `Civilians: ${wordText(civWord, mode).en}`) }, { label: tx(`臥底：${wordText(ucWord, mode).zh}`, `Undercover: ${wordText(ucWord, mode).en}`), tone: 'evil' }] });
     g.reveal({
       rows: seats.map((s) => ({
-        seat: s, name: g.name(s), team: role[s] === 'civilian' ? 'good' : 'evil', dead: out.includes(s),
+        seat: s, name: g.name(s), team: role[s] === 'civilian' ? 'good' : 'evil', dead: out.includes(s) || g.isGone(s),
         main: role[s] === 'blank' ? tx('⬜ 白板', '⬜ Blank') : role[s] === 'undercover' ? tx(`🕵️ 臥底 · ${wordText(ucWord, mode).zh}`, `🕵️ Undercover · ${wordText(ucWord, mode).en}`) : tx(`🙂 平民 · ${wordText(civWord, mode).zh}`, `🙂 Civilian · ${wordText(civWord, mode).en}`),
       })),
       winner: winner === 'civilian' ? tx('🎉 平民勝利！', '🎉 The civilians win!') : tx('🕵️ 臥底勝利！', '🕵️ The undercover wins!'),
@@ -227,13 +244,13 @@ export const chameleon = engine({
   options: [
     { id: 'clueSec', label: tx('每人說線索時間', 'Time per clue'), min: 5, max: 40, step: 5, unit: 'sec', default: 15 },
     { id: 'talk', label: tx('討論時間', 'Discussion time'), min: 1, max: 5, step: 1, unit: 'min', default: 2 },
-    wordLangOption,
+    wordLangOption, themeOption,
   ],
   summary: (s, n) => tx(`${n} 位玩家 · 1 條變色龍`, `${n} players · 1 Chameleon`),
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const topic = pick(TOPICS);
+    const topic = pick(themed(setup.opts.theme).topics);
     const secret = pick(topic.words);
     const cham = pick(seats);
     const topicName = tx(topic.name[0], topic.name[1]);
@@ -281,13 +298,13 @@ export const insider = engine({
   options: [
     { id: 'guess', label: tx('猜詞時間', 'Guessing time'), min: 3, max: 10, step: 1, unit: 'min', default: 5 },
     { id: 'talk', label: tx('找內鬼討論時間', 'Time to find the Insider'), min: 1, max: 5, step: 1, unit: 'min', default: 2 },
-    wordLangOption, wordsOption,
+    wordLangOption, wordsOption, themeOption,
   ],
   summary: (s, n) => tx(`${n} 位玩家 · 主持 1 · 內鬼 1`, `${n} players · 1 Master · 1 Insider`),
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const word = pick(withPack(INSIDER_WORDS, packWords(setup), setup.opts.words));
+    const word = pick(withPack(themed(setup.opts.theme).words, packWords(setup), setup.opts.words));
     const [master, ins] = shuffle(seats);
     for (const s of seats) {
       if (s === master) g.card(s, { emoji: '🎩', title: tx('主持', 'Master'), team: 'good', body: [tx('答案：', 'The word: '), wordText(word, mode), tx('大家問是非題，你只可以答「是／不是／不知道」。猜中後按「猜中了」。', 'Answer yes/no questions only. Tap "Guessed!" when someone says it.')] });
@@ -354,7 +371,7 @@ export const werewords = engine({
   options: [
     { id: 'minutes', label: tx('猜詞時間', 'Guessing time'), min: 3, max: 8, step: 1, unit: 'min', default: 4 },
     { id: 'seer', type: 'toggle', label: tx('加入預言家', 'Include the Seer'), default: true },
-    wordLangOption, wordsOption,
+    wordLangOption, wordsOption, themeOption,
   ],
   summary: (s, n) => tx(`${n} 位玩家 · 狼人 ${n >= 13 ? 3 : n >= 7 ? 2 : 1}${s.opts.seer ? ' · 預言家 1' : ''}`, `${n} players · ${n >= 13 ? 3 : n >= 7 ? 2 : 1} werewolf${s.opts.seer ? ' · 1 Seer' : ''}`),
   async run(g, setup) {
@@ -366,7 +383,7 @@ export const werewords = engine({
     const seer = setup.opts.seer ? order[nW] : null;
     const role = (s) => (wolves.includes(s) ? 'wolf' : s === seer ? 'seer' : 'villager');
     const mayor = pick(seats);
-    const pool = shuffle(withPack(INSIDER_WORDS, packWords(setup), setup.opts.words));
+    const pool = shuffle(withPack(themed(setup.opts.theme).words, packWords(setup), setup.opts.words));
     const choices = pool.slice(0, 3);
 
     g.phase(tx('夜晚', 'Night'), { night: true });

@@ -1,14 +1,14 @@
 // Clue games in a room: Just One, A Fake Artist, Codenames, Wavelength.
 
 import { tx, shuffle, pick, randInt } from '../../util.js';
-import { wordPool, TOPICS, SPECTRA } from '../../games/words.js';
+import { wordPool, themed, SPECTRA } from '../../games/words.js';
 import { makeKey } from '../../games/codenames.js';
 import { wavelengthScore } from '../../games/wavelength.js';
 import { justOneRating } from '../../games/just-one.js';
 import { pickPanel, infoPanel, buttonsPanel, inputPanel, sliderPanel, checkPick } from '../runtime.js';
 import {
   engine, wordText, wordLangOption, lookAtCards, discuss, takeTurns, vote, tally, voteRows, collect,
-  randomStart, teamOutcomes, nextRound, finalScores, rotation, norm, seatColor, wordsOption, packOption, withPack, packWords,
+  randomStart, teamOutcomes, nextRound, finalScores, rotation, norm, seatColor, wordsOption, packOption, themeOption, withPack, packWords,
 } from './common.js';
 
 const sameWord = (a, w) => norm(a) && (norm(a) === norm(w[0]) || norm(a) === norm(w[1]));
@@ -21,12 +21,13 @@ export const justOne = engine({
     { id: 'clueSec', label: tx('寫線索時間', 'Time to write clues'), min: 20, max: 120, step: 10, unit: 'sec', default: 50 },
     wordLangOption,
     wordsOption,
+    themeOption,
   ],
   summary: (s, n) => tx(`${n} 位玩家合作 · ${s.opts.cards} 題`, `${n} players, co-op · ${s.opts.cards} cards`),
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const deck = shuffle(withPack(wordPool(), packWords(setup), setup.opts.words));
+    const deck = shuffle(withPack(wordPool(setup.opts.theme), packWords(setup), setup.opts.words));
     let cards = setup.opts.cards;
     let score = 0;
     const next = rotation(seats);
@@ -36,7 +37,7 @@ export const justOne = engine({
       g.setRound(round);
       const guesser = next();
       const givers = seats.filter((s) => s !== guesser);
-      const word = deck.pop() || pick(wordPool());
+      const word = deck.pop() || pick(wordPool(setup.opts.theme));
       g.phase(tx(`第 ${round} 題`, `Card ${round}`));
       g.spotlight([guesser]);
       track();
@@ -113,13 +114,13 @@ export const fakeArtist = engine({
     { id: 'rounds', label: tx('每人畫幾筆', 'Strokes per player'), min: 1, max: 3, step: 1, default: 2 },
     { id: 'strokeSec', label: tx('每筆時間', 'Time per stroke'), min: 10, max: 40, step: 5, unit: 'sec', default: 20 },
     { id: 'talk', label: tx('討論時間', 'Discussion time'), min: 1, max: 5, step: 1, unit: 'min', default: 1 },
-    wordLangOption,
+    wordLangOption, themeOption,
   ],
   summary: (s, n) => tx(`${n} 位玩家 · 1 個假畫家 · 每人 ${s.opts.rounds} 筆`, `${n} players · 1 fake artist · ${s.opts.rounds} strokes each`),
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const topic = pick(TOPICS);
+    const topic = pick(themed(setup.opts.theme).topics);
     const word = pick(topic.words);
     const fake = pick(seats);
     const topicText = tx(topic.name[0], topic.name[1]);
@@ -194,7 +195,7 @@ export const codenames = engine({
   id: 'codenames', min: 4, max: 20,
   options: [
     { id: 'turnSec', label: tx('每隊每回合時間', 'Time per turn'), min: 60, max: 300, step: 30, unit: 'sec', default: 150 },
-    wordLangOption, packOption,
+    wordLangOption, packOption, themeOption,
   ],
   summary: (s, n) => tx(`${n} 位玩家 · 紅藍兩隊 · 各 1 位隊長`, `${n} players · two teams · one spymaster each`),
   async run(g, setup) {
@@ -207,7 +208,7 @@ export const codenames = engine({
     const isMaster = (s) => master.red === s || master.blue === s;
     let turn = pick(['red', 'blue']);
     const key = makeKey(turn);
-    const words = shuffle(withPack(wordPool(), packWords(setup), setup.opts.pack, 25)).slice(0, 25);
+    const words = shuffle(withPack(wordPool(setup.opts.theme), packWords(setup), setup.opts.pack, 25)).slice(0, 25);
     const open = new Set();
     for (const s of g.range()) {
       const t = TEAM[teamOf[s]];

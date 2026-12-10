@@ -288,3 +288,81 @@ test('a game where the only bad guy leaves still ends (no endless vote loop)', a
     assert.ok(g.pub.reveal, 'reached the reveal');
   }
 });
+
+// ---------- Undercover tie-break ----------
+async function runTieBreak(voteFor, seed = 7, n = 5) {
+  const { tieBreak } = await import('../js/room/games/wordgames.js');
+  setRandom(seededRandom(seed));
+  const g = new RoomRuntime({ seats: Array.from({ length: n }, (_, i) => ({ seat: i + 1, name: `P${i + 1}` })), scale: 0.0004 });
+  const spoke = [];
+  const votes = [];
+  g.onChange = () => {
+    for (const s of g.range()) {
+      const p = g.priv.get(s).panel;
+      if (!actionable(p)) continue;
+      if (p.id === 'turnDone') { spoke.push(s); setTimeout(() => g.action(s, 'turnDone', { choice: 'done' }), 1); }
+      if (p.id === 'vote') {
+        votes.push(p.items.map((i) => i.id));
+        setTimeout(() => { if (g.priv.get(s).panel === p) g.action(s, 'vote', { picked: [`p${voteFor(s)}`] }); }, 1);
+      }
+    }
+  };
+  try {
+    const out = await Promise.race([tieBreak(g, [2, 4], 1), sleep(5000).then(() => { throw new Error('stuck'); })]);
+    return { out, spoke: [...new Set(spoke)], votes };
+  } finally { g.abort(); setRandom(null); }
+}
+
+test('undercover tie-break: only the tied players speak, and the re-vote is between them', async () => {
+  const { out, spoke, votes } = await runTieBreak((s) => (s === 4 ? 2 : 4));
+  assert.deepEqual(spoke.sort(), [2, 4]);
+  assert.ok(votes.length && votes.every((ids) => ids.every((id) => id === 'p2' || id === 'p4')), 'only tied players can be voted for');
+  assert.equal(out, 4);
+});
+
+test('undercover tie-break: still tied after the re-vote draws one of them at random (same seed, same pick)', async () => {
+  const split = (s) => (s === 2 || s === 3 ? 4 : 2); // four players: 2 and 4 get two votes each
+  const a = await runTieBreak(split, 11, 4);
+  const b = await runTieBreak(split, 11, 4);
+  assert.ok([2, 4].includes(a.out));
+  assert.equal(a.out, b.out);
+  const seen = new Set();
+  for (let seed = 1; seed <= 12; seed++) seen.add((await runTieBreak(split, seed, 4)).out);
+  assert.deepEqual([...seen].sort(), [2, 4], 'both tied players can be drawn');
+});
+
+test('Hong Kong theme: every list has enough words and the rooms offer it', async () => {
+  const { themed, wordPool, HK_TOPICS } = await import('../js/games/words.js');
+  const hk = themed('hk');
+  assert.ok(hk.pairs.length >= 20 && hk.places.length >= 12 && hk.topics.length >= 4 && hk.actions.length >= 8);
+  for (const t of HK_TOPICS) assert.equal(t.words.length, 16, t.name[0]);
+  assert.ok(wordPool('hk').length >= 25, 'enough for a Codenames board');
+  assert.ok(themed('all').pairs.length > hk.pairs.length, 'the normal mix includes the Hong Kong lists');
+  for (const id of ['undercover', 'spyfall', 'chameleon', 'insider', 'werewords', 'just-one', 'fake-artist', 'codenames', 'charades', 'draw-guess']) {
+    assert.ok(ROOM_GAMES[id].options.some((o) => o.id === 'theme'), `${id} offers the theme`);
+  }
+});
+
+for (const id of ['undercover', 'spyfall', 'codenames', 'chameleon']) {
+  test(`computer players can finish ${id} with the Hong Kong theme`, async () => {
+    const engine = ROOM_GAMES[id];
+    const orig = engine.options.find((o) => o.id === 'theme');
+    const saved = orig.default;
+    orig.default = 'hk';
+    try {
+      const g = await botGame(engine, 5, 99);
+      assert.ok(g.pub.reveal || g.result !== undefined);
+    } finally { orig.default = saved; }
+  });
+}
+
+test('result picture: long text wraps to the width, Chinese or English', async () => {
+  const { wrap } = await import('../js/shareimg.js');
+  const measure = (s) => [...s].length * 10; // 10px per character
+  const zh = wrap(measure, '所有臥底已經出局，平民勝利！大家都很厲害', 100);
+  assert.ok(zh.every((l) => measure(l) <= 100) && zh.join('') === '所有臥底已經出局，平民勝利！大家都很厲害');
+  const en = wrap(measure, 'The civilians win because every undercover player is out', 120);
+  assert.ok(en.every((l) => measure(l) <= 120), en.join('|'));
+  assert.equal(en.join(' '), 'The civilians win because every undercover player is out');
+  assert.deepEqual(wrap(measure, 'a\nb', 100), ['a', 'b']);
+});

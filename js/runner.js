@@ -299,6 +299,33 @@ export class Runner {
     }
   }
 
+  /** Pick several items (at least `min`). Returns the chosen ids, or an extra button's id. */
+  async chooseMany({ title, text, items, min = 1, extra = [] }) {
+    return this.widget((done) => {
+      const picked = new Set();
+      const ok = h('button', { class: 'btn big primary', disabled: true, onclick: () => done([...picked]) }, t('confirm'));
+      const cells = items.map((it) => {
+        const b = h('button', {
+          class: 'cell', disabled: !!it.disabled,
+          onclick: () => {
+            if (picked.has(it.id)) picked.delete(it.id); else picked.add(it.id);
+            b.classList.toggle('sel', picked.has(it.id));
+            ok.disabled = picked.size < min;
+          },
+        }, h('span', { class: 'cell-main' }, L(it.label)),
+        it.sub ? h('span', { class: 'cell-sub' }, L(it.sub)) : null,
+        typeof it.id === 'number' && playerName(it.id) ? h('span', { class: 'cell-name' }, playerName(it.id)) : null);
+        return b;
+      });
+      return h('div', { class: 'panel' },
+        title ? h('div', { class: 'panel-title' }, L(title)) : null,
+        text ? h('div', { class: 'panel-text' }, L(text)) : null,
+        h('div', { class: 'grid' }, cells),
+        extra.length ? h('div', { class: 'btn-row' }, extra.map((x) => h('button', { class: 'btn', onclick: () => done(x.id) }, L(x.label)))) : null,
+        ok);
+    });
+  }
+
   /**
    * Pass-and-play role reveal.
    * cards: [{ seat, title, team: 'good'|'evil'|'neutral', body, emoji }]
@@ -363,6 +390,7 @@ export class Runner {
       buttons: (o) => self.buttons(o),
       ready: (label) => self.ready(label),
       choose: (o) => self.choose(o),
+      chooseMany: (o) => self.chooseMany(o),
       widget: (build) => self.widget(build),
       deal: (cards) => self.deal(cards),
       board: (node) => self.board(node),

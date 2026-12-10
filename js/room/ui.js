@@ -20,6 +20,7 @@ import { ROOM_GAMES } from './games/index.js';
 import { renderBoard, renderExtraPanel, CanvasView } from './widgets.js';
 import { gapScale, speedButton } from '../speed.js';
 import { keepAwake } from '../awake.js';
+import { shareCard } from '../shareimg.js';
 
 export { ROOM_GAMES };
 const T = (zh, en) => L(tx(zh, en));
@@ -674,6 +675,7 @@ class RoomScreen {
         h('div', { class: 'award-emoji' }, x.emoji),
         h('div', {}, h('div', { class: 'award-title' }, L(x.title)), h('b', { class: 'award-names' }, x.names.join(T('、', ' & '))), h('div', { class: 'muted small' }, L(x.detail))))))
         : h('p', { class: 'muted' }, T('再多玩幾局，就會有更多獎項！', 'Play a few more games for more awards!')),
+      this.isTv ? null : this.shareButton(T('分享頒獎圖片', 'Share the awards'), () => this.awardsCard(v), 'awards'),
       this.host ? h('button', { class: 'btn', onclick: () => this.host.closeAwards() }, '✓ ', T('收起', 'Close')) : null);
   }
 
@@ -1049,8 +1051,58 @@ class RoomScreen {
         row.sub ? h('div', { class: 'muted small' }, typeof row.sub === 'string' ? row.sub : L(row.sub)) : null,
         row.votedFor === undefined ? null : h('div', { class: 'muted small' }, row.votedFor ? T(`投給 ${row.votedFor}`, `Voted for ${row.votedFor}`) : T('沒有投票', 'Did not vote'))))),
       r.center ? h('div', { class: 'center-row' }, h('span', { class: 'muted small' }, T('中間：', 'Center: ')), r.center.map((c) => h('span', { class: 'center-chip' }, L(c)))) : null,
-      r.log?.length ? h('details', { class: 'night-log' }, h('summary', {}, '🌙 ', T('昨晚發生了什麼', 'What happened last night')), h('ol', {}, r.log.map((x) => h('li', {}, L(x))))) : null);
+      r.log?.length ? h('details', { class: 'night-log' }, h('summary', {}, '🌙 ', T('昨晚發生了什麼', 'What happened last night')), h('ol', {}, r.log.map((x) => h('li', {}, L(x))))) : null,
+      this.isTv ? null : this.shareButton(T('分享結果圖片', 'Share the result'), () => this.revealCard(r), 'result'));
   }
+
+  /** "Share as a picture" button: WhatsApp / any app on phones, a download elsewhere. */
+  shareButton(label, makeCard, name) {
+    const btn = h('button', {
+      class: 'btn big share-btn share-img',
+      onclick: async () => {
+        btn.disabled = true;
+        try {
+          const how = await shareCard(makeCard(), { filename: `boardgame-mc-${name}.png`, text: T('桌遊主持人', 'Board Game MC') });
+          if (how === 'saved') kit.toast(T('已儲存圖片', 'Picture saved'));
+        } catch { kit.toast(T('未能製作圖片', 'Could not make the picture')); }
+        btn.disabled = false;
+      },
+    }, '📸 ', label);
+    return h('div', { class: 'btn-col share-col' }, btn);
+  }
+
+  cardFoot() {
+    return `${new Date().toLocaleDateString(settings.uiLang === 'en' ? 'en-GB' : 'zh-HK')} · ${T('桌遊主持人', 'Board Game MC')} · bill2712.github.io/boardgame-mc`;
+  }
+
+  revealCard(r) {
+    return {
+      game: L(this.meta.name), title: T('遊戲結果', 'Game result'), winner: L(r.winner), team: r.team || 'none',
+      rows: r.rows.map((row) => ({
+        name: row.name, tone: row.team, dead: row.dead,
+        main: `${row.from ? `${L(row.from)} → ` : ''}${L(row.main)}`,
+        sub: row.sub ? (typeof row.sub === 'string' ? row.sub : L(row.sub)) : null,
+      })),
+      foot: this.cardFoot(),
+    };
+  }
+
+  awardsCard(v) {
+    const a = v.awards;
+    const rows = a.awards.map((x) => ({ emoji: x.emoji, name: L(x.title), main: x.names.join(T('、', ' & ')), sub: L(x.detail), tone: 'none' }));
+    const list = v.totals || [];
+    const anyPts = list.some((r) => r.pts);
+    for (const r of list.slice(0, 8)) {
+      const place = list.findIndex((x) => x.wins === r.wins && x.pts === r.pts); // equal records share a place
+      rows.push({
+        emoji: place < 3 && (r.wins || r.pts) ? ['🥇', '🥈', '🥉'][place] : `${place + 1}.`, name: r.name, tone: 'good',
+        main: T(`${r.wins} 勝／${r.games} 局${anyPts ? `・${r.pts} 分` : ''}`, `${r.wins} W / ${r.games} games${anyPts ? ` · ${r.pts} pts` : ''}`),
+      });
+    }
+    const top = a.awards[0];
+    return { game: T('今晚頒獎典禮', "Tonight's awards"), title: T('房間排行榜', 'Room leaderboard'), winner: top ? `${top.emoji} ${top.names.join(T('、', ' & '))}` : '🏅', team: 'none', rows, foot: this.cardFoot() };
+  }
+
 
   renderEnd() {
     if (this.isTv) return null;

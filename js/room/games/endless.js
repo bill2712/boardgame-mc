@@ -5,7 +5,7 @@ import { tx, shuffle, pick, randInt } from '../../util.js';
 import { wordPool } from '../../games/words.js';
 import { pickPanel, infoPanel, buttonsPanel, inputPanel, checkPick } from '../runtime.js';
 import {
-  engine, wordText, wordLangOption, collect, playerItems, seatOf, rotation, nextRound, finalScores, norm, tally, bidAbove, packOption, withPack, packWords,
+  engine, wordText, wordLangOption, collect, playerItems, seatOf, rotation, nextRound, finalScores, norm, tally, bidAbove, packOption, themeOption, withPack, packWords,
 } from './common.js';
 import { cleanStroke } from './party.js';
 import { MOST_LIKELY, HERD, WYR, TRUTHS, DARES } from './prompts.js';
@@ -145,12 +145,12 @@ export const lowest = engine({
 // ------------------------------------------------------------------ Draw & guess
 export const drawGuess = engine({
   id: 'draw-guess', min: 3, max: 20, endless: true,
-  options: [{ id: 'drawSec', label: tx('每回合畫畫時間', 'Drawing time per round'), min: 40, max: 150, step: 10, unit: 'sec', default: 80 }, wordLangOption, packOption],
+  options: [{ id: 'drawSec', label: tx('每回合畫畫時間', 'Drawing time per round'), min: 40, max: 150, step: 10, unit: 'sec', default: 80 }, wordLangOption, packOption, themeOption],
   summary: (s, n) => tx(`${n} 位玩家輪流畫 · 越快猜中越高分`, `${n} players take turns drawing · faster guesses score more`),
   async run(g, setup) {
     const seats = g.range();
     const next = rotation(seats);
-    const words = deck(withPack(wordPool(), packWords(setup), setup.opts.pack, 5));
+    const words = deck(withPack(wordPool(setup.opts.theme), packWords(setup), setup.opts.pack, 5));
     const mode = setup.opts.wordLang;
     await endlessLoop(g, async (round) => {
       const artist = next();

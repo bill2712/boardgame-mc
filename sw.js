@@ -1,5 +1,5 @@
 // Offline support: network first, cache as fallback, so updates show up right away.
-const CACHE = 'bgmc-v12';
+const CACHE = 'bgmc-v13';
 const FILES = [
   './',
   'index.html',
@@ -15,6 +15,7 @@ const FILES = [
   'js/t2s-map.js',
   'js/speech.js',
   'js/music.js',
+  'js/shareimg.js',
   'js/awake.js',
   'js/install.js',
   'js/qrscan.js',

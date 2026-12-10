@@ -29,6 +29,15 @@ export const wordsOption = {
 };
 export const packOption = { ...wordsOption, id: 'pack' };
 
+/** Built-in word theme: everything, or Hong Kong only (food, MTR stations, sights, films…). */
+export const themeOption = {
+  id: 'theme', type: 'select', label: tx('內置詞主題', 'Built-in theme'), default: 'all',
+  choices: [
+    { value: 'all', label: tx('全部', 'Everything') },
+    { value: 'hk', label: tx('🇭🇰 香港主題', '🇭🇰 Hong Kong') },
+  ],
+};
+
 /** Lines of the room word pack. "A/B" lines are pairs (Undercover); others are single words. */
 const SEP = /\s*[\/|，,、]\s*/;
 export function packWords(setup) {

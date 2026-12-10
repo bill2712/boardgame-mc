@@ -15,3 +15,18 @@ jobs:
         run: |
           npm run build
           git diff --exit-code -- . ':(exclude)sitemap.xml' || (echo "Run 'npm run build' and commit the result." && exit 1)
+
+  # Real browsers: every tutorial and one-phone game to the end, a party night over a local
+  # PeerJS server (TV, Hong Kong words, drop-out, host reload, share pictures) and 320px layouts.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

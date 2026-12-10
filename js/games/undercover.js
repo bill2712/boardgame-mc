@@ -7,6 +7,36 @@ const R = {
   blank: { name: tx('白板', 'Blank'), team: 'neutral', desc: tx('沒有詞語，要假裝知道。', 'Gets no word and has to bluff.') },
 };
 
+/**
+ * Tie: the tied players describe once more and everyone points again, only at them.
+ * Still tied? The phone draws one of them at random. Returns a seat, or null.
+ */
+async function tieBreak(ctx, P, speak) {
+  const tied = await ctx.chooseMany({
+    title: tx('哪幾位平票？', 'Who is tied?'), min: 2,
+    items: P.map((p) => ({ id: p.seat, label: String(p.seat), sub: p.alive ? null : '💀', disabled: !p.alive })),
+    extra: [{ id: 'skip', label: tx('不加賽，沒有人出局', 'No tie-break, nobody is out') }],
+  });
+  if (tied === 'skip') return null;
+  const names = tied.map((x) => ctx.seat(x));
+  await ctx.say(tx(`平票加賽！${names.map((n) => n.zh).join('、')}每人再描述一次。`, `Tie-break! ${names.map((n) => n.en).join(', ')}: describe once more.`));
+  for (const seat of tied) {
+    await ctx.say(tx(`${ctx.seat(seat).zh}。`, `${ucfirst(ctx.seat(seat).en)}.`), { after: 0.1 });
+    if (speak > 0) await ctx.timer(speak, { title: tx(`${ctx.seat(seat).zh}描述`, `${ucfirst(ctx.seat(seat).en)} describing`), endLabel: tx('說完', 'Done'), silentEnd: true, warnings: [] });
+  }
+  if (!(speak > 0)) await ctx.ready(tx('描述完畢，再投票', 'Done, vote again'));
+  await ctx.say(tx('再投票。三、二、一，只可以指向平票的玩家。', 'Vote again. Three, two, one: point only at the tied players.'));
+  const out = await ctx.choose({
+    title: tx('加賽最高票的是？', 'Who got the most votes now?'),
+    items: P.map((p) => ({ id: p.seat, label: String(p.seat), disabled: !tied.includes(p.seat) })),
+    extra: [{ id: 'tie', label: tx('仍然平票，隨機抽一位', 'Still a tie, draw one at random') }],
+  });
+  if (out !== 'tie') return out;
+  const drawn = pick(tied);
+  await ctx.say(tx(`仍然平票，隨機抽出${ctx.seat(drawn).zh}。`, `Still a tie. The phone draws ${ctx.seat(drawn).en}.`));
+  return drawn;
+}
+
 /** 'civilian' | 'undercover' | null */
 export function undercoverWinner(players) {
   const alive = players.filter((p) => p.alive);
@@ -109,13 +139,14 @@ export default {
         await ctx.ready(tx('描述完畢，開始投票', 'Done, start voting'));
       }
       await ctx.say(tx('請投票。三、二、一，同時指向你認為是臥底的玩家。', 'Time to vote. Three, two, one: point at the player you think is undercover.'));
-      const out = await ctx.choose({
+      let out = await ctx.choose({
         title: tx('最高票的是？', 'Who got the most votes?'),
         items: P.map((p) => ({ id: p.seat, label: String(p.seat), sub: p.alive ? null : '💀', disabled: !p.alive })),
-        extra: [{ id: 'tie', label: tx('平票，再描述一輪', 'Tie, play another round') }],
+        extra: [{ id: 'tie', label: tx('平票', 'A tie') }],
       });
-      if (out === 'tie') {
-        await ctx.say(tx('平票，沒有人出局。', 'A tie. Nobody is out.'));
+      if (out === 'tie') out = await tieBreak(ctx, P, s.opts.speak);
+      if (out === null) {
+        await ctx.say(tx('沒有人出局，再描述一輪。', 'Nobody is out. Play another round.'));
         continue;
       }
       const p = P[out - 1];
