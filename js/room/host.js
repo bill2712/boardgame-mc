@@ -71,6 +71,9 @@ export function rotateSeats(players, cards, hist, rnd = Math.random) {
 }
 
 /** A random PIN different from `pin`. */
+/** A random id that says nothing about the game (unlike the seed, which would give the cards away). */
+const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
 export function otherPin(pin) {
   for (;;) { const p = randomPin(); if (p !== pin) return p; }
 }
@@ -79,7 +82,8 @@ export class RoomHost {
   /**
    * engine: room game (js/room/games/*). hostPid: this phone's player id.
    * speech: { speak(text), cancel(), narrate(textObj), gap(), voice() }
-   * onView(view): render this phone's own view. onRecord(result): save stats.
+   * onView(view): render this phone's own view.
+   * onRecord(result, night): save stats; night = { id, game, board } is the room leaderboard so far.
    */
   constructor({ engine, hostPid, hostName, speech, onView, onStatus = () => {}, onRecord = () => {}, scale = 1, words = [], makeNet = null, persist = true }) {
     this.makeNet = makeNet || ((pin, events) => new HostNet(pin, events));
@@ -118,6 +122,7 @@ export class RoomHost {
     this.backupPin = null;    // where the backup phone reopens the room if this phone is lost
     this.backupSent = { pid: null, json: null };
     this.tookOverFrom = null; // name of the host this phone replaced
+    this.night = newId();     // this room's night, for the long-term records
   }
 
   // ---------- room lifecycle ----------
@@ -133,6 +138,7 @@ export class RoomHost {
       if (saved.setup) this.setup = { roles: { ...this.setup.roles, ...saved.setup.roles }, opts: { ...this.setup.opts, ...saved.setup.opts } };
       this.customRoles = !!saved.customRoles;
       if (saved.totals && typeof saved.totals === 'object') this.totals = saved.totals;
+      if (typeof saved.night === 'string') this.night = saved.night;
       if (Array.isArray(saved.words)) this.words = cleanWords(saved.words);
     }
     if (takeover) {
@@ -206,7 +212,7 @@ export class RoomHost {
       gameId: this.engine.id, pin: this.pin, backupPin: this.backupPin, hostPid: this.hostPid,
       hostPlays: this.hostPlays, autoSkip: this.autoSkip, rotate: this.rotate, tvVoice: this.tvVoice,
       players: this.players.map(({ pid, name }) => ({ pid, name })), setup: this.setup, customRoles: this.customRoles, totals: this.totals, words: this.words,
-      game: this.gameState(),
+      night: this.night, game: this.gameState(),
     };
   }
 
@@ -442,7 +448,7 @@ export class RoomHost {
         }
       }
       this.seatOf = new Map(order.map((p, i) => [p.pid, i + 1]));
-      this.game = { seed, names: order.map((p) => p.name), setup };
+      this.game = { seed, id: newId(), names: order.map((p) => p.name), setup };
       this.awards = null;
       return await this.runGame(this.newRuntime(this.game.names));
     } finally { this.starting = false; }
@@ -452,7 +458,7 @@ export class RoomHost {
   async resumeGame(gs) {
     if (!gs?.names?.length || !Array.isArray(gs.log)) return false;
     this.seatOf = new Map(gs.seats);
-    this.game = { seed: gs.seed, names: gs.names, setup: gs.setup };
+    this.game = { seed: gs.seed, id: gs.id || newId(), names: gs.names, setup: gs.setup };
     this.resumed = true;
     return this.runGame(this.newRuntime(gs.names, { log: gs.log, nows: gs.nows, k: gs.k, timerLeft: gs.timerLeft, paused: true }), { resumed: true });
   }
@@ -478,7 +484,7 @@ export class RoomHost {
     this.resumed = false;
     this.addTotals(rt);
     this.save();
-    this.onRecord(rt.result);
+    this.onRecord(rt.result, { id: this.night, game: this.engine.id, board: this.leaderboard() });
     this.push();
     return true;
   }
@@ -632,6 +638,9 @@ export class RoomHost {
       rotated: !!this.rotated,
       pub: rt.pub,
       wantsFinish: rt.wantsFinish,
+      gid: this.game?.id || null, // tells the phones apart one game from the next, for their records
+      n: this.game?.names.length || 0,
+      pts: seat && this.stage === 'end' ? rt.points[seat] || 0 : null,
       gone: seat ? rt.isGone(seat) : false,
       priv: priv ? { card: priv.card, notes: priv.notes, panel: priv.panel, outcome: priv.outcome, board: priv.board } : null,
     };

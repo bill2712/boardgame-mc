@@ -4,6 +4,7 @@
 import { h } from '../util.js';
 import { L, N } from '../i18n.js';
 import { settings, recordPlay } from '../settings.js';
+import { saveNight } from '../history.js';
 import { speak, cancel as cancelSpeech, voiceParams } from '../speech.js';
 import { stopMusic } from '../music.js';
 import { canScan, openScanner } from '../qrscan.js';
@@ -119,6 +120,10 @@ function renderRoomHome(app) {
           const g = gameById(id);
           return h('a', { class: 'room-game small', href: `#/demo/${id}`, style: { '--c1': g.colors[0], '--c2': g.colors[1] } }, h('span', { class: 'rg-emoji' }, g.emoji), h('span', {}, h('b', {}, L(g.name))));
         }))),
+      h('a', { class: 'room-cta stats-cta', href: '#/stats' },
+        h('span', { class: 'room-cta-icon', 'aria-hidden': 'true' }, '📊'),
+        h('span', {}, h('b', {}, T('我的戰績', 'My stats')), h('small', {}, T('勝率、最常拿到的身份、每一局的紀錄', 'Win rate, your most common role, every game you played'))),
+        h('span', { 'aria-hidden': 'true' }, '→')),
       h('section', { class: 'card-sec room-card' },
         h('h3', {}, '💡 ', T('小貼士', 'Tips')),
         h('ul', { class: 'room-tips' },
@@ -143,7 +148,7 @@ function startHosting(app, gameId, key) {
     speech: hostSpeech(),
     onView: (v) => screen.show(v),
     onStatus: (st, d) => screen.netStatus(st, d),
-    onRecord: (result) => recordPlay(gameId, result),
+    onRecord: (result, night) => { recordPlay(gameId, result); saveNight(night); },
     scale: 1 / speed,
     words: startingWords(),
   });

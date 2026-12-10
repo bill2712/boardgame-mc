@@ -1,5 +1,7 @@
 import { h, fmtTime, pick } from './util.js';
 import { settings, saveSettings, loadSetup, saveSetup, markPlayed, toggleFavorite, loadStats, recordPlay, recordWinner, clearStats } from './settings.js';
+import { statsPage } from './stats.js';
+import { loadPlays, loadNights } from './history.js';
 import { t, L, N, UI_LANGS } from './i18n.js';
 import { GAMES, gameById, makeSetup, restoreSetup } from './games/index.js';
 import { CATEGORIES, ROLE_TIPS } from './content.js';
@@ -120,6 +122,11 @@ function route() {
     return mountRoom(app, { header, stepper, toggle, toast, unitLabel, bigTextToggle, moodBox }, page, id);
   }
   leaveRoom();
+  if (page === 'stats') {
+    document.title = `${L({ zh: '我的戰績', en: 'My stats' })} · ${t('appTitle')}`;
+    app.replaceChildren(header({ back: true }), statsPage({ roomHref: hashHref('#/room') }));
+    return window.scrollTo(0, 0);
+  }
   if (page === 'game' && gameById(id)) {
     const g = gameById(id);
     document.title = `${L(g.name)} · ${t('appTitle')}`;
@@ -297,6 +304,10 @@ function renderHome(keepScroll) {
       ].map(([icon, k]) => h('div', { class: 'feature' }, h('div', { class: 'feature-icon' }, icon), h('b', {}, t(k)), h('p', {}, t(`${k}Text`))))),
       favs.length ? h('section', {}, h('h2', { class: 'section-title' }, '♥ ', t('favorites')), h('div', { class: 'mini-row' }, favs.map(mini))) : null,
       recent.length ? h('section', {}, h('h2', { class: 'section-title' }, '🕘 ', t('recent')), h('div', { class: 'mini-row' }, recent.map(mini))) : null,
+      loadPlays().length || loadNights().length ? h('a', { class: 'room-cta stats-cta', href: hashHref('#/stats') },
+        h('span', { class: 'room-cta-icon', 'aria-hidden': 'true' }, '📊'),
+        h('span', {}, h('b', {}, L({ zh: '我的戰績', en: 'My stats' })), h('small', {}, L({ zh: '勝率、最常拿到的身份、每一局的紀錄', en: 'Win rate, your most common role, every game you played' }))),
+        h('span', { 'aria-hidden': 'true' }, '→')) : null,
       h('section', { id: 'games' },
         h('h2', { class: 'section-title' }, '🎮 ', t('gamesTitle')),
         toolbar,

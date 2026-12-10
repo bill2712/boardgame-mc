@@ -1,6 +1,8 @@
 // The room screen shared by the host, the players, the TV and the tutorial: header, status,
 // the live play view, panels, timers and controls. Lobby and results live in lobby.js and results.js.
 
+import { addPlay } from '../history.js';
+import { ROOM_GAMES } from './games/index.js';
 import { h, tx } from '../util.js';
 import { L, N } from '../i18n.js';
 import { settings, saveSettings } from '../settings.js';
@@ -17,6 +19,8 @@ import { T, lines, kit, exitRoom, isActionable, toggleFullscreen } from './share
 import { lobbyMethods } from './lobby.js';
 import { resultMethods } from './results.js';
 
+/** Games whose cards are named roles though the setup has no role list. */
+const NAMED_ROLES = ['resistance', 'secret-hitler', 'insider'];
 const HANDOFF_WAIT = 12000; // ms without the host before the backup phone is offered to take over
 
 export class RoomScreen {
@@ -257,6 +261,11 @@ export class RoomScreen {
     const turnKey = isActionable(p) ? JSON.stringify([p.id, p.kind, p.title, p.text]) : null;
     if (turnKey && turnKey !== this.turnKey) this.yourTurn();
     this.turnKey = turnKey;
+    if (v.stage === 'end' && v.priv && v.gid && !this.demo && !this.isTv) {
+      const c = v.priv.card;
+      const named = ROOM_GAMES[v.game]?.roles.length || NAMED_ROLES.includes(v.game); // elsewhere the card shows a word, not a role
+      addPlay({ id: v.gid, game: v.game, outcome: v.priv.outcome, team: c?.team, role: named && c?.title ? { title: c.title, emoji: c.emoji } : null, pts: v.pts, n: v.n });
+    }
     if (v.stage === 'end' && !this.celebrated) { this.celebrated = true; if (priv?.outcome === 'win' || (!priv && (this.isHost || this.isTv))) confetti(); if (this.isHost) sfx('end'); }
     if (v.stage !== 'end') this.celebrated = false;
   }
