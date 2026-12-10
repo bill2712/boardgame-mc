@@ -89,7 +89,13 @@ async function botGame(engine, n, seed) {
       if (!actionable(p) || seen.has(p)) continue;
       seen.add(p);
       for (let i = 0; i < botTurns(p); i++) {
-        setTimeout(() => { if (g.priv.get(s).panel !== p) return; const a = botAnswer(p, i); if (a) g.action(s, p.id, a); }, 1 + i * 2 + Math.random() * 3);
+        setTimeout(() => {
+          if (g.priv.get(s).panel !== p) return;
+          // What the computer player's own phone shows: its seat, the players and its private view.
+          const view = { seat: s, players: g.range().map((x) => ({ seat: x, name: g.name(x) })), priv: g.priv.get(s) };
+          const a = botAnswer(p, i, view);
+          if (a) g.action(s, p.id, a);
+        }, 1 + i * 2 + Math.random() * 3);
       }
     }
   };
