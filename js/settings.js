@@ -24,6 +24,7 @@ const DEFAULTS = {
   sfx: true,         // beeps and chimes
   wakeLock: true,    // keep screen on while playing
   nightDim: true,    // dark screen during night phases
+  bigText: false,    // larger text and buttons everywhere
   theme: 'auto',     // auto | dark | light
   names: [],         // player names by seat (optional)
   favorites: [],     // game ids

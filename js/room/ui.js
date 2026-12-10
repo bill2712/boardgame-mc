@@ -104,6 +104,7 @@ function renderRoomHome(app) {
     if (!validPin(pin)) { kit.toast(T('請輸入 4 位數字的房間 PIN', 'Enter the 4-digit room PIN')); pinIn.focus(); return; }
     if (!name) { kit.toast(T('請輸入你的名字', 'Enter your name')); nameIn.focus(); return; }
     saveName(name);
+    unlockAudio();
     location.hash = `#/join/${pin}`;
   };
   pinIn.addEventListener('input', () => { pinIn.value = pinIn.value.replace(/\D/g, '').slice(0, 4); });
@@ -118,6 +119,7 @@ function renderRoomHome(app) {
         h('h1', {}, T('每人一部手機一起玩', "Play on everyone's phones")),
         h('p', { class: 'muted' }, T('一部手機開房做主持（負責讀出旁白），其他人輸入 PIN 或者掃 QR code 加入。身份只會在自己的手機出現，夜晚行動和投票都在手機完成，計時全部同步。',
           'One phone opens a room and narrates; everyone else joins with the PIN or QR code. Your role only shows on your own phone, night actions and votes happen on the phones, and every timer is in sync.'))),
+      kit.bigTextToggle(),
       h('section', { class: 'card-sec room-card' },
         h('h3', {}, '🔑 ', T('加入房間', 'Join a room')),
         h('label', { class: 'field' }, h('span', {}, T('你的名字', 'Your name')), nameIn),
@@ -173,13 +175,17 @@ function startJoining(app, pin, key) {
   if (!savedName()) {
     // First visit from a QR code: ask for a name, then join.
     const nameIn = h('input', { class: 'text-input', type: 'text', maxlength: 12, placeholder: T('例如：阿明', 'e.g. Sam'), autocomplete: 'nickname' });
-    const go = () => { const n = nameIn.value.trim(); if (!n) { nameIn.focus(); return; } saveName(n); startJoining(app, pin, key); };
+    const go = () => { const n = nameIn.value.trim(); if (!n) { kit.toast(T('請先輸入你的名字', 'Type your name first')); nameIn.focus(); return; } unlockAudio(); saveName(n); startJoining(app, pin, key); };
     nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-    app.replaceChildren(kit.header({ back: true }), h('main', { class: 'wrap room-home' },
-      h('section', { class: 'room-hero' }, h('div', { class: 'room-hero-emoji' }, '🔑'), h('h1', {}, T(`加入房間 ${pin}`, `Join room ${pin}`))),
+    app.replaceChildren(kit.header({ back: true }), h('main', { class: 'wrap room-home join-page' },
+      h('section', { class: 'room-hero' }, h('div', { class: 'room-hero-emoji' }, '👋'),
+        h('h1', {}, T('朋友邀請你一起玩！', 'Your friends invited you to play!')),
+        h('p', { class: 'muted' }, T(`房間 PIN：${pin}`, `Room PIN: ${pin}`))),
       h('section', { class: 'card-sec room-card' },
-        h('label', { class: 'field' }, h('span', {}, T('你的名字', 'Your name')), nameIn),
-        h('button', { class: 'btn big primary', onclick: go }, T('加入', 'Join')))));
+        h('label', { class: 'field big-field' }, h('span', {}, h('i', { class: 'step-no' }, '1'), T('輸入你的名字（大家會看到）', 'Type your name (everyone will see it)')), nameIn),
+        h('div', { class: 'field big-field' }, h('span', {}, h('i', { class: 'step-no' }, '2'), T('按下面的按鈕', 'Tap the button below'))),
+        h('button', { class: 'btn big primary join-go', onclick: go }, '✅ ', T('加入房間', 'Join the room'))),
+      kit.bigTextToggle()));
     setTimeout(() => nameIn.focus(), 50);
     return;
   }
@@ -198,6 +204,20 @@ function startJoining(app, pin, key) {
   cur = { key, client, screen };
   keepAwake();
   client.start({ name: savedName(), v: 1 });
+}
+
+/** A panel that still waits for this player to do something. */
+function isActionable(p) {
+  if (!p || p.tone === 'done') return false;
+  if (p.kind === 'info') return false;
+  if (p.id === 'readyVote') return false; // optional "ready to vote" during discussion: no buzz
+  if (p.kind === 'card') return !p.done;
+  return true;
+}
+
+/** Invite text for WhatsApp and the share sheet. */
+function inviteText(meta, pin, url) {
+  return T(`一起玩「${meta.name.zh}」！按這個連結加入（房間 PIN：${pin}）：\n${url}`, `Come play ${meta.name.en}! Tap the link to join (room PIN ${pin}):\n${url}`);
 }
 
 // ---------- the room screen (host and players) ----------
@@ -331,10 +351,10 @@ class RoomScreen {
       h('div', { class: 'pin-big' }, v.pin || '····'),
       host ? [
         this.qr ??= h('div', { class: 'qr' }),
-        h('div', { class: 'muted small' }, T('其他人用相機掃描，或者在「每人一部手機」頁面輸入 PIN。', 'Others scan this with their camera, or enter the PIN on the room page.')),
-        h('div', { class: 'btn-row' },
-          h('button', { class: 'btn small', onclick: () => this.copyLink() }, '🔗 ', T('複製連結', 'Copy link')),
-          navigator.share ? h('button', { class: 'btn small', onclick: () => navigator.share({ title: L(this.meta.name), text: T(`一起玩${this.meta.name.zh}！房間 PIN：${v.pin}`, `Join my ${this.meta.name.en} room! PIN: ${v.pin}`), url: this.joinUrl() }).catch(() => {}) }, '↗ ', T('分享', 'Share')) : null),
+        h('div', { class: 'muted small' }, T('朋友用手機相機掃描這個 QR code，或者打開網站輸入 PIN。最簡單：按下面把連結傳到 WhatsApp 群組。', 'Friends scan this with their phone camera or enter the PIN. Easiest: send the link to your WhatsApp group below.')),
+        h('div', { class: 'btn-col share-col' },
+          h('button', { class: 'btn big share-btn', onclick: () => this.shareInvite() }, '📤 ', navigator.share ? T('分享邀請連結給朋友', 'Send the invite link') : T('用 WhatsApp 傳邀請', 'Invite on WhatsApp')),
+          h('button', { class: 'btn small', onclick: () => this.copyLink() }, '🔗 ', T('複製連結', 'Copy link'))),
       ] : null);
     if (host && v.pin && this.qr.dataset.pin !== v.pin) this.paintQr(v.pin);
 
@@ -374,8 +394,10 @@ class RoomScreen {
       res.errors.map((e) => h('div', { class: 'msg error' }, '⛔ ', L(e))),
       res.warnings.map((w) => h('div', { class: 'msg warn' }, '⚠️ ', L(w))));
 
+    const need = Math.max(0, engine.min - n); // n already leaves out a host who only narrates
     const start = host
-      ? h('div', { class: 'sticky-start' }, h('button', {
+      ? h('div', { class: 'sticky-start' }, need > 0 ? h('button', { class: 'btn big primary start', disabled: true },
+        '⏳ ', T(`還差 ${need} 位玩家`, `${need} more player${need > 1 ? 's' : ''} needed`)) : h('button', {
         class: 'btn big primary start', disabled: res.errors.length > 0 || !v.pin,
         onclick: () => {
           // Speech must be unlocked inside the tap (iOS).
@@ -386,8 +408,17 @@ class RoomScreen {
         },
       }, '▶ ', T('開始遊戲', 'Start game')))
       : h('div', { class: 'room-wait-start' }, h('span', { class: 'spinner small' }), ' ', T('等待房主開始遊戲…', 'Waiting for the host to start…'));
+    const me = v.players.find((p) => p.me);
+    const joined = host ? null : h('section', { class: 'card-sec joined-card' },
+      h('div', { class: 'joined-tick' }, '✅'),
+      h('h2', {}, T(`${me?.name || ''}，你已經加入了！`, `You're in, ${me?.name || ''}!`)),
+      h('p', {}, T('現在不用做任何事，等房主按「開始」。', 'Nothing to do yet: wait for the host to tap Start.')),
+      h('ul', { class: 'joined-steps' },
+        h('li', {}, '📱 ', T('請不要關掉這個頁面。', 'Keep this page open.')),
+        h('li', {}, '👂 ', T('遊戲開始後，聽主持手機的旁白。', 'Once it starts, listen to the host phone.')),
+        h('li', {}, '📳 ', T('輪到你的時候，手機會震動，畫面會寫「輪到你」，照著按就可以。', 'When it is your turn, your phone buzzes and shows "Your turn". Just tap what it asks.'))));
 
-    this.body.replaceChildren(h('div', { class: 'room-lobby' }, pinCard, players, this.renderTotals(v.totals), settingsSec, summary, start));
+    this.body.replaceChildren(h('div', { class: 'room-lobby' }, joined, pinCard, players, this.renderTotals(v.totals), settingsSec, summary, start));
   }
 
   /** The room leaderboard over every game played since the room opened. */
@@ -406,6 +437,15 @@ class RoomScreen {
   }
 
   joinUrl() { return `${location.href.split('#')[0]}#/join/${this.view.pin}`; }
+
+  async shareInvite() {
+    const url = this.joinUrl();
+    const text = inviteText(this.meta, this.view.pin, url);
+    if (navigator.share) {
+      try { await navigator.share({ title: L(this.meta.name), text }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  }
 
   async copyLink() {
     try { await navigator.clipboard.writeText(this.joinUrl()); kit.toast(T('已複製連結', 'Link copied')); } catch { prompt('', this.joinUrl()); }
@@ -495,6 +535,10 @@ class RoomScreen {
     ];
     if (first) this.body.replaceChildren(...parts);
     this.paintTimer();
+    const p = priv?.panel;
+    const turnKey = isActionable(p) ? JSON.stringify([p.id, p.kind, p.title, p.text]) : null;
+    if (turnKey && turnKey !== this.turnKey) this.yourTurn();
+    this.turnKey = turnKey;
     if (v.stage === 'end' && !this.celebrated) { this.celebrated = true; if (priv?.outcome === 'win' || (!priv && this.isHost)) confetti(); if (this.isHost) sfx('end'); }
     if (v.stage !== 'end') this.celebrated = false;
   }
@@ -516,7 +560,30 @@ class RoomScreen {
     label.textContent = tm.label ? L(tm.label) : '';
   }
 
+  /** Wraps the action panel: an unanswered action gets a "Your turn" badge. */
   renderPanel(v) {
+    const el = this.renderPanelBody(v);
+    if (el && isActionable(v.priv?.panel)) {
+      el.classList.add('my-turn');
+      el.prepend(h('div', { class: 'turn-badge' }, '👉 ', T('輪到你！', 'Your turn!')));
+    }
+    return el;
+  }
+
+  /** A new action for this phone: buzz, chime, and scroll it into view. */
+  yourTurn() {
+    // Browsers only allow vibration after the person has tapped the page once.
+    if (navigator.userActivation?.hasBeenActive !== false) { try { navigator.vibrate?.([160, 80, 160]); } catch { /* not supported */ } }
+    if (!this.isHost) sfx('chime'); // the host phone is already talking
+    requestAnimationFrame(() => {
+      const el = this.body.querySelector('.room-panel.my-turn');
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.top < 60 || r.bottom > window.innerHeight) el.scrollIntoView({ behavior: 'smooth', block: r.height > window.innerHeight * 0.8 ? 'start' : 'center' });
+    });
+  }
+
+  renderPanelBody(v) {
     const p = v.priv?.panel;
     const night = !!v.pub.phase?.night;
     if (p?.kind !== 'draw') this.canvas.setPanel(null);
@@ -546,7 +613,7 @@ class RoomScreen {
       if (p.done) return h('div', { class: cls }, h('div', { class: 'panel-text' }, L(p.text)), this.holdCard(card));
       return h('div', { class: cls },
         h('div', { class: 'panel-title' }, '🪪 ', T('你的身份', 'Your role')),
-        h('div', { class: 'panel-text' }, T('用手遮住螢幕，按住下面的卡查看。', 'Shield the screen and hold the card below to look.')),
+        h('div', { class: 'panel-text' }, T('用手遮住螢幕，按一下下面的卡查看。記住之後按「我記住了」。', 'Shield the screen and tap the card to look. Then tap the button below.')),
         this.holdCard(card),
         h('button', { class: 'btn big primary', onclick: (e) => { e.currentTarget.disabled = true; send(p.id); } }, L(p.button)));
     }
@@ -599,22 +666,37 @@ class RoomScreen {
     return null;
   }
 
-  /** A face-down card; the role shows only while it is held down. */
+  /**
+   * A face-down card. A quick tap turns it over for a few seconds (tap again to hide);
+   * holding it shows the role until you let go.
+   */
   holdCard(card) {
     if (!card) return null;
     const slot = h('div', { class: 'recall-slot' });
+    const hint = h('div', { class: 'muted small hold-hint' });
     const back = () => h('div', { class: 'flip-card' }, h('div', { class: 'flip-back' }, h('span', {}, '?')));
-    const show = () => slot.replaceChildren(renderRoleCard(card));
-    const hide = () => slot.replaceChildren(back());
+    let open = false;
+    let downAt = 0;
+    let timer = null;
+    let wasOpen = false;
+    const show = () => { if (!open) slot.replaceChildren(renderRoleCard(card)); open = true; hint.textContent = T('🙈 再按一下收起', '🙈 Tap again to hide'); };
+    const hide = () => { clearTimeout(timer); open = false; slot.replaceChildren(back()); hint.textContent = T('👆 按一下卡片查看（只有你看到）', '👆 Tap the card to look (only you can see it)'); };
     hide();
+    const up = () => {
+      if (!downAt) return;
+      const held = Date.now() - downAt;
+      downAt = 0;
+      if (held > 450 || wasOpen) { hide(); return; } // held down, or a tap on an open card
+      clearTimeout(timer);
+      timer = setTimeout(hide, 6000); // a tap shows it for a few seconds
+    };
     return h('div', {
-      class: 'hold hold-card', role: 'button', tabindex: 0, 'aria-label': T('按住查看身份', 'Hold to see your role'),
+      class: 'hold hold-card', role: 'button', tabindex: 0, 'aria-label': T('按一下查看身份', 'Tap to see your role'),
       oncontextmenu: (e) => e.preventDefault(),
-      onpointerdown: (e) => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ } show(); },
-      onpointerup: hide, onpointercancel: hide, onlostpointercapture: hide,
-      onkeydown: (e) => { if (e.key === ' ' || e.key === 'Enter') show(); },
-      onkeyup: hide,
-    }, slot, h('div', { class: 'muted small' }, '👆 ', T('按住查看', 'Hold to look')));
+      onpointerdown: (e) => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ } wasOpen = open; downAt = Date.now(); show(); },
+      onpointerup: up, onpointercancel: () => { downAt = 0; hide(); },
+      onkeydown: (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (open) hide(); else { show(); timer = setTimeout(hide, 6000); } } },
+    }, slot, hint);
   }
 
   openMyCard() {

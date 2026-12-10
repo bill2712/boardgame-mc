@@ -42,6 +42,15 @@ function applyTheme() {
   if (settings.theme === 'auto') root.removeAttribute('data-theme');
   else root.setAttribute('data-theme', settings.theme);
   root.lang = UI_LANGS.find((l) => l.id === settings.uiLang)?.html || 'en';
+  document.body?.classList.toggle('big-text', !!settings.bigText);
+}
+
+/** "Bigger text" switch for pages where people who struggle with small screens land first. */
+function bigTextToggle() {
+  return h('button', {
+    type: 'button', class: `btn ghost big-text-btn ${settings.bigText ? 'on' : ''}`,
+    onclick: () => { settings.bigText = !settings.bigText; saveSettings(); applyTheme(); route(); },
+  }, '🔠 ', settings.bigText ? t('bigTextOff') : t('bigTextOn'));
 }
 
 /** Relative link to a game's static guide page in the current language. */
@@ -105,7 +114,7 @@ function route() {
   const [, page, id] = location.hash.split('/');
   if (page === 'room' || page === 'host' || page === 'join') {
     document.title = `${t('roomTitle')} · ${t('appTitle')}`;
-    return mountRoom(app, { header, stepper, toggle, toast, unitLabel }, page, id);
+    return mountRoom(app, { header, stepper, toggle, toast, unitLabel, bigTextToggle }, page, id);
   }
   leaveRoom();
   if (page === 'game' && gameById(id)) {
@@ -199,6 +208,22 @@ function gameCard(g) {
   );
 }
 
+/** Home-page box for friends who were told a PIN: type it and go. */
+function quickJoin() {
+  const pin = h('input', { class: 'pin-input qj-pin', type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 4, placeholder: '0000', autocomplete: 'off', 'aria-label': 'PIN' });
+  const go = () => {
+    const v = pin.value.replace(/\D/g, '');
+    if (v.length !== 4) { toast(t('qjNeedPin')); pin.focus(); return; }
+    location.hash = `#/join/${v}`;
+  };
+  pin.addEventListener('input', () => { pin.value = pin.value.replace(/\D/g, '').slice(0, 4); if (pin.value.length === 4) pin.blur(); });
+  pin.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  return h('section', { class: 'quick-join' },
+    h('div', { class: 'qj-title' }, '🙋 ', t('qjTitle')),
+    h('div', { class: 'qj-row' }, pin, h('button', { class: 'btn primary', onclick: go }, t('qjGo'))),
+    h('div', { class: 'qj-hint' }, t('qjHint')));
+}
+
 function filtered() {
   const q = ui.query.trim().toLowerCase();
   return GAMES.filter((g) => {
@@ -247,6 +272,7 @@ function renderHome(keepScroll) {
         h('span', { class: 'badge' }, '✨ ', t('heroBadge')),
         h('h1', { class: 'hero-title' }, h('span', { class: 'grad' }, t('appTitle'))),
         h('p', { class: 'hero-sub' }, t('appSub')),
+        quickJoin(),
         h('div', { class: 'hero-cta' },
           h('a', { class: 'btn primary big', href: '#games', onclick: (e) => { e.preventDefault(); document.getElementById('games').scrollIntoView({ behavior: 'smooth' }); } }, '🎲 ', t('heroCta')),
           h('button', { class: 'btn ghost big', onclick: () => { location.hash = `#/game/${pick(GAMES.filter((g) => g.category !== 'tool')).id}`; } }, '🔀 ', t('heroRandom')),
@@ -717,6 +743,7 @@ function openSettings() {
       h('div', { class: 'row' }, h('div', { class: 'row-label' }, t('sfx')), toggle(settings.sfx, (v) => { settings.sfx = v; saveSettings(); paint(); })),
       h('div', { class: 'row' }, h('div', { class: 'row-label' }, t('wakeLock')), toggle(settings.wakeLock, (v) => { settings.wakeLock = v; saveSettings(); paint(); })),
       h('div', { class: 'row' }, h('div', { class: 'row-label' }, t('nightDim')), toggle(settings.nightDim, (v) => { settings.nightDim = v; saveSettings(); paint(); })),
+      h('div', { class: 'row' }, h('div', { class: 'row-label' }, h('b', {}, '🔠 ', t('bigText')), h('div', { class: 'row-desc' }, t('bigTextDesc'))), toggle(settings.bigText, (v) => { settings.bigText = v; saveSettings(); applyTheme(); paint(); })),
       h('h3', { class: 'dialog-sub' }, '📝 ', t('customTitle')),
       h('p', { class: 'muted small' }, t('customHint')),
       customField('customPairs', t('customPairsLabel'), t('customPairsPh'), () => customPairs().length),

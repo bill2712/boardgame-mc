@@ -853,3 +853,39 @@ body.night .caption { color: #e6e4ff; }
 .room-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .dial-zones { position: absolute; inset: 0; overflow: hidden; border-radius: 14px; }
 .bl-row span { white-space: pre-line; }
+
+/* ---------- friendlier for first-time phone users ---------- */
+body.big-text { zoom: 1.15; }
+@supports not (zoom: 1) { body.big-text { font-size: 115%; } }
+.big-text-btn { display: block; width: 100%; margin: 0 0 14px; font-size: 15px; }
+.big-text-btn.on { border-color: var(--accent); }
+
+.quick-join { margin: 18px auto 6px; max-width: 420px; padding: 16px; border-radius: 20px; background: var(--surface); border: 2px solid color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: var(--shadow, 0 8px 24px rgba(0,0,0,.08)); text-align: left; }
+.qj-title { font-weight: 800; font-size: 17px; margin-bottom: 10px; }
+.qj-row { display: flex; gap: 10px; }
+.qj-row .qj-pin { flex: 1; font-size: 26px; letter-spacing: .35em; text-align: center; padding: 10px; }
+.qj-row .btn { font-size: 18px; padding: 0 22px; }
+.qj-hint { margin-top: 8px; font-size: 13px; color: var(--muted); }
+
+.room-panel.my-turn { border: 2px solid #f59e0b; box-shadow: 0 0 0 4px rgba(245, 158, 11, .25), 0 10px 30px rgba(0, 0, 0, .15); animation: turn-glow 1.6s ease-in-out 3; }
+.turn-badge { display: inline-block; margin: -4px auto 10px; padding: 6px 16px; border-radius: 999px; background: linear-gradient(90deg, #f59e0b, #f97316); color: #fff; font-weight: 900; font-size: 17px; letter-spacing: .02em; animation: turn-bounce 1s ease-in-out infinite; }
+@keyframes turn-glow { 50% { box-shadow: 0 0 0 10px rgba(245, 158, 11, .12), 0 10px 30px rgba(0, 0, 0, .15); } }
+@keyframes turn-bounce { 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .room-panel.my-turn, .turn-badge { animation: none; } }
+
+.joined-card { text-align: center; border: 2px solid color-mix(in srgb, #16a34a 55%, var(--line)); }
+.joined-tick { font-size: 48px; line-height: 1; }
+.joined-card h2 { margin: 8px 0 4px; font-size: 22px; }
+.joined-card p { margin: 0 0 10px; font-weight: 600; }
+.joined-steps { list-style: none; padding: 0; margin: 0; text-align: left; display: grid; gap: 8px; }
+.joined-steps li { background: var(--surface-2); padding: 10px 12px; border-radius: 12px; font-size: 15px; line-height: 1.45; }
+
+.share-col { margin-top: 10px; }
+.btn.share-btn { background: #25d366; color: #fff; border-color: transparent; }
+.btn.share-btn:hover { filter: brightness(1.05); }
+
+.join-page .big-field > span { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; }
+.join-page .text-input { font-size: 20px; padding: 14px 16px; }
+.join-page .join-go { margin-top: 4px; font-size: 20px; }
+.step-no { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-style: normal; font-size: 14px; flex: none; }
+.hold-hint { margin-top: 6px; font-size: 14px; font-weight: 700; }
