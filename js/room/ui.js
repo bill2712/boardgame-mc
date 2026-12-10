@@ -579,7 +579,9 @@ class RoomScreen {
       const el = this.body.querySelector('.room-panel.my-turn');
       if (!el) return;
       const r = el.getBoundingClientRect();
-      if (r.top < 60 || r.bottom > window.innerHeight) el.scrollIntoView({ behavior: 'smooth', block: r.height > window.innerHeight * 0.8 ? 'start' : 'center' });
+      const head = Math.ceil(document.querySelector('.room-play .play-top')?.getBoundingClientRect().bottom || 0);
+      el.style.scrollMarginTop = `${head + 12}px`; // keep the badge clear of the sticky header
+      if (r.top < head + 8 || r.bottom > window.innerHeight) el.scrollIntoView({ behavior: 'smooth', block: r.height > window.innerHeight * 0.8 ? 'start' : 'center' });
     });
   }
 

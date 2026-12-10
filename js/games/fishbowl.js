@@ -19,8 +19,8 @@ export default {
     zh: [
       '分成兩隊。手機準備一碗詞語（也可以加入你們自己的詞）。',
       '第一輪用說話形容；第二輪只可以說一個詞；第三輪只可以做動作。三輪用同一批詞語。',
-      '每個回合一位表演者拿手機，估中按 ✅，跳過的詞會放回碗裡。時間到換另一隊。',
-      '碗裡的詞全部估完就進入下一輪。三輪後總分最高的隊伍勝利。',
+      '每個回合一位表演者拿手機，猜中按 ✅，跳過的詞會放回碗裡。時間到換另一隊。',
+      '碗裡的詞全部猜完就進入下一輪。三輪後總分最高的隊伍勝利。',
     ],
     en: [
       'Split into two teams. The phone fills a bowl with words (you can add your own too).',
@@ -44,7 +44,7 @@ export default {
   deck() { return []; },
   check(s) {
     const warnings = [];
-    if (s.opts.words !== 'builtin' && !customWords().length) warnings.push(tx('未有自訂詞語，會用內置詞庫。', 'No custom words yet, so the built-in list is used.'));
+    if (s.opts.words !== 'builtin' && !customWords().length) warnings.push(tx('還沒有自訂詞語，會用內置詞庫。', 'No custom words yet, so the built-in list is used.'));
     return { errors: [], warnings, summary: tx(`兩隊 · ${s.opts.count} 個詞 × 3 輪 · 每回合 ${s.opts.turnSec} 秒`, `Two teams · ${s.opts.count} words × 3 rounds · ${s.opts.turnSec}s turns`) };
   },
 
@@ -95,7 +95,7 @@ export default {
                 remaining.shift();
                 if (!remaining.length) return stop();
                 showWord();
-              } }, ctx.L(tx('✅ 估中', '✅ Got it')))),
+              } }, ctx.L(tx('✅ 猜中', '✅ Got it')))),
           );
         });
         // The widget hands back what is left in the bowl (a plain count is treated as words taken from the front).
@@ -104,8 +104,8 @@ export default {
         scores[team] += got;
         paint(team);
         await ctx.say(remaining.length
-          ? tx(`第 ${team + 1} 隊估中 ${got} 個。碗裡還有 ${remaining.length} 個詞。`, `Team ${team + 1} got ${got}. ${remaining.length} words left in the bowl.`)
-          : tx(`第 ${team + 1} 隊估中 ${got} 個，碗已經清空！`, `Team ${team + 1} got ${got}, and the bowl is empty!`));
+          ? tx(`第 ${team + 1} 隊猜中 ${got} 個。碗裡還有 ${remaining.length} 個詞。`, `Team ${team + 1} got ${got}. ${remaining.length} words left in the bowl.`)
+          : tx(`第 ${team + 1} 隊猜中 ${got} 個，碗已經清空！`, `Team ${team + 1} got ${got}, and the bowl is empty!`));
         team = 1 - team;
       }
     }

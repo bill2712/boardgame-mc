@@ -48,7 +48,7 @@ export default {
   deck() { return []; },
   check(s) {
     const warnings = [];
-    if (s.opts.words !== 'builtin' && !customWords().length) warnings.push(tx('未有自訂詞語，會用內置詞庫。可以在「設定 › 自訂詞庫」加入。', 'No custom words yet, so the built-in list is used. Add some in Settings › Custom words.'));
+    if (s.opts.words !== 'builtin' && !customWords().length) warnings.push(tx('還沒有自訂詞語，會用內置詞庫。可以在「設定 › 自訂詞庫」加入。', 'No custom words yet, so the built-in list is used. Add some in Settings › Custom words.'));
     return { errors: [], warnings, summary: tx(`合作遊戲 · ${s.opts.cards} 張卡`, `Co-op · ${s.opts.cards} cards`) };
   },
 

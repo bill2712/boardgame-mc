@@ -88,7 +88,7 @@ export const SPECTRA = [
   [['容易', '困難'], ['Easy', 'Hard to do']],
   [['小眾', '大眾'], ['Niche', 'Mainstream']],
   [['健康', '不健康'], ['Healthy', 'Unhealthy']],
-  [['醜', '靚'], ['Ugly', 'Beautiful']],
+  [['醜', '美'], ['Ugly', 'Beautiful']],
   [['安靜', '嘈吵'], ['Quiet', 'Loud']],
   [['慢', '快'], ['Slow', 'Fast']],
   [['恐怖', '可愛'], ['Scary', 'Cute']],

@@ -1,5 +1,5 @@
 // Offline support: network first, cache as fallback, so updates show up right away.
-const CACHE = 'bgmc-v10';
+const CACHE = 'bgmc-v11';
 const FILES = [
   './',
   'index.html',

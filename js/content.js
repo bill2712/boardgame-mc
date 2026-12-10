@@ -16,7 +16,7 @@ export const CONTENT = {
     },
     faq: [
       q('沒有主持人可以玩芝士大盜嗎？', 'Can you play Cheese Thief without a moderator?', '可以。本 App 會用語音讀出 1 至 6 點的醒來流程，並按人數處理共犯環節，所有人都可以一起玩。', 'Yes. The app calls hours 1 to 6 with voice narration and runs the Follower step for your player count, so everyone can play.'),
-      q('芝士大盜最少幾多人玩？', 'What is the minimum number of players?', '4 至 8 人。4 人時每人擲兩顆骰子，而且沒有共犯；最好玩是 6 至 8 人。', '4 to 8. With 4 players everyone rolls two dice and there are no Followers. It plays best with 6 to 8.'),
+      q('芝士大盜最少多少人玩？', 'What is the minimum number of players?', '4 至 8 人。4 人時每人擲兩顆骰子，而且沒有共犯；最好玩是 6 至 8 人。', '4 to 8. With 4 players everyone rolls two dice and there are no Followers. It plays best with 6 to 8.'),
       q('可以每人用自己的手機玩芝士大盜嗎？', "Can everyone play Cheese Thief on their own phone?", '可以。按「每人用自己的手機玩（開房）」，一部手機開房並讀出旁白，其他人輸入 4 位數 PIN 或者掃 QR code 加入。身份和骰子只在自己的手機出現；醒來時手機會顯示誰和你一起醒來、誰偷了芝士，獨自醒來可以在手機偷看骰子；最後在手機投票，自動公開結果。', 'Yes. Tap "Everyone uses their own phone (create a room)": one phone hosts and narrates, the others join with the 4-digit PIN or QR code. Your role and dice show only on your phone; when you wake it tells you who else is awake and who stole the cheese, lone wakers peek on the phone, and everyone votes on their phone for an automatic result.'),
       q('沒有骰子和卡牌怎麼辦？', 'What if I have no dice or cards?', '開啟「電子派牌＋電子骰」，手機會派發身份和骰子點數，獨自醒來時也可以在手機上偷看。', 'Turn on "Digital roles and dice". The phone deals roles and dice, and lone wakers can peek on the phone.'),
     ],
@@ -29,7 +29,7 @@ export const CONTENT = {
       en: ['Merlin should guide the good team subtly; being obvious gets you assassinated.', 'As Percival, protect Merlin by drawing attention so the Assassin suspects you.', 'Watch who keeps approving teams that end up failing.', 'Quest 1 gives the least information, so good players can propose freely and learn from the result.'],
     },
     faq: [
-      q('阿瓦隆幾多人玩最好？', 'What player count is best for Avalon?', '5 至 10 人都可以，7 至 10 人最好玩，可以加入莫甘娜、莫德雷德、奧伯倫等角色。', '5 to 10 players. It shines at 7 to 10, where you can add Morgana, Mordred and Oberon.'),
+      q('阿瓦隆多少人玩最好？', 'What player count is best for Avalon?', '5 至 10 人都可以，7 至 10 人最好玩，可以加入莫甘娜、莫德雷德、奧伯倫等角色。', '5 to 10 players. It shines at 7 to 10, where you can add Morgana, Mordred and Oberon.'),
       q('阿瓦隆的夜晚流程怎樣讀？', "How does Avalon's night phase go?", '壞人睜眼互認 → 壞人豎拇指讓梅林看見（莫德雷德除外）→ 梅林和莫甘娜豎拇指讓派西維爾看見。本 App 會按你選的角色自動讀出。', 'Evil players see each other, evil thumbs up for Merlin (except Mordred), then Merlin and Morgana thumbs up for Percival. The app reads the right script for your roles.'),
       q('第四個任務為什麼要兩張失敗？', 'Why does quest 4 need two fails?', '7 人或以上時，第 4 個任務需要兩張失敗卡才算失敗，App 的任務記錄板會提示你。', 'With 7 or more players, quest 4 only fails with two Fail cards. The quest tracker reminds you.'),
     ],
@@ -127,7 +127,7 @@ export const CONTENT = {
       en: ['Give clues teammates understand but that do not pin down the word.', 'Going later helps the Chameleon borrow from earlier clues.', 'Too vague looks suspicious; too obvious gives it away.'],
     },
     faq: [
-      q('變色龍可以幾多人玩？', 'How many players?', '3 至 8 人，5 至 7 人最好玩。', '3 to 8 players, best with 5 to 7.'),
+      q('變色龍可以多少人玩？', 'How many players?', '3 至 8 人，5 至 7 人最好玩。', '3 to 8 players, best with 5 to 7.'),
     ],
   },
   deception: {
@@ -171,7 +171,7 @@ export const CONTENT = {
       en: ['Signal the category first, like animal or action.', 'Skip hard ones fast; quantity beats difficulty.', 'When describing, use opposites or related things.'],
     },
     faq: [
-      q('有幾多種玩法？', 'What modes are there?', '三種：做動作、用說話形容、畫出來。可以選擇題目類別和語言。', 'Three: act it out, describe it, or draw it. Pick the category and word language too.'),
+      q('有多少種玩法？', 'What modes are there?', '三種：做動作、用說話形容、畫出來。可以選擇題目類別和語言。', 'Three: act it out, describe it, or draw it. Pick the category and word language too.'),
     ],
   },
   timer: {
@@ -227,14 +227,14 @@ export const CONTENT = {
       en: ['Avoid the most obvious clue; someone else will probably write it too and both get removed.', 'Give clues from different angles: colour, place, use, sound.', 'If unsure, passing is better than a wrong guess, which loses an extra card.'],
     },
     faq: [
-      q('Just One 幾多人玩最好？', 'What is the best player count?', '3 至 7 人最好玩，人越多提示越容易重複，挑戰越大。', '3 to 7 players. More players means more duplicate clues and a bigger challenge.'),
+      q('Just One 多少人玩最好？', 'What is the best player count?', '3 至 7 人最好玩，人越多提示越容易重複，挑戰越大。', '3 to 7 players. More players means more duplicate clues and a bigger challenge.'),
     ],
   },
   fishbowl: {
     category: 'party', colors: ['#56ab2f', '#f8b500'], best: '6+',
     aka: ['沙律碗', '沙拉碗', '魚缸遊戲', 'Fishbowl', 'Salad Bowl', 'Celebrity'],
     tips: {
-      zh: ['第一輪記住隊友用過的提示，第二、三輪會更快估中。', '第二輪的一個詞，最好用第一輪大家都記得的關鍵字。', '太難的詞可以跳過，留給下一隊頭痛。'],
+      zh: ['第一輪記住隊友用過的提示，第二、三輪會更快猜中。', '第二輪的一個詞，最好用第一輪大家都記得的關鍵字。', '太難的詞可以跳過，留給下一隊頭痛。'],
       en: ['Remember the clues from round 1; they make rounds 2 and 3 much faster.', 'In round 2, use the key word everyone remembers from round 1.', 'Skip hard words and leave them for the other team.'],
     },
     faq: [
@@ -322,7 +322,7 @@ export const CONTENT = {
     category: 'party', colors: ['#11998e', '#38ef7d'], best: '2–20',
     aka: ['快手', '反應測試', '反應王', 'Reaction time', 'Reaction race', 'Fastest finger'],
     tips: {
-      zh: ['手指放在螢幕上方準備好，但不要太早按。', '變綠色的時間每次都不同，不要估時間。', '扣分只是 1 分，偶爾冒險也值得。'],
+      zh: ['手指放在螢幕上方準備好，但不要太早按。', '變綠色的時間每次都不同，不要猜時間。', '扣分只是 1 分，偶爾冒險也值得。'],
       en: ['Hover your finger over the screen, but do not jump the gun.', 'The delay changes every round, so do not try to time it.', 'An early tap only costs 1 point; sometimes the risk is worth it.'],
     },
     faq: [
@@ -355,7 +355,7 @@ export const CONTENT = {
     category: 'party', colors: ['#870000', '#190a05'], best: '3–8',
     aka: ['大話骰', '吹牛骰', '說謊者骰子', "Liar's dice", 'Perudo', 'Bluff dice'],
     tips: {
-      zh: ['先看自己的骰，估計全場大約有多少粒同點數（約全部骰的三分之一，包括萬能 1 點）。', '叫自己有很多粒的點數比較安全。', '上一手叫得太大時就果斷開。'],
+      zh: ['先看自己的骰，估計全場大約有多少顆同點數（約全部骰的三分之一，包括萬能 1 點）。', '叫自己有很多顆的點數比較安全。', '上一手叫得太大時就果斷開。'],
       en: ['Count your own dice and estimate the table: about a third of all dice match, counting wild 1s.', 'Bidding a face you hold several of is safer.', 'When the last bid is too high, call it.'],
     },
     faq: [
