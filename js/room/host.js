@@ -1,12 +1,16 @@
 // The host phone: owns the room, the player list, the settings and the running game.
 // It sends every phone its own view (public state + only that player's secrets).
+// A big screen (TV mode) joins like a phone but only gets the public view.
 
-import { tx } from '../util.js';
+import { tx, setRandom, seededRandom } from '../util.js';
 import { HostNet, randomPin } from './net.js';
-import { RoomRuntime, ABORT } from './runtime.js';
+import { RoomRuntime, ABORT, STOP, actionable } from './runtime.js';
+import { addGame, computeAwards, awardLine } from './awards.js';
 
 const SAVE_KEY = 'bgmc-room-host';
 const SAVE_HOURS = 6;
+const MAX_SAVE = 2_000_000; // characters; a game log bigger than this is not kept for resuming
+const MAX_WORDS = 300;
 
 export function loadSavedRoom(gameId) {
   try {
@@ -20,13 +24,47 @@ export function forgetSavedRoom() {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
 }
 
+/** Words typed by people: one line each, trimmed, no duplicates. */
+export function cleanWords(lines) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of [].concat(lines || [])) {
+    const w = String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!w || seen.has(w.toLowerCase())) continue;
+    seen.add(w.toLowerCase());
+    out.push(w);
+    if (out.length >= MAX_WORDS) break;
+  }
+  return out;
+}
+
+/**
+ * Choose who sits where so that people who were the bad guy (or had a special role) last time
+ * get an ordinary card now. cards: seat → { team, title } from a dry run of the game.
+ * hist(pid) → how "used" that player is (higher = had evil/special roles recently).
+ */
+export function rotateSeats(players, cards, hist, rnd = Math.random) {
+  const n = players.length;
+  const titles = new Map();
+  for (const c of cards) if (c) titles.set(c.title, (titles.get(c.title) || 0) + 1);
+  // How much a seat "stands out": evil first, then a role only one person has.
+  const weight = (c) => (!c ? 0 : c.team === 'evil' ? 3 : c.team === 'neutral' ? 2 : (titles.get(c.title) || 0) === 1 && n > 2 ? 1 : 0);
+  const seats = Array.from({ length: n }, (_, i) => ({ seat: i + 1, w: weight(cards[i]), r: rnd() })).sort((a, b) => b.w - a.w || a.r - b.r);
+  const order = players.map((p) => ({ p, h: hist(p.pid), r: rnd() })).sort((a, b) => a.h - b.h || a.r - b.r);
+  const out = new Array(n);
+  seats.forEach((s, i) => { out[s.seat - 1] = order[i].p; });
+  return out;
+}
+
 export class RoomHost {
   /**
    * engine: room game (js/room/games/*). hostPid: this phone's player id.
-   * speech: { speak(text), cancel(), narrate(textObj) }
+   * speech: { speak(text), cancel(), narrate(textObj), gap(), voice() }
    * onView(view): render this phone's own view. onRecord(result): save stats.
    */
-  constructor({ engine, hostPid, hostName, speech, onView, onStatus = () => {}, onRecord = () => {}, scale = 1 }) {
+  constructor({ engine, hostPid, hostName, speech, onView, onStatus = () => {}, onRecord = () => {}, scale = 1, words = [], makeNet = null, persist = true }) {
+    this.makeNet = makeNet || ((pin, events) => new HostNet(pin, events));
+    this.persist = persist; // false for the tutorial: it must not replace a real saved room
     this.engine = engine;
     this.hostPid = hostPid;
     this.speech = speech;
@@ -38,15 +76,26 @@ export class RoomHost {
     this.net = null;
     this.stage = 'lobby';
     this.hostPlays = true;
+    this.autoSkip = true;     // skip players who are offline instead of waiting
+    this.rotate = true;       // hand out the special roles fairly over several games
+    this.tvVoice = false;     // the big screen reads the narration
     this.players = [{ pid: hostPid, name: hostName || 'Host' }];
+    this.tvs = new Set();     // big screens
     this.setup = { roles: engine.defaults(1), opts: Object.fromEntries(engine.options.map((o) => [o.id, o.default])) };
     this.customRoles = false;
+    this.words = cleanWords(words); // the room word pack
     this.rt = null;
+    this.game = null;         // { seed, names, setup } of the game on screen
     this.seatOf = new Map();
     this.sent = new Map();
     this.flushTimer = null;
+    this.saveTimer = null;
     this.closed = false;
-    this.totals = {}; // pid → { games, wins, pts } over every game played in this room
+    this.totals = {}; // pid → { games, wins, pts, evil, good, neutral, roles } over the room
+    this.awards = null;
+    this.offlineSince = new Map();
+    this.said = new Map();
+    this.sayId = 0;
   }
 
   // ---------- room lifecycle ----------
@@ -55,9 +104,13 @@ export class RoomHost {
       this.players = saved.players.filter((p) => p && typeof p.pid === 'string');
       if (!this.players.some((p) => p.pid === this.hostPid)) this.players.unshift({ pid: this.hostPid, name: this.players[0]?.name || 'Host' });
       this.hostPlays = saved.hostPlays !== false;
+      this.autoSkip = saved.autoSkip !== false;
+      this.rotate = saved.rotate !== false;
+      this.tvVoice = !!saved.tvVoice;
       if (saved.setup) this.setup = { roles: { ...this.setup.roles, ...saved.setup.roles }, opts: { ...this.setup.opts, ...saved.setup.opts } };
       this.customRoles = !!saved.customRoles;
       if (saved.totals && typeof saved.totals === 'object') this.totals = saved.totals;
+      if (Array.isArray(saved.words)) this.words = cleanWords(saved.words);
     }
     this.fitRoles();
     // Reopening after a reload: the old registration can linger for up to a minute, so keep trying the same PIN.
@@ -65,7 +118,7 @@ export class RoomHost {
     let pin = saved?.pin || randomPin();
     for (let attempt = 0; ; attempt++) {
       this.onStatus(saved && pin === saved.pin ? 'restoring' : 'opening', pin);
-      const net = new HostNet(pin, {
+      const net = this.makeNet(pin, {
         onMessage: (pid, msg) => this.onMessage(pid, msg),
         onLeave: () => this.push(),
         onStatus: (st, d) => this.onStatus(st, d),
@@ -84,25 +137,55 @@ export class RoomHost {
         pin = randomPin();
       }
     }
+    this.monitor = setInterval(() => this.watchOffline(), 1000);
+    const resume = saved?.game && saved.pin === this.pin ? saved.game : null;
     this.save();
     this.push();
+    if (resume) this.resumeGame(resume);
   }
 
   close() {
     this.closed = true;
     this.rt?.abort();
     clearTimeout(this.flushTimer);
-    for (const p of this.players) if (p.pid !== this.hostPid) this.net?.send(p.pid, { t: 'view', v: { stage: 'closed' } });
+    clearTimeout(this.saveTimer);
+    clearInterval(this.monitor);
+    for (const pid of [...this.players.map((p) => p.pid), ...this.tvs]) if (pid !== this.hostPid) this.net?.send(pid, { t: 'view', v: { stage: 'closed' } });
     setTimeout(() => this.net?.close(), 300);
   }
 
+  /** The game in progress, as far as it is needed to rebuild it after a reload. */
+  gameState() {
+    const rt = this.rt;
+    if (!rt || this.stage !== 'play' || !this.game || rt.replay) return null;
+    const tm = rt.pub.timer;
+    return {
+      ...this.game,
+      seats: [...this.seatOf],
+      k: rt.k, log: rt.log, nows: rt.nows,
+      timerLeft: tm ? (tm.paused ? tm.remaining : Math.max(0, tm.endsAt - Date.now())) : null,
+    };
+  }
+
   save() {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    if (!this.persist) return;
+    const base = {
+      gameId: this.engine.id, pin: this.pin, t: Date.now(), hostPlays: this.hostPlays, autoSkip: this.autoSkip, rotate: this.rotate, tvVoice: this.tvVoice,
+      players: this.players.map(({ pid, name }) => ({ pid, name })), setup: this.setup, customRoles: this.customRoles, totals: this.totals, words: this.words,
+    };
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({
-        gameId: this.engine.id, pin: this.pin, t: Date.now(), hostPlays: this.hostPlays,
-        players: this.players.map(({ pid, name }) => ({ pid, name })), setup: this.setup, customRoles: this.customRoles, totals: this.totals,
-      }));
-    } catch { /* ignore */ }
+      let json = JSON.stringify({ ...base, game: this.gameState() });
+      if (json.length > MAX_SAVE) json = JSON.stringify(base);
+      localStorage.setItem(SAVE_KEY, json);
+    } catch { /* full or private mode */ }
+  }
+
+  /** Save soon (many small changes in a row become one write). */
+  saveSoon() {
+    if (this.saveTimer || this.closed) return;
+    this.saveTimer = setTimeout(() => this.save(), 400);
   }
 
   // ---------- players ----------
@@ -120,6 +203,17 @@ export class RoomHost {
 
   onMessage(pid, msg) {
     if (this.closed) return;
+    if (msg.t === 'hello' && msg.tv) {
+      this.tvs.add(pid);
+      this.sent.delete(pid);
+      this.push();
+      return;
+    }
+    if (this.tvs.has(pid)) {
+      if (msg.t === 'said') this.said.get(msg.id)?.();
+      else if (msg.t === 'leave') { this.tvs.delete(pid); this.push(); }
+      return;
+    }
     let p = this.players.find((x) => x.pid === pid);
     if (msg.t === 'hello') {
       if (!p) {
@@ -140,29 +234,92 @@ export class RoomHost {
       this.save();
       this.push();
     } else if (msg.t === 'leave') {
-      if (this.stage === 'lobby') this.removePlayer(pid);
+      this.kick(pid, { notify: false });
+    } else if (msg.t === 'word') {
+      this.addWords([msg.word]);
     } else if (msg.t === 'act') {
       this.act(pid, msg.a, msg.data);
     }
   }
 
-  removePlayer(pid) {
-    if (pid === this.hostPid || this.stage !== 'lobby') return;
-    this.net?.send(pid, { t: 'view', v: { stage: 'removed' } });
+  /** Remove a player. In the lobby they just leave; in a game their seat is skipped from now on. */
+  kick(pid, { notify = true } = {}) {
+    if (pid === this.hostPid) return;
+    const seat = this.seatOf.get(pid);
+    if (this.stage === 'play' && seat) this.rt?.removeSeat(seat);
+    if (notify) this.net?.send(pid, { t: 'view', v: { stage: 'removed' } });
     this.players = this.players.filter((p) => p.pid !== pid);
     this.sent.delete(pid);
     setTimeout(() => this.net?.drop(pid), 300);
-    this.fitRoles();
+    if (this.stage === 'lobby') this.fitRoles();
     this.save();
     this.push();
+  }
+
+  /** Older name, used by the lobby. */
+  removePlayer(pid) { this.kick(pid); }
+
+  /** Skip a seat for the question it is on now (the host tapped an offline player). */
+  skipSeat(pid) {
+    const seat = this.seatOf.get(pid);
+    if (seat) this.rt?.passSeat(seat);
+  }
+
+  /** Offline players with an open question are skipped after a short grace period. */
+  watchOffline() {
+    const now = Date.now();
+    for (const p of this.players) {
+      if (this.online(p.pid)) this.offlineSince.delete(p.pid);
+      else if (!this.offlineSince.has(p.pid)) this.offlineSince.set(p.pid, now);
+    }
+    const rt = this.rt;
+    if (this.stage === 'play' && this.offlineSince.size) this.push(); // the host sees how long people have been away
+    if (!this.autoSkip || !rt || this.stage !== 'play' || rt.replay || rt.paused) return;
+    for (const [pid, seat] of this.seatOf) {
+      const since = this.offlineSince.get(pid);
+      if (since == null || rt.absent(seat)) continue;
+      const v = rt.priv.get(seat);
+      if (!actionable(v?.panel)) continue;
+      // Gone for a while already: skip right away; just dropped: give them time to come back.
+      const grace = (now - since > 60000 ? 3000 : 15000) * Math.min(1, this.scale * 4);
+      if (now - Math.max(since, v.panelAt || 0) > grace) rt.passSeat(seat);
+    }
+  }
+
+  /** Seconds each seated player has been offline (for the play screen). */
+  offlineFor(pid) {
+    const since = this.offlineSince.get(pid);
+    return since == null || this.online(pid) ? 0 : Math.round((Date.now() - since) / 1000);
   }
 
   // ---------- settings (host only) ----------
   setHostPlays(v) { this.hostPlays = !!v; this.fitRoles(); this.save(); this.push(); }
   setHostName(name) { const p = this.players.find((x) => x.pid === this.hostPid); p.name = this.uniqueName(name, this.hostPid); this.save(); this.push(); }
-  setOption(id, v) { this.setup.opts[id] = v; this.save(); this.push(); }
+  setOption(id, v) {
+    this.setup.opts[id] = v;
+    if (this.engine.options.some((o) => o.id === id && o.pack)) this.packChosen = true;
+    this.save();
+    this.push();
+  }
   setRole(id, v) { this.setup.roles[id] = v; this.customRoles = true; this.save(); this.push(); }
   resetRoles() { this.customRoles = false; this.fitRoles(); this.save(); this.push(); }
+  setFlag(key, v) { if (['autoSkip', 'rotate', 'tvVoice'].includes(key)) { this[key] = !!v; this.save(); this.push(); } }
+
+  // ---------- the room word pack ----------
+  setWords(lines) { this.words = cleanWords(lines); this.usePack(); this.save(); this.push(); }
+  addWords(lines) {
+    if (this.stage !== 'lobby') return;
+    this.words = cleanWords([...this.words, ...[].concat(lines)]);
+    this.usePack();
+    this.save();
+    this.push();
+  }
+  /** Once the room has words, mix them in (unless the host already picked a word list by hand). */
+  usePack() {
+    if (this.packChosen || !this.words.length) return;
+    for (const o of this.engine.options) if (o.pack && this.setup.opts[o.id] === 'builtin') this.setup.opts[o.id] = 'mix';
+  }
+  usesWords() { return this.engine.options.some((o) => o.pack); }
 
   /** Keep the default card mix in step with the player count until the host edits it. */
   fitRoles() {
@@ -182,28 +339,82 @@ export class RoomHost {
     if (seat) this.rt.action(seat, a, data);
   }
 
-  async startGame() {
-    if (this.stage === 'play' || this.check().errors.length) return false;
-    const seated = this.seated();
-    this.seatOf = new Map(seated.map((p, i) => [p.pid, i + 1]));
-    const rt = new RoomRuntime({
-      seats: seated.map((p, i) => ({ seat: i + 1, name: p.name })),
-      speak: this.speech.speak, cancelSpeech: this.speech.cancel, narrate: this.speech.narrate, gap: this.speech.gap,
-      onChange: () => this.push(), scale: this.scale,
+  newRuntime(names, replay = null) {
+    return new RoomRuntime({
+      seats: names.map((name, i) => ({ seat: i + 1, name })),
+      speak: (text) => this.say(text), cancelSpeech: () => this.hush(), narrate: this.speech.narrate, gap: this.speech.gap,
+      onChange: () => this.push(), onLog: () => this.saveSoon(), scale: this.scale, replay,
     });
+  }
+
+  /** Who had which card, from a quick silent run of the game with the same seed. */
+  async dryRun(seed, setup, n) {
+    setRandom(seededRandom(seed));
+    const g = new RoomRuntime({ seats: Array.from({ length: n }, (_, i) => ({ seat: i + 1, name: `#${i + 1}` })), replay: { k: Infinity },
+      stopWhen: () => g.k > 60 || g.range().every((s) => g.priv.get(s).card) });
+    try { await this.engine.run(g, structuredClone(setup)); } catch (e) { if (e !== STOP && e !== ABORT) console.warn(e); }
+    setRandom(null);
+    return g.range().map((s) => g.priv.get(s).card);
+  }
+
+  /** How much of the spotlight this player had lately (bad guy last game counts most). */
+  roleHistory(pid) {
+    const t = this.totals[pid];
+    if (!t || !t.games) return 0;
+    return (t.last === 'evil' ? 4 : t.last === 'neutral' ? 2 : 0) + ((t.evil || 0) + (t.neutral || 0) * 0.5) / t.games;
+  }
+
+  async startGame() {
+    if (this.stage === 'play' || this.starting || this.check().errors.length) return false;
+    this.starting = true;
+    try {
+      const setup = structuredClone(this.setup);
+      if (this.usesWords()) setup.custom = [...this.words];
+      const seed = Math.floor(Math.random() * 2 ** 31) + 1;
+      let order = this.seated();
+      this.rotated = false;
+      if (this.rotate && Object.keys(this.totals).length && order.length > 1) {
+        const cards = await this.dryRun(seed, setup, order.length);
+        if (cards.every(Boolean) && cards.some((c) => c.team === 'evil' || c.team === 'neutral')) {
+          order = rotateSeats(order, cards, (pid) => this.roleHistory(pid));
+          this.rotated = true;
+        }
+      }
+      this.seatOf = new Map(order.map((p, i) => [p.pid, i + 1]));
+      this.game = { seed, names: order.map((p) => p.name), setup };
+      this.awards = null;
+      return await this.runGame(this.newRuntime(this.game.names));
+    } finally { this.starting = false; }
+  }
+
+  /** Rebuild the game that was running before the page reloaded, then wait for the host to resume. */
+  async resumeGame(gs) {
+    if (!gs?.names?.length || !Array.isArray(gs.log)) return false;
+    this.seatOf = new Map(gs.seats);
+    this.game = { seed: gs.seed, names: gs.names, setup: gs.setup };
+    this.resumed = true;
+    return this.runGame(this.newRuntime(gs.names, { log: gs.log, nows: gs.nows, k: gs.k, timerLeft: gs.timerLeft, paused: true }), { resumed: true });
+  }
+
+  async runGame(rt, { resumed = false } = {}) {
     this.rt = rt;
     this.stage = 'play';
     this.save();
     this.push();
+    setRandom(seededRandom(this.game.seed));
     try {
-      await this.engine.run(rt, structuredClone(this.setup));
+      await this.engine.run(rt, structuredClone(this.game.setup));
     } catch (e) {
       if (e === ABORT) return false;
       console.error(e);
+      if (resumed && rt.replay) { this.toLobby(); return false; } // could not rebuild it: back to the lobby
       rt.pub.caption = tx(`出錯了：${e.message || e}`, `Something went wrong: ${e.message || e}`);
+    } finally {
+      if (this.rt === rt) setRandom(null);
     }
     if (this.rt !== rt || this.closed) return false;
     this.stage = 'end';
+    this.resumed = false;
     this.addTotals(rt);
     this.save();
     this.onRecord(rt.result);
@@ -214,8 +425,10 @@ export class RoomHost {
   /** Back to the lobby (also ends a game in progress). */
   toLobby() {
     this.rt?.abort();
-    this.speech.cancel();
+    this.hush();
     this.rt = null;
+    this.game = null;
+    this.resumed = false;
     this.seatOf = new Map();
     this.stage = 'lobby';
     this.fitRoles();
@@ -228,63 +441,116 @@ export class RoomHost {
 
   addTotals(rt) {
     for (const [pid, seat] of this.seatOf) {
+      if (rt.isGone(seat)) continue;
       const t = this.totals[pid] || (this.totals[pid] = { games: 0, wins: 0, pts: 0 });
-      t.games++;
-      if (rt.priv.get(seat)?.outcome === 'win') t.wins++;
-      t.pts += rt.points[seat] || 0;
+      const v = rt.priv.get(seat);
+      addGame(t, {
+        win: v?.outcome === 'win', pts: rt.points[seat] || 0, team: v?.card?.team || null,
+        role: this.engine.roles.length && v?.card ? { title: v.card.title, emoji: v.card.emoji } : null,
+      });
     }
   }
 
   /** The room leaderboard: players who played at least one game, best first. */
   leaderboard() {
     return this.players.filter((p) => this.totals[p.pid]?.games)
-      .map((p) => ({ name: p.name, ...this.totals[p.pid] }))
+      .map((p) => ({ name: p.name, games: this.totals[p.pid].games, wins: this.totals[p.pid].wins || 0, pts: this.totals[p.pid].pts || 0 }))
       .sort((a, b) => b.wins - a.wins || b.pts - a.pts || a.games - b.games);
   }
+
+  /** End of the night: hand out the awards on every screen and read them out. */
+  async announceAwards() {
+    const list = this.players.filter((p) => this.totals[p.pid]?.games).map((p) => ({ name: p.name, ...this.totals[p.pid] }));
+    this.awards = computeAwards(list);
+    this.push();
+    const n = this.speech.narrate;
+    await this.say(n(tx('今晚的頒獎典禮開始！', 'Welcome to tonight\'s awards!')));
+    for (const a of this.awards.awards) {
+      if (!this.awards) return;
+      await this.say(n(awardLine(a)));
+    }
+  }
+
+  closeAwards() { this.awards = null; this.push(); }
 
   pause() { this.rt?.pause(); }
   resume() { this.rt?.resume(); }
   skip() { this.rt?.skip(); }
   repeat() { this.rt?.repeat(); }
 
+  // ---------- narration (on this phone, or on the big screen) ----------
+  tvOnline() { return [...this.tvs].filter((pid) => this.net?.isOnline(pid)); }
+
+  say(text) {
+    const tvs = this.tvVoice ? this.tvOnline() : [];
+    if (!tvs.length) return this.speech.speak(text);
+    const id = ++this.sayId;
+    const v = this.speech.voice?.() || {};
+    for (const pid of tvs) this.net.send(pid, { t: 'say', id, text, ...v });
+    // The screen reports back when it finished; a long silence means it is not speaking.
+    const est = 2500 + String(text).length * 220 / Math.max(1, v.rate || 1);
+    return new Promise((resolve) => {
+      const done = () => { clearTimeout(timer); this.said.delete(id); resolve(); };
+      const timer = setTimeout(done, est * 2);
+      this.said.set(id, done);
+    });
+  }
+
+  hush() {
+    this.speech.cancel();
+    for (const done of this.said.values()) done();
+    for (const pid of this.tvOnline()) this.net.send(pid, { t: 'hush' });
+  }
+
   // ---------- views ----------
   /** Coalesce the many small changes of a step into one send per phone. */
   push() {
+    if (this.stage === 'play') this.saveSoon();
     if (this.flushTimer || this.closed) return;
     this.flushTimer = setTimeout(() => { this.flushTimer = null; this.flush(); }, 30);
   }
 
   flush() {
-    for (const p of this.players) {
-      const v = this.viewFor(p.pid);
+    for (const pid of [...this.players.map((p) => p.pid), ...this.tvs]) {
+      const v = this.viewFor(pid);
       const json = JSON.stringify(v);
-      if (p.pid === this.hostPid) {
-        if (this.sent.get(p.pid) !== json) { this.sent.set(p.pid, json); this.onView(v); }
+      if (pid === this.hostPid) {
+        if (this.sent.get(pid) !== json) { this.sent.set(pid, json); this.onView(v); }
         continue;
       }
-      if (!this.online(p.pid)) { this.sent.delete(p.pid); continue; }
-      if (this.sent.get(p.pid) === json) continue;
-      if (this.net.send(p.pid, { t: 'view', v, now: Date.now() })) this.sent.set(p.pid, json);
+      if (!this.online(pid)) { this.sent.delete(pid); continue; }
+      if (this.sent.get(pid) === json) continue;
+      if (this.net.send(pid, { t: 'view', v, now: Date.now() })) this.sent.set(pid, json);
     }
   }
 
   viewFor(pid) {
-    const seat = this.seatOf.get(pid) || null;
+    const isHost = pid === this.hostPid;
+    const tv = this.tvs.has(pid);
+    const seat = tv ? null : this.seatOf.get(pid) || null;
+    const playing = this.stage !== 'lobby' && this.rt;
     const base = {
       stage: this.stage,
       game: this.engine.id,
       pin: this.pin,
-      host: pid === this.hostPid,
+      host: isHost,
+      tv,
+      tvs: this.tvOnline().length,
       players: this.players.map((p) => ({
         name: p.name, online: this.online(p.pid), isHost: p.pid === this.hostPid, me: p.pid === pid,
         seat: this.seatOf.get(p.pid) || null, out: this.stage === 'lobby' && !this.hostPlays && p.pid === this.hostPid,
+        off: playing && isHost ? this.offlineFor(p.pid) : 0,
       })),
       endless: !!this.engine.endless,
       totals: this.stage === 'play' ? null : this.leaderboard(),
+      awards: this.stage === 'play' ? null : this.awards,
+      flags: { autoSkip: this.autoSkip, rotate: this.rotate, tvVoice: this.tvVoice },
+      music: tv && this.tvVoice ? this.speech.voice?.() || null : null, // the big screen plays the music when it narrates
     };
     if (this.stage === 'lobby') {
       const res = this.check();
-      return { ...base, hostPlays: this.hostPlays, setup: this.setup, check: res };
+      const words = this.usesWords() ? { count: this.words.length, list: isHost ? this.words : null } : null;
+      return { ...base, hostPlays: this.hostPlays, setup: this.setup, check: res, words };
     }
     const rt = this.rt;
     const priv = seat ? rt.priv.get(seat) : null;
@@ -292,8 +558,11 @@ export class RoomHost {
       ...base,
       seat,
       paused: rt.paused,
+      resumed: !!this.resumed && rt.paused,
+      rotated: !!this.rotated,
       pub: rt.pub,
       wantsFinish: rt.wantsFinish,
+      gone: seat ? rt.isGone(seat) : false,
       priv: priv ? { card: priv.card, notes: priv.notes, panel: priv.panel, outcome: priv.outcome, board: priv.board } : null,
     };
   }

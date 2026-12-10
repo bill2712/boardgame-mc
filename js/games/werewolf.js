@@ -1,4 +1,4 @@
-import { tx, shuffle, randInt, ucfirst } from '../util.js';
+import { tx, shuffle, randInt, ucfirst, random } from '../util.js';
 
 const R = {
   wolf: { name: tx('狼人', 'Werewolf'), team: 'evil', emoji: '🐺', desc: tx('每晚和其他狼人一起殺一位玩家。', 'Each night, choose a victim with the other werewolves.') },
@@ -291,7 +291,7 @@ export default {
 
       // ---------- speeches ----------
       const living = alive().map((p) => p.seat);
-      const start = living[Math.floor(Math.random() * living.length)];
+      const start = living[Math.floor(random() * living.length)];
       const order = [...living.filter((x) => x >= start), ...living.filter((x) => x < start)];
       await ctx.say(tx(`由 ${ctx.seat(start).zh}開始，順時針發言。`, `Speeches start with ${ctx.seat(start).en} and go clockwise.`));
       if (s.opts.speak > 0) {

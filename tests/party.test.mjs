@@ -1,0 +1,290 @@
+// Party-night features: room word pack, role rotation, awards, computer players,
+// dropping and removing players, the big screen, and resuming after a reload.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { RoomHost, cleanWords, rotateSeats } from '../js/room/host.js';
+import { RoomRuntime, actionable } from '../js/room/runtime.js';
+import { ROOM_GAMES } from '../js/room/games/index.js';
+import { withPack, packWords, packPairs } from '../js/room/games/common.js';
+import { addGame, computeAwards, awardLine } from '../js/room/awards.js';
+import { botAnswer, botTurns } from '../js/room/bots.js';
+import { pinFromText } from '../js/qrscan.js';
+import { setRandom, seededRandom } from '../js/util.js';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('room words are trimmed, de-duplicated and capped', () => {
+  const out = cleanWords(['  火鍋 ', '火鍋', 'Cola', 'cola', '', null, 'x'.repeat(60), ...Array.from({ length: 400 }, (_, i) => `w${i}`)]);
+  assert.equal(out[0], '火鍋');
+  assert.equal(out.filter((w) => w.toLowerCase() === 'cola').length, 1);
+  assert.equal(out[2].length, 40);
+  assert.equal(out.length, 300);
+});
+
+test('word pack helpers: single words, pairs and how they mix with the built-in list', () => {
+  const setup = { custom: ['蘋果', '可樂/雪碧', '貓，狗'] };
+  assert.deepEqual(packWords(setup).map((w) => w[0]), ['蘋果', '可樂', '雪碧', '貓', '狗']);
+  assert.deepEqual(packPairs(setup).map((p) => p[0]), [['可樂', '雪碧'], ['貓', '狗']]);
+  const base = ['a', 'b'];
+  assert.deepEqual(withPack(base, ['x'], 'builtin'), base);
+  assert.deepEqual(withPack(base, ['x'], 'mix'), ['a', 'b', 'x']);
+  assert.deepEqual(withPack(base, ['x', 'y'], 'custom', 2), ['x', 'y']);
+  assert.deepEqual(withPack(base, ['x'], 'custom', 2), ['a', 'b', 'x'], 'too few room words: fall back to mixing');
+});
+
+test('every word game offers the room word list option', () => {
+  for (const id of ['undercover', 'insider', 'werewords', 'just-one', 'codenames', 'draw-guess', 'charades']) {
+    const e = ROOM_GAMES[id];
+    if (!e) continue;
+    assert.ok(e.options.some((o) => o.pack), `${id} has no word list option`);
+  }
+});
+
+test('role rotation gives the bad-guy seat to someone who was not the bad guy last time', () => {
+  const players = ['A', 'B', 'C', 'D', 'E'].map((pid) => ({ pid, name: pid }));
+  const cards = [{ team: 'evil', title: { zh: '狼' } }, ...Array.from({ length: 4 }, () => ({ team: 'good', title: { zh: '村民' } }))];
+  for (let i = 0; i < 50; i++) {
+    const order = rotateSeats(players, cards, (pid) => (pid === 'A' ? 4 : pid === 'B' ? 1 : 0));
+    assert.deepEqual([...order].map((p) => p.pid).sort(), ['A', 'B', 'C', 'D', 'E'], 'everyone keeps exactly one seat');
+    assert.ok(!['A', 'B'].includes(order[0].pid), 'last game\'s villain does not get the evil card again');
+  }
+});
+
+test('awards: winners, villains and ties', () => {
+  const t = (games) => { const x = { games: 0, wins: 0, pts: 0 }; for (const g of games) addGame(x, g); return x; };
+  const list = [
+    { name: 'Ann', ...t([{ win: true, team: 'evil', role: { title: { zh: '狼人', en: 'Werewolf' }, emoji: '🐺' } }, { win: true, team: 'good', role: { title: { zh: '預言家', en: 'Seer' }, emoji: '🔮' } }]) },
+    { name: 'Bo', ...t([{ win: false, team: 'good', role: { title: { zh: '村民', en: 'Villager' }, emoji: '🧑' } }, { win: true, team: 'evil', role: { title: { zh: '狼人', en: 'Werewolf' }, emoji: '🐺' } }]) },
+    { name: 'Cy', ...t([{ win: false, team: 'good' }, { win: false, team: 'good' }]) },
+  ];
+  const { awards } = computeAwards(list);
+  const byId = Object.fromEntries(awards.map((a) => [a.id, a]));
+  assert.deepEqual(byId.wins.names, ['Ann']);
+  assert.ok(byId.evil.names.includes('Ann') && byId.evil.names.includes('Bo'));
+  assert.match(awardLine(byId.wins).zh, /Ann/);
+  // Everyone equal: no award for that.
+  const tie = computeAwards([{ name: 'X', ...t([{ win: true }]) }, { name: 'Y', ...t([{ win: true }]) }]);
+  assert.ok(!tie.awards.some((a) => a.id === 'wins'));
+});
+
+test('scanned QR codes: invite links and plain PINs', () => {
+  assert.equal(pinFromText('https://example.com/boardgame-mc/#/join/4821'), '4821');
+  assert.equal(pinFromText('https://example.com/#/tv/0042'), '0042');
+  assert.equal(pinFromText(' 1234 '), '1234');
+  assert.equal(pinFromText('https://example.com/'), null);
+  assert.equal(pinFromText('12345'), null);
+});
+
+// ---------- computer players ----------
+async function botGame(engine, n, seed) {
+  setRandom(seededRandom(seed));
+  const g = new RoomRuntime({ seats: Array.from({ length: n }, (_, i) => ({ seat: i + 1, name: `B${i + 1}` })), scale: 0.0004 });
+  const seen = new WeakSet();
+  let last = Date.now();
+  g.onChange = () => {
+    last = Date.now();
+    if (engine.endless && (g.pub.round || 0) >= 2 && !g.wantsFinish) setTimeout(() => g.finish(), 0);
+    for (const s of g.range()) {
+      const p = g.priv.get(s).panel;
+      if (!actionable(p) || seen.has(p)) continue;
+      seen.add(p);
+      for (let i = 0; i < botTurns(p); i++) {
+        setTimeout(() => { if (g.priv.get(s).panel !== p) return; const a = botAnswer(p, i); if (a) g.action(s, p.id, a); }, 1 + i * 2 + Math.random() * 3);
+      }
+    }
+  };
+  // Like the tutorial's Skip button: nudge phases that wait for something bots do not do.
+  const dog = setInterval(() => { if (Date.now() - last > 150 && !g.pub.timer) { last = Date.now(); g.skip(); } }, 50);
+  const setup = { roles: engine.defaults(n), opts: Object.fromEntries(engine.options.map((o) => [o.id, o.default])), custom: [] };
+  try {
+    await Promise.race([engine.run(g, setup), sleep(20000).then(() => { throw new Error('timed out'); })]);
+  } finally {
+    clearInterval(dog);
+    g.abort();
+    setRandom(null);
+  }
+  return g;
+}
+
+for (const [id, engine] of Object.entries(ROOM_GAMES)) {
+  test(`computer players can finish ${id}`, async () => {
+    const n = Math.min(engine.max, Math.max(engine.min, engine.roles.length ? 5 : 4));
+    const g = await botGame(engine, n, 1234 + id.length);
+    assert.ok(g.pub.reveal || g.result !== undefined || engine.endless, `${id} ended without a result`);
+  });
+}
+
+// ---------- the host with a pretend network ----------
+class FakeNet {
+  constructor(events) { this.events = events; this.online = new Set(); this.inbox = new Map(); }
+  async open() {}
+  isOnline(pid) { return this.online.has(pid); }
+  send(pid, msg) { if (!this.online.has(pid)) return false; (this.inbox.get(pid) || this.inbox.set(pid, []).get(pid)).push(msg); return true; }
+  drop(pid) { this.online.delete(pid); }
+  close() {}
+  last(pid, t = 'view') { return (this.inbox.get(pid) || []).filter((m) => m.t === t).at(-1); }
+}
+
+function makeHost(gameId, extra = {}) {
+  let net = null;
+  const spoken = [];
+  const views = [];
+  const host = new RoomHost({
+    engine: ROOM_GAMES[gameId], hostPid: 'h', hostName: 'Host',
+    speech: { speak: async (t) => { spoken.push(t); }, cancel() {}, narrate: (x) => x.zh, gap: () => 0, voice: () => ({ voiceLang: 'yue', rate: 2, pitch: 0.6, mood: 'horror', music: true }) },
+    onView: (v) => views.push(v), scale: 0.0005, persist: false,
+    makeNet: (pin, events) => (net = new FakeNet(events)),
+    ...extra,
+  });
+  return { host, net: () => net, spoken, views };
+}
+
+async function join(host, net, pids) {
+  for (const pid of pids) { net.online.add(pid); host.onMessage(pid, { t: 'hello', name: pid }); }
+  await sleep(50);
+}
+
+test('host: players add words to the room pack; the game switches to mixing them in', async () => {
+  const { host, net } = makeHost('undercover');
+  await host.open(null);
+  await join(host, net(), ['p1', 'p2', 'p3', 'p4']);
+  host.onMessage('p1', { t: 'word', word: '可樂/雪碧' });
+  host.onMessage('p2', { t: 'word', word: '可樂/雪碧' });
+  await sleep(50);
+  assert.deepEqual(host.words, ['可樂/雪碧']);
+  const opt = ROOM_GAMES.undercover.options.find((o) => o.pack);
+  assert.equal(host.setup.opts[opt.id], 'mix');
+  const pv = net().last('p1').v;
+  assert.equal(pv.words.count, 1);
+  assert.equal(pv.words.list, null, 'players do not see the word list');
+  host.close();
+});
+
+test('host: a player who leaves mid-game is skipped and the game still ends', async () => {
+  const { host, net } = makeHost('undercover');
+  await host.open(null);
+  await join(host, net(), ['p1', 'p2', 'p3', 'p4', 'p5']);
+  host.autoSkip = true;
+  const run = host.startGame();
+  await sleep(30);
+  const seat = host.seatOf.get('p3');
+  host.kick('p3');
+  assert.ok(host.rt.isGone(seat));
+  assert.equal(net().last('p3').v.stage, 'removed');
+  // Everyone else answers whatever they are asked; the host phone too.
+  const timer = setInterval(() => {
+    if (!host.rt) return;
+    for (const [pid, s] of host.seatOf) {
+      const p = host.rt.priv.get(s)?.panel;
+      if (actionable(p)) host.act(pid, p.id, botAnswer(p) || {});
+    }
+    if (!host.rt.pub.timer) host.skip();
+  }, 20);
+  await Promise.race([run, sleep(15000)]);
+  clearInterval(timer);
+  assert.equal(host.stage, 'end');
+  assert.ok(!(seat in (host.totals.p3 || {})) && !host.totals.p3, 'no stats for someone who left');
+  host.close();
+});
+
+test('host: offline players are skipped automatically after a grace period', async () => {
+  const { host, net } = makeHost('undercover', { scale: 0.001 });
+  await host.open(null);
+  await join(host, net(), ['p1', 'p2', 'p3', 'p4']);
+  host.startGame();
+  await sleep(40);
+  net().online.delete('p2');
+  const seat = host.seatOf.get('p2');
+  for (let i = 0; i < 40 && !host.rt.absent(seat); i++) {
+    if (!actionable(host.rt.priv.get(seat).panel)) { await sleep(25); continue; }
+    host.watchOffline();
+    await sleep(25);
+  }
+  assert.ok(host.rt.absent(seat) || !actionable(host.rt.priv.get(seat).panel));
+  assert.ok(host.offlineFor('p2') >= 0);
+  host.close();
+});
+
+test('host: the big screen gets the public view and reads the narration', async () => {
+  const { host, net, spoken } = makeHost('undercover');
+  await host.open(null);
+  await join(host, net(), ['p1', 'p2', 'p3']);
+  net().online.add('tv-1');
+  host.onMessage('tv-1', { t: 'hello', tv: true });
+  host.setFlag('tvVoice', true);
+  await sleep(50);
+  const tv = net().last('tv-1').v;
+  assert.equal(tv.tv, true);
+  assert.equal(tv.music.mood, 'horror');
+  assert.ok(!tv.players.some((p) => p.me));
+  host.startGame();
+  await sleep(60);
+  const say = net().last('tv-1', 'say');
+  assert.ok(say && say.text, 'the TV was asked to speak');
+  assert.equal(say.pitch, 0.6);
+  assert.equal(spoken.length, 0, 'the host phone stays quiet while the TV narrates');
+  const played = host.rt.priv;
+  assert.ok(played, 'game running');
+  assert.equal(net().last('tv-1').v.priv, null, 'no secrets on the big screen');
+  host.onMessage('tv-1', { t: 'said', id: say.id });
+  host.close();
+});
+
+test('host: a reloaded host rebuilds the game from the saved log', async () => {
+  const store = new Map();
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+  try {
+    const a = makeHost('undercover', { persist: true });
+    await a.host.open(null);
+    await join(a.host, a.net(), ['p1', 'p2', 'p3', 'p4']);
+    a.host.startGame();
+    await sleep(40);
+    // Everyone looks at their card.
+    for (const [pid, s] of a.host.seatOf) { const p = a.host.rt.priv.get(s).panel; if (p?.kind === 'card') a.host.act(pid, p.id, {}); }
+    await sleep(80);
+    a.host.save();
+    const before = JSON.stringify([...a.host.seatOf].map(([, s]) => a.host.rt.priv.get(s).card));
+    const k = a.host.rt.k;
+    a.host.rt.abort();
+    clearInterval(a.host.monitor);
+
+    const { loadSavedRoom } = await import('../js/room/host.js');
+    const saved = loadSavedRoom('undercover');
+    assert.ok(saved?.game, 'the game was saved');
+    const b = makeHost('undercover', { persist: true });
+    await b.host.open(saved);
+    await sleep(120);
+    assert.equal(b.host.stage, 'play');
+    assert.ok(b.host.rt.paused, 'waits for the host to tap resume');
+    assert.ok(b.host.rt.k >= k);
+    assert.equal(JSON.stringify([...b.host.seatOf].map(([, s]) => b.host.rt.priv.get(s).card)), before, 'same cards for the same people');
+    assert.equal(b.views.at(-1).resumed, true);
+    b.host.close();
+  } finally {
+    delete globalThis.localStorage;
+  }
+});
+
+test('a game where the only bad guy leaves still ends (no endless vote loop)', async () => {
+  const engine = ROOM_GAMES.undercover;
+  for (let seed = 1; seed <= 6; seed++) {
+    setRandom(seededRandom(seed));
+    const g = new RoomRuntime({ seats: Array.from({ length: 5 }, (_, i) => ({ seat: i + 1, name: `P${i + 1}` })), scale: 0.0004 });
+    let removed = false;
+    g.onChange = () => {
+      if (!removed) {
+        const bad = g.range().find((s) => g.priv.get(s).card?.team === 'evil');
+        if (bad) { removed = true; setTimeout(() => g.removeSeat(bad), 0); }
+      }
+      for (const s of g.range()) {
+        const p = g.priv.get(s).panel;
+        if (actionable(p)) setTimeout(() => { if (g.priv.get(s).panel === p) g.action(s, p.id, botAnswer(p) || {}); }, 1);
+      }
+    };
+    const setup = { roles: engine.defaults(5), opts: Object.fromEntries(engine.options.map((o) => [o.id, o.default])), custom: [] };
+    await Promise.race([engine.run(g, setup), sleep(8000).then(() => { throw new Error('never ended'); })]);
+    g.abort();
+    setRandom(null);
+    assert.ok(g.pub.reveal, 'reached the reveal');
+  }
+});

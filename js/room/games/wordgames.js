@@ -1,21 +1,13 @@
 // Word and hidden-role games in a room: Spyfall, Undercover, Chameleon, Insider, Werewords.
 
-import { tx, shuffle, pick } from '../../util.js';
-import { UNDERCOVER_PAIRS, SPYFALL_LOCATIONS, TOPICS, INSIDER_WORDS, customPairs, customWords, withCustom } from '../../games/words.js';
+import { tx, shuffle, pick, random } from '../../util.js';
+import { UNDERCOVER_PAIRS, SPYFALL_LOCATIONS, TOPICS, INSIDER_WORDS } from '../../games/words.js';
 import { pickPanel, infoPanel, buttonsPanel, inputPanel, checkPick } from '../runtime.js';
 import {
   engine, wordText, wordLangOption, lookAtCards, discuss, takeTurns, vote, tally, voteRows, collect,
-  playerItems, seatOf, randomStart, teamOutcomes,
+  playerItems, seatOf, randomStart, teamOutcomes, wordsOption, withPack, packWords, packPairs,
 } from './common.js';
 
-const wordsOption = {
-  id: 'words', type: 'select', label: tx('詞庫', 'Word list'), default: 'builtin',
-  choices: [
-    { value: 'builtin', label: tx('內置詞庫', 'Built-in') },
-    { value: 'mix', label: tx('內置＋自訂詞語', 'Built-in + custom') },
-    { value: 'custom', label: tx('只用自訂詞語', 'Custom only') },
-  ],
-};
 const wordItems = (list, mode) => list.map((w, i) => ({ id: `w${i}`, label: wordText(w, mode), group: 'w' }));
 
 /** One player picks a word from a list on their phone. Returns the index or null. */
@@ -162,8 +154,8 @@ export const undercover = engine({
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const [zh, en] = pick(withCustom(UNDERCOVER_PAIRS, customPairs(), setup.opts.words));
-    const flip = Math.random() < 0.5 ? 1 : 0;
+    const [zh, en] = pick(withPack(UNDERCOVER_PAIRS, packPairs(setup), setup.opts.words));
+    const flip = random() < 0.5 ? 1 : 0;
     const civWord = [zh[flip], en[flip]];
     const ucWord = [zh[1 - flip], en[1 - flip]];
     const nU = g.n >= 13 ? 3 : g.n >= 8 ? 2 : 1;
@@ -183,7 +175,7 @@ export const undercover = engine({
 
     const out = [];
     const winnerNow = () => {
-      const alive = seats.filter((s) => !out.includes(s));
+      const alive = seats.filter((s) => !out.includes(s) && !g.isGone(s)); // someone who left counts as out
       const bad = alive.filter((s) => role[s] !== 'civilian').length;
       if (bad === 0) return 'civilian';
       if (alive.length - bad <= bad || alive.length <= 2) return 'undercover';
@@ -295,7 +287,7 @@ export const insider = engine({
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const word = pick(withCustom(INSIDER_WORDS, customWords(), setup.opts.words));
+    const word = pick(withPack(INSIDER_WORDS, packWords(setup), setup.opts.words));
     const [master, ins] = shuffle(seats);
     for (const s of seats) {
       if (s === master) g.card(s, { emoji: '🎩', title: tx('主持', 'Master'), team: 'good', body: [tx('答案：', 'The word: '), wordText(word, mode), tx('大家問是非題，你只可以答「是／不是／不知道」。猜中後按「猜中了」。', 'Answer yes/no questions only. Tap "Guessed!" when someone says it.')] });
@@ -374,7 +366,7 @@ export const werewords = engine({
     const seer = setup.opts.seer ? order[nW] : null;
     const role = (s) => (wolves.includes(s) ? 'wolf' : s === seer ? 'seer' : 'villager');
     const mayor = pick(seats);
-    const pool = shuffle(withCustom(INSIDER_WORDS, customWords(), setup.opts.words));
+    const pool = shuffle(withPack(INSIDER_WORDS, packWords(setup), setup.opts.words));
     const choices = pool.slice(0, 3);
 
     g.phase(tx('夜晚', 'Night'), { night: true });

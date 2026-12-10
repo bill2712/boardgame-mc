@@ -1,4 +1,4 @@
-import { tx, shuffle, pick, ucfirst } from '../util.js';
+import { tx, shuffle, pick, ucfirst, random } from '../util.js';
 import { UNDERCOVER_PAIRS, customPairs, withCustom } from './words.js';
 
 const R = {
@@ -72,7 +72,7 @@ export default {
   async run(ctx, s) {
     const roles = shuffle(this.deck(s));
     const pair = pick(withCustom(UNDERCOVER_PAIRS, customPairs(), s.opts.words));
-    const flip = Math.random() < 0.5;
+    const flip = random() < 0.5;
     const civ = flip ? 1 : 0;
     const und = flip ? 0 : 1;
     const lang = s.opts.wordLang === 'ui' ? ctx.settings.uiLang : s.opts.wordLang;
@@ -97,7 +97,7 @@ export default {
     for (let round = 1; ; round++) {
       ctx.phase(tx(`第 ${round} 輪`, `Round ${round}`));
       const living = P.filter((p) => p.alive).map((p) => p.seat);
-      const start = living[Math.floor(Math.random() * living.length)];
+      const start = living[Math.floor(random() * living.length)];
       const order = [...living.filter((x) => x >= start), ...living.filter((x) => x < start)];
       await ctx.say(tx(`第 ${round} 輪，由 ${ctx.seat(start).zh}開始，順時針每人用一句說話描述你的詞語。`, `Round ${round}. Starting with ${ctx.seat(start).en} and going clockwise, describe your word in one sentence.`));
       if (s.opts.speak > 0) {

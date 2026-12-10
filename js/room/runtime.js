@@ -5,6 +5,15 @@
 import { tx, joinNames, sleep as realSleep } from '../util.js';
 
 export const ABORT = Symbol('room-abort');
+export const STOP = Symbol('room-dry-run-stop');
+
+/**
+ * Everything that steers a game from outside (taps, skips, "finish", players who left) is logged
+ * against the number of the waiting step it arrived in. With the same random seed, running the
+ * script again and feeding the log back step by step rebuilds the exact same game. The host uses
+ * this to carry on after the page reloads.
+ */
+export const actionable = (p) => !!p && p.tone !== 'done' && p.kind !== 'info' && p.id !== 'readyVote' && !(p.kind === 'card' && p.done);
 
 const WARN = { 60: tx('剩餘一分鐘。', 'One minute left.'), 10: tx('剩餘十秒。', 'Ten seconds left.') };
 
@@ -15,7 +24,7 @@ export class RoomRuntime {
    * onChange() is called (often) whenever anything visible changed.
    * scale shrinks every wait (tests use a tiny scale).
    */
-  constructor({ seats, speak = async () => {}, cancelSpeech = () => {}, narrate = (x) => x?.zh ?? '', onChange = () => {}, scale = 1, sleep = realSleep, gap = () => 1 }) {
+  constructor({ seats, speak = async () => {}, cancelSpeech = () => {}, narrate = (x) => x?.zh ?? '', onChange = () => {}, scale = 1, sleep = realSleep, gap = () => 1, replay = null, stopWhen = null, onLog = () => {} }) {
     this.gap = gap; // shrinks the pause after each spoken line (faster narration)
     this.seats = seats;
     this.n = seats.length;
@@ -25,7 +34,7 @@ export class RoomRuntime {
     this.onChange = onChange;
     this.scale = scale;
     this.sleep = sleep;
-    this.pub = { caption: null, phase: null, timer: null, track: null, progress: null, reveal: null, board: null, scores: null, spotlight: null, out: null, round: null };
+    this.pub = { caption: null, phase: null, timer: null, track: null, progress: null, reveal: null, board: null, scores: null, spotlight: null, out: null, round: null, gone: null };
     this.priv = new Map(seats.map((s) => [s.seat, { card: null, notes: [], panel: null, outcome: null, board: null }]));
     this.points = Object.fromEntries(seats.map((s) => [s.seat, 0]));
     this.wantsFinish = false;
@@ -35,6 +44,98 @@ export class RoomRuntime {
     this.kickers = new Set();
     this.result = null;
     this.lastLine = null;
+    this.gone = new Set();   // seats whose player left the game for good
+    this.passed = new Set(); // seats skipped for their current question (offline)
+    this.k = 0;              // number of waiting steps so far
+    this.log = [];           // [k, type, ...args]
+    this.nows = [];          // clock readings the script asked for
+    this.onLog = onLog;
+    this.stopWhen = stopWhen; // dry run: stop as soon as this is true
+    // replay: { log, nows, k (the step to resume live at; Infinity = never), timerLeft }
+    this.replay = replay ? { log: replay.log || [], nows: replay.nows || [], until: replay.k ?? Infinity, timerLeft: replay.timerLeft ?? null, paused: !!replay.paused, i: 0, ni: 0 } : null;
+    this.resumeTimerLeft = null;
+  }
+
+  get replaying() { return !!this.replay; }
+
+  /** The clock, as the script sees it (replayed from the log after a reload). */
+  now() {
+    const r = this.replay;
+    const v = r && r.ni < r.nows.length ? r.nows[r.ni++] : Date.now();
+    this.nows.push(v);
+    return v;
+  }
+
+  record(type, ...args) {
+    this.log.push([this.k, type, ...args]);
+    this.onLog();
+  }
+
+  /** Start a waiting step. In a replay, feed it its logged events and say whether to skip the wait. */
+  step() {
+    if (this.aborted) throw ABORT;
+    this.k++;
+    if (this.stopWhen?.()) throw STOP;
+    const r = this.replay;
+    if (!r) return { fast: false, skipped: false };
+    let skipped = false;
+    while (r.i < r.log.length && r.log[r.i][0] <= this.k) {
+      const e = r.log[r.i++];
+      this.log.push(e);
+      if (this.apply(e)) skipped = true;
+    }
+    if (this.k < r.until) return { fast: true, skipped };
+    // Caught up: from here on the game runs live again.
+    this.replay = null;
+    this.resumeTimerLeft = r.timerLeft;
+    if (r.paused) this.paused = true; // wait for the host to tap "Resume" (speech needs a tap on iOS)
+    this.onChange();
+    return { fast: false, skipped };
+  }
+
+  /** Apply one logged event. Returns true for a skip. */
+  apply([, type, ...a]) {
+    if (type === 'a') this.runHandler(a[0], a[1], a[2]);
+    else if (type === 's') return true;
+    else if (type === 'f') this.wantsFinish = true;
+    else if (type === 'p') this.passed.add(a[0]);
+    else if (type === 'g') { this.gone.add(a[0]); this.pub.gone = [...this.gone]; }
+    return false;
+  }
+
+  runHandler(seat, a, data) {
+    if (!this.handler || !this.priv.has(seat)) return;
+    try { this.handler(seat, a, data || {}); } catch (e) { console.error(e); }
+  }
+
+  // ---------- players who are offline or left ----------
+  /** Skip this seat for its current question (it is offline). */
+  passSeat(seat) {
+    if (this.aborted || this.replay || this.passed.has(seat) || !this.priv.has(seat)) return;
+    this.record('p', seat);
+    this.passed.add(seat);
+    this.changed();
+    this.kick('poke');
+  }
+
+  /** The player left: never wait for this seat again. */
+  removeSeat(seat) {
+    if (this.aborted || this.replay || this.gone.has(seat) || !this.priv.has(seat)) return;
+    this.record('g', seat);
+    this.gone.add(seat);
+    this.pub.gone = [...this.gone];
+    this.changed();
+    this.kick('poke');
+  }
+
+  isGone(seat) { return this.gone.has(seat); }
+  absent(seat) { return this.gone.has(seat) || this.passed.has(seat); }
+  /** Seats the game is waiting on right now (an unanswered panel). */
+  waitingOn() { return this.range().filter((s) => actionable(this.priv.get(s).panel)); }
+  /** True when every seat we wait for is away: no point waiting any longer. */
+  onlyAbsentLeft() {
+    const w = this.waitingOn();
+    return w.length > 0 && w.every((s) => this.absent(s));
   }
 
   // ---------- helpers for game scripts ----------
@@ -42,7 +143,7 @@ export class RoomRuntime {
   name(seat) { return this.seats.find((s) => s.seat === seat)?.name || `#${seat}`; }
   /** Bilingual list of names: "阿明、小美和Ken" / "阿明, 小美 and Ken". */
   names(list) { return list.length ? joinNames(list.map((s) => tx(this.name(s), this.name(s)))) : tx('—', '—'); }
-  changed() { this.onChange(); }
+  changed() { if (!this.replay) this.onChange(); }
 
   // ---------- public state ----------
   phase(title, opts = {}) { this.pub.phase = { title, night: !!opts.night }; this.changed(); }
@@ -57,7 +158,7 @@ export class RoomRuntime {
   /** Seats that are out of the game (dead, eliminated). */
   setOut(list) { this.pub.out = list?.length ? [...list] : null; this.changed(); }
   isOut(seat) { return !!this.pub.out?.includes(seat); }
-  alive() { return this.range().filter((s) => !this.isOut(s)); }
+  alive() { return this.range().filter((s) => !this.isOut(s) && !this.gone.has(s)); }
   setRound(n) { this.pub.round = n; this.changed(); }
 
   // ---------- points (scoring games and the room leaderboard) ----------
@@ -69,13 +170,22 @@ export class RoomRuntime {
     return this.range().filter((s) => this.points[s] === max);
   }
   /** The host tapped "finish": endless games end after the current round (the host can still skip). */
-  finish() { this.wantsFinish = true; this.changed(); }
+  finish() {
+    if (this.wantsFinish || this.aborted) return;
+    if (!this.replay) this.record('f');
+    this.wantsFinish = true;
+    this.changed();
+  }
 
   // ---------- private state ----------
   card(seat, card) { this.priv.get(seat).card = card; this.changed(); }
   note(seat, text) { this.priv.get(seat).notes.push(text); this.changed(); }
-  panel(seat, p) { this.priv.get(seat).panel = p || null; this.changed(); }
-  panels(fn) { for (const s of this.range()) this.priv.get(s).panel = fn(s) || null; this.changed(); }
+  panel(seat, p) { const v = this.priv.get(seat); v.panel = p || null; v.panelAt = Date.now(); this.passed.delete(seat); this.changed(); }
+  panels(fn) {
+    for (const s of this.range()) { const v = this.priv.get(s); v.panel = fn(s) || null; v.panelAt = Date.now(); }
+    this.passed.clear();
+    this.changed();
+  }
   clearPanels() { this.panels(() => null); }
   outcome(seat, o) { this.priv.get(seat).outcome = o; this.changed(); }
   /** A board only this seat sees (replaces the public one on their phone). */
@@ -86,8 +196,9 @@ export class RoomRuntime {
 
   /** Called by the host when a phone sends an action. */
   action(seat, a, data) {
-    if (this.aborted || !this.handler || !this.priv.has(seat)) return;
-    try { this.handler(seat, a, data || {}); } catch (e) { console.error(e); }
+    if (this.aborted || this.replay || !this.handler || !this.priv.has(seat)) return;
+    this.record('a', seat, a, data || {});
+    this.runHandler(seat, a, data);
     this.changed();
     this.kick('poke');
   }
@@ -108,11 +219,17 @@ export class RoomRuntime {
 
   pause() { if (this.paused || this.aborted) return; this.paused = true; this.cancelSpeech(); this.kick('pause'); this.changed(); }
   resume() { if (!this.paused) return; this.paused = false; this.kick('resume'); this.changed(); }
-  skip() { if (this.paused || this.aborted) return; this.cancelSpeech(); this.kick('skip'); }
+  skip() {
+    if (this.paused || this.aborted || this.replay) return;
+    this.record('s');
+    this.cancelSpeech();
+    this.kick('skip');
+  }
   abort() { this.aborted = true; this.cancelSpeech(); this.kick('abort'); }
 
   async gate() {
     if (this.aborted) throw ABORT;
+    if (this.replay) return;
     while (this.paused) {
       await this.raceKick(new Promise(() => {}));
       if (this.aborted) throw ABORT;
@@ -122,10 +239,14 @@ export class RoomRuntime {
   // ---------- timed steps ----------
   /** Show a line on every phone and speak it on the host. */
   async say(text, opts = {}) {
-    await this.gate();
+    // Count the step before any pause, so taps during a pause belong to this step (see step()).
+    const st = this.step();
+    this.resumeTimerLeft = null;
     this.pub.caption = text;
     this.lastLine = text;
     this.changed();
+    if (st.fast || st.skipped) { await this.wait((opts.after ?? 0.4) * this.gap()); return; }
+    await this.gate(); // a resumed game starts paused
     const speakNow = () => Promise.resolve(this.speakFn(this.narrate(text))).then(() => 'done');
     let line = speakNow();
     for (;;) {
@@ -147,6 +268,9 @@ export class RoomRuntime {
 
   /** Pause-aware silent wait. */
   async wait(sec) {
+    const st = this.step();
+    this.resumeTimerLeft = null;
+    if (st.fast || st.skipped) return;
     let remaining = sec * 1000 * this.scale;
     while (remaining > 0) {
       await this.gate();
@@ -163,15 +287,20 @@ export class RoomRuntime {
    * Ends when time is up, the host skips, or until() becomes true after an action.
    */
   async timer(sec, { label = null, until = null, warn = false } = {}) {
+    const st = this.step();
+    if (st.fast || st.skipped) return;
     const total = sec * 1000 * this.scale;
-    let endsAt = Date.now() + total;
+    // Resuming after a reload: carry on with the time that was left.
+    const resumeLeft = this.resumeTimerLeft;
+    this.resumeTimerLeft = null;
+    let endsAt = Date.now() + (resumeLeft != null ? Math.max(1000 * this.scale, Math.min(total, resumeLeft)) : total);
     const warned = new Set();
     const show = () => { this.pub.timer = { endsAt, total, label }; this.changed(); };
     show();
     try {
       for (;;) {
         const remaining = endsAt - Date.now();
-        if (remaining <= 0 || until?.()) break;
+        if (remaining <= 0 || until?.() || this.onlyAbsentLeft()) break;
         if (this.paused) {
           this.pub.timer = { paused: true, remaining, total, label };
           this.changed();
@@ -201,7 +330,10 @@ export class RoomRuntime {
 
   /** Wait with no time limit until until() is true or the host skips. */
   async waitFor(until) {
-    while (!until()) {
+    const st = this.step();
+    this.resumeTimerLeft = null;
+    if (st.fast || st.skipped) return;
+    while (!until() && !this.onlyAbsentLeft()) {
       await this.gate();
       const r = await this.raceKick(this.sleep(1000));
       if (this.aborted) throw ABORT;

@@ -1,4 +1,4 @@
-import { tx, shuffle, fmtTime } from '../util.js';
+import { tx, shuffle, fmtTime, random } from '../util.js';
 import { wordPool } from './words.js';
 
 const TEAM = {
@@ -57,7 +57,7 @@ export default {
   },
 
   async run(ctx, s) {
-    const start = Math.random() < 0.5 ? 'red' : 'blue';
+    const start = random() < 0.5 ? 'red' : 'blue';
     const key = makeKey(start);
     const lang = s.opts.wordLang === 'ui' ? (ctx.settings.uiLang === 'en' ? 'en' : 'zh') : s.opts.wordLang;
     const words = shuffle(wordPool()).slice(0, 25).map((w) => (lang === 'en' ? w[1] : w[0]));

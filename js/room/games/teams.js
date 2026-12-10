@@ -248,7 +248,7 @@ export const secretHitler = engine({
     let fas = 0;
     let tracker = 0;
     const out = [];
-    const alive = () => seats.filter((s) => !out.includes(s));
+    const alive = () => seats.filter((s) => !out.includes(s) && !g.isGone(s)); // someone who left counts as out
     let lastPres = null;
     let lastChan = null;
     let special = null;

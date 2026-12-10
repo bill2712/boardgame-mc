@@ -85,10 +85,26 @@ function setStatus(patch) {
   statusListeners.forEach((fn) => fn(status));
 }
 
-function estimateSeconds(text) {
+// Narrator styles: the same voice, read lower and slower (horror), higher and brighter (funny)
+// or low and measured (detective). The background music theme follows the same choice.
+export const MOODS = {
+  normal: { pitch: 1, rate: 1, emoji: '🎙️', label: { zh: '標準', en: 'Standard' } },
+  horror: { pitch: 0.55, rate: 0.88, emoji: '👻', label: { zh: '恐怖', en: 'Horror' } },
+  funny: { pitch: 1.7, rate: 1.08, emoji: '🤡', label: { zh: '搞笑', en: 'Funny' } },
+  detective: { pitch: 0.8, rate: 0.94, emoji: '🕵️', label: { zh: '偵探', en: 'Detective' } },
+};
+export const mood = () => MOODS[settings.mood] || MOODS.normal;
+
+/** Voice settings of this device, to read narration the same way on another screen. */
+export function voiceParams() {
+  const m = mood();
+  return { voiceLang: settings.voiceLang, rate: (settings.rate || 1) * m.rate, pitch: m.pitch, mood: settings.mood || 'normal' };
+}
+
+function estimateSeconds(text, rate = settings.rate || 1) {
   const cjk = (text.match(/[㐀-鿿]/g) || []).length;
   const words = text.replace(/[㐀-鿿]/g, ' ').split(/\s+/).filter(Boolean).length;
-  return (cjk * 0.27 + words * 0.38 + 0.6) / (settings.rate || 1);
+  return (cjk * 0.27 + words * 0.38 + 0.6) / (rate || 1);
 }
 
 let current = null;    // { cancel } for the utterance in flight
@@ -98,11 +114,12 @@ let working = {};      // voiceLang -> index into attempts() that last worked
 // Errors that mean "this voice / language can't be used here, try another".
 const RETRYABLE = new Set(['language-unavailable', 'voice-unavailable', 'synthesis-unavailable', 'synthesis-failed', 'audio-hardware']);
 
-function makeUtterance(text, attempt) {
+function makeUtterance(text, attempt, p) {
   const u = new SpeechSynthesisUtterance(text);
   if (attempt.voice) u.voice = attempt.voice;
   if (attempt.lang) u.lang = attempt.lang;
-  u.rate = settings.rate || 1;
+  u.rate = Math.min(10, Math.max(0.1, p.rate));
+  u.pitch = Math.min(2, Math.max(0, p.pitch));
   u.volume = settings.volume ?? 1;
   return u;
 }
@@ -110,17 +127,20 @@ function makeUtterance(text, attempt) {
 /**
  * Speak text; the promise settles when it finishes, fails for good, or is cancelled.
  * opts.sync: call speechSynthesis.speak() right now (needed inside a tap on iOS).
+ * opts.voiceLang / rate / pitch: read it like another device does (the big screen reading for the host).
  */
 export function speak(text, opts = {}) {
   return new Promise((resolve) => {
     if (!text) return resolve();
-    const est = estimateSeconds(text);
+    const own = voiceParams();
+    const p = { rate: Number(opts.rate) || own.rate, pitch: opts.pitch != null && Number.isFinite(+opts.pitch) ? +opts.pitch : own.pitch };
+    const est = estimateSeconds(text, p.rate);
     if (!synth) {
       setStatus({ state: 'unsupported', error: 'no-speech-api' });
       setTimeout(resolve, est * 1000); // still give people time to read the caption
       return;
     }
-    const vl = settings.voiceLang;
+    const vl = VOICE_LANGS[opts.voiceLang] ? opts.voiceLang : settings.voiceLang;
     const list = attempts(vl);
     let i = Math.min(working[vl] ?? 0, list.length - 1);
     let done = false;
@@ -136,7 +156,7 @@ export function speak(text, opts = {}) {
     const safety = setTimeout(() => {
       if (!started) setStatus({ state: 'silent', error: 'timeout' });
       finish();
-    }, (est * Math.max(2, settings.rate || 1) + 4) * 1000); // some engines cap the rate, so allow for slower playback
+    }, (est * Math.max(2, p.rate) + 4) * 1000); // some engines cap the rate, so allow for slower playback
     const handle = { cancel: finish };
     current = handle;
     // Blocked engines (e.g. iOS before an unlock) neither start nor fail: say so early.
@@ -147,7 +167,7 @@ export function speak(text, opts = {}) {
     const tryNext = () => {
       if (done) return;
       const attempt = list[i];
-      const u = makeUtterance(text, attempt);
+      const u = makeUtterance(text, attempt, p);
       handle.u = u; // keep a reference: Chrome may garbage-collect it otherwise
       u.onstart = () => {
         started = true;
