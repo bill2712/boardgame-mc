@@ -54,7 +54,8 @@ export const CONTENT = {
       en: ['Robbers and Troublemakers swap cards, so your final role may not be the one you saw.', 'If everyone claims Villager, the werewolves may be in the center.', 'Werewolves like to claim Troublemaker or Drunk, since those roles never see their new card.', 'The Tanner should look suspicious, but not too obviously.'],
     },
     faq: [
-      q('一夜終極狼人需要幾多張卡？', 'How many cards does ONUW need?', '玩家人數加三張：每人一張，中間放三張。App 會自動檢查卡數。', 'Players plus three: one each and three in the center. The app checks the total for you.'),
+      q('沒有實體卡也可以玩一夜終極狼人嗎？', 'Can I play ONUW without the cards?', '可以。在設定開啟「電子卡牌」，手機會派卡並保管中間三張卡，晚上輪到的角色在手機上查看或交換卡，天亮投票後手機會自動判定勝負，並公開昨晚的所有交換。', 'Yes. Turn on "Digital cards": the phone deals the cards and keeps the three center cards, each role acts on the phone at night, and after the vote the phone decides who won and shows every swap from the night.'),
+      q('一夜終極狼人需要多少張卡？', 'How many cards does ONUW need?', '玩家人數加三張：每人一張，中間放三張。App 會自動檢查卡數。', 'Players plus three: one each and three in the center. The app checks the total for you.'),
       q('夜晚的角色次序是什麼？', 'What is the night wake order?', '化身幽靈 → 狼人 → 爪牙 → 守夜人 → 預言家 → 強盜 → 搗蛋鬼 → 酒鬼 → 失眠者。', 'Doppelgänger → Werewolves → Minion → Masons → Seer → Robber → Troublemaker → Drunk → Insomniac.'),
     ],
   },

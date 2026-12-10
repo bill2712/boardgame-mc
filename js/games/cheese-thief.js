@@ -1,4 +1,5 @@
 import { tx, shuffle, randInt, ucfirst } from '../util.js';
+import { nightTrack, pickSeats } from './night-ui.js';
 
 const DICE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
@@ -14,6 +15,21 @@ export function followerRule(n) {
   if (n === 6) return tx('6 人：天亮前，芝士大盜選 1 個共犯，兩人互相認識。', '6 players: before dawn the thief picks 1 Follower; they see each other.');
   if (n === 7) return tx('7 人：天亮前，芝士大盜選 2 個共犯；兩個共犯互相認識，但不知道誰是大盜。', '7 players: the thief picks 2 Followers who see each other but not the thief.');
   return tx('8 人：天亮前，芝士大盜選 2 個共犯，三人互相認識。', '8 players: the thief picks 2 Followers, and all three see each other.');
+}
+
+/**
+ * Who wins, from the seats tied for the most votes.
+ * Fall Mouse among them wins alone; otherwise the Sleepyheads win if the thief is there.
+ */
+export function cheeseWinner(roles, top) {
+  const topRoles = top.map((n) => roles[n - 1]);
+  if (topRoles.includes('fall')) return 'neutral';
+  return topRoles.includes('thief') ? 'good' : 'evil';
+}
+
+/** Seats awake at an hour (digital dice, one die each). */
+export function awakeAt(dice, hour) {
+  return dice.map((d, i) => (d[0] === hour ? i + 1 : 0)).filter(Boolean);
 }
 
 export default {
@@ -100,31 +116,61 @@ export default {
     await ctx.say(tx('天黑了，所有人請閉上眼睛。', 'Night falls. Everyone, close your eyes.'));
     await ctx.act(2);
 
+    // Big dice track on the board so everyone can see which hour it is.
+    const steps = [1, 2, 3, 4, 5, 6].map((x) => ({ id: x, icon: DICE[x], label: tx(`${x} 點`, `${x} o'clock`) }));
+    if (n >= 6) steps.push({ id: 'f', icon: '🤝', label: tx('共犯', 'Followers') });
+    const track = (id) => ctx.board(nightTrack(ctx, steps, id));
+    track(null);
+
     for (let hour = 1; hour <= 6; hour++) {
       ctx.phase(tx(`夜晚 · ${hour} 點`, `Night · ${hour} o'clock`), { night: true });
+      track(hour);
       await ctx.say(tx(`${hour} 點。擲出 ${hour} 點的玩家請睜開眼睛。`, `${hour} o'clock. Players who rolled ${hour}, open your eyes.`));
-      const widget = s.opts.digital && !four ? peekPanel(ctx, dice) : null;
+      const widget = s.opts.digital && !four ? peekPanel(ctx, dice, roles, hour) : null;
       await ctx.act(sec, { widget });
       await ctx.say(tx(`${hour} 點的玩家請閉上眼睛。`, `${hour} o'clock players, close your eyes.`));
     }
 
+    let followers = [];
     if (n >= 6) {
       ctx.phase(tx('夜晚 · 選共犯', 'Night · Followers'), { night: true });
+      track('f');
+      // With digital roles the thief can also tap the chosen seats, so the final reveal shows the Followers.
+      const thiefSeat = roles ? roles.indexOf('thief') + 1 : 0;
+      const k = n === 6 ? 1 : 2;
+      const followerPanel = () => {
+        if (!roles) return null;
+        const { h, L } = ctx;
+        const picked = [];
+        const cells = ctx.range(1, n).filter((x) => x !== thiefSeat).map((x) => {
+          const b = h('button', { class: 'cell', onclick: () => {
+            if (picked.includes(x)) { picked.splice(picked.indexOf(x), 1); b.classList.remove('sel'); } else if (picked.length < k) { picked.push(x); b.classList.add('sel'); }
+            followers = [...picked];
+          } }, h('span', { class: 'cell-main' }, String(x)), ctx.name(x) ? h('span', { class: 'cell-name' }, ctx.name(x)) : null);
+          return b;
+        });
+        return h('div', { class: 'panel night-act' },
+          h('div', { class: 'panel-title' }, L(tx('🧀 芝士大盜：選共犯', '🧀 Cheese Thief: Followers'))),
+          h('div', { class: 'panel-text' }, L(k === 1
+            ? tx('觸碰共犯的手之後，也在這裡點一下他的座位（完場公開身份時會顯示）。', 'After touching your Follower\'s hand, also tap their seat here (it shows in the final reveal).')
+            : tx('觸碰兩位共犯的手之後，也在這裡點一下他們的座位（完場公開身份時會顯示）。', 'After touching your Followers\' hands, also tap their seats here (they show in the final reveal).'))),
+          h('div', { class: 'grid' }, cells));
+      };
       await ctx.say(tx('所有人請閉著眼，把一隻手伸向桌子中間。', 'Everyone, keep your eyes closed and stretch one hand toward the middle of the table.'));
       await ctx.act(2);
       if (n === 6) {
         await ctx.say(tx('芝士大盜請睜開眼睛，輕輕觸碰一位玩家的手，他會成為你的共犯。', 'Cheese Thief, open your eyes and gently touch one player\'s hand. They become your Follower.'));
-        await ctx.act(5);
+        await ctx.act(roles ? 9 : 5, { widget: followerPanel() });
         await ctx.say(tx('被觸碰的玩家請睜開眼睛，和芝士大盜互相確認。', 'The touched player, open your eyes and look at the Cheese Thief.'));
         await ctx.act(5);
       } else if (n === 7) {
         await ctx.say(tx('芝士大盜請睜開眼睛，輕輕觸碰兩位玩家的手，他們會成為你的共犯。', 'Cheese Thief, open your eyes and gently touch two players\' hands. They become your Followers.'));
-        await ctx.act(5);
+        await ctx.act(roles ? 10 : 5, { widget: followerPanel() });
         await ctx.say(tx('芝士大盜請閉上眼睛。被觸碰的兩位共犯請睜開眼睛，互相確認。', 'Cheese Thief, close your eyes. The two touched players, open your eyes and look at each other.'));
         await ctx.act(5);
       } else {
         await ctx.say(tx('芝士大盜請睜開眼睛，輕輕觸碰兩位玩家的手，他們會成為你的共犯。', 'Cheese Thief, open your eyes and gently touch two players\' hands. They become your Followers.'));
-        await ctx.act(5);
+        await ctx.act(roles ? 10 : 5, { widget: followerPanel() });
         await ctx.say(tx('被觸碰的兩位共犯請睜開眼睛，三人互相確認。', 'The two touched players, open your eyes. All three of you, look at each other.'));
         await ctx.act(5);
       }
@@ -133,38 +179,80 @@ export default {
     }
 
     ctx.phase(tx('白天', 'Day'));
+    ctx.board(null);
     await ctx.say(tx('天亮了！所有人請睜開眼睛。芝士不見了！開始討論誰是芝士大盜。', 'Dawn! Everyone open your eyes. The cheese is gone! Discuss who the Cheese Thief is.'));
     await ctx.timer(s.opts.talk * 60, { title: tx('討論時間', 'Discussion') });
     await ctx.say(tx('準備投票。三、二、一，所有人同時指向你認為是芝士大盜的玩家！', 'Get ready to vote. Three, two, one: everyone point at the Cheese Thief!'), { after: 1 });
     ctx.phase(tx('結算', 'Result'));
-    await ctx.say(tx('得票最多的玩家請翻開身份。最高票中有芝士大盜，貪睡鼠勝利；否則芝士大盜和共犯勝利。',
-      'The most-voted player or players, reveal your cards. If the thief is among them, the Sleepyheads win. Otherwise the thief and Followers win.'));
-    if (roles) {
-      await ctx.buttons({ buttons: [{ id: 'r', label: tx('公開所有身份和骰子', 'Reveal all roles and dice'), style: 'primary' }] });
-      ctx.board(ctx.h('div', { class: 'reveal-list' }, roles.map((id, i) => ctx.h('div', { class: `reveal team-${R[id].team}` },
-        ctx.h('b', {}, ctx.L(ctx.seat(i + 1))), ' ', R[id].emoji, ' ', ctx.L(R[id].name), ' · ',
-        dice[i].map((d) => `${DICE[d]} ${d}`).join('  ')))));
+    const hasFall = roles ? roles.includes('fall') : !!(s.roles.fall && n >= 6);
+    if (!roles) {
+      // Real cards: the players flip the top-voted cards and tell the phone what they saw.
+      await ctx.say(tx('得票最多的玩家請翻開身份卡。', 'The most-voted player or players, reveal your cards.'));
+      const r = await ctx.buttons({
+        title: tx('最高票的玩家之中…', 'Among the most-voted players…'),
+        buttons: [
+          { id: 'good', label: tx('🧀 有芝士大盜', '🧀 The thief is there'), style: 'good' },
+          { id: 'evil', label: tx('😴 沒有芝士大盜', '😴 No thief'), style: 'evil' },
+          ...(hasFall ? [{ id: 'neutral', label: tx('🙈 有背鍋鼠', '🙈 The Fall Mouse is there') }] : []),
+        ],
+      });
+      ctx.result(r);
+      await ctx.say(RESULT[r]);
+      return;
     }
+    const top = await pickSeats(ctx, {
+      title: tx('誰得最高票？', 'Who got the most votes?'),
+      text: tx('數一數大家指著誰。平手就全部選上。', 'Count who everyone pointed at. Select everyone tied for the most.'),
+      seats: ctx.range(1, n),
+    });
+    const w = cheeseWinner(roles, top);
+    ctx.result(w);
+    ctx.board(ctx.h('div', { class: 'reveal-list' }, roles.map((id, i) => ctx.h('div', { class: `reveal team-${followers.includes(i + 1) ? 'evil' : R[id].team} ${top.includes(i + 1) ? 'voted' : ''}` },
+      ctx.h('b', {}, ctx.L(ctx.seat(i + 1))), ' ', R[id].emoji, ' ', ctx.L(R[id].name),
+      followers.includes(i + 1) ? ctx.L(tx('（共犯）', ' (Follower)')) : '',
+      ' · ', dice[i].map((d) => `${DICE[d]} ${d}`).join('  '),
+      top.includes(i + 1) ? ' 👉' : ''))));
+    const thief = roles.indexOf('thief') + 1;
+    await ctx.say(tx(`芝士大盜是${ctx.seat(thief).zh}！`, `The Cheese Thief was ${ctx.seat(thief).en}!`));
+    await ctx.say(RESULT[w]);
   },
 };
 
-// Digital-dice peek panel shown while players are awake.
-function peekPanel(ctx, dice) {
+const RESULT = {
+  good: tx('芝士大盜被抓到了，貪睡鼠勝利！', 'The Cheese Thief was caught. The Sleepyheads win!'),
+  evil: tx('芝士大盜逃脫了，芝士大盜和共犯勝利！', 'The Cheese Thief got away. The thief and the Followers win!'),
+  neutral: tx('背鍋鼠得到最高票，背鍋鼠獨自勝利！', 'The Fall Mouse got the most votes and wins alone!'),
+};
+
+// Digital-dice panel shown while players are awake. Only someone awake alone may peek.
+function peekPanel(ctx, dice, roles, hour) {
   const { h, L } = ctx;
-  const out = h('div', { class: 'peek-out' }, L(tx('只限獨自醒來的貪睡鼠使用，只可以看一次。', 'Only for a Sleepyhead awake alone. One peek only.')));
+  const awake = awakeAt(dice, hour);
+  const steal = roles && awake.some((x) => roles[x - 1] === 'thief')
+    ? h('div', { class: 'msg warn' }, L(tx('🧀 芝士大盜：現在一定要偷走芝士！', '🧀 Cheese Thief: steal the cheese now!')))
+    : null;
+  if (awake.length !== 1) {
+    return h('div', { class: 'panel night-act' },
+      h('div', { class: 'panel-title' }, L(tx('👀 不只你一個人醒來', '👀 You are not alone'))),
+      h('div', { class: 'panel-text' }, L(tx('這個時間有幾個人一起醒來，不可以偷看骰子。', 'More than one player is awake now, so nobody may peek.'))),
+      steal);
+  }
+  const me = awake[0];
+  const out = h('div', { class: 'peek-out' }, L(tx('你獨自醒來，可以偷看一位玩家的骰子（只可以看一次）。', 'You are awake alone. You may peek at one player\'s die (once).')));
   let used = false;
-  return h('div', { class: 'panel' },
+  return h('div', { class: 'panel night-act' },
     h('div', { class: 'panel-title' }, L(tx('🎲 偷看骰子', '🎲 Peek at a die'))),
+    steal,
     out,
-    h('div', { class: 'grid' }, dice.map((d, i) => h('button', {
+    h('div', { class: 'grid' }, ctx.range(1, dice.length).filter((x) => x !== me).map((x) => h('button', {
       class: 'cell',
-      onclick: (e) => {
+      onclick: () => {
         if (used) return;
         used = true;
-        out.textContent = L(tx(`${ctx.seat(i + 1).zh}的骰子：${DICE[d[0]]} ${d[0]}`, `${ucfirst(ctx.seat(i + 1).en)}'s die: ${DICE[d[0]]} ${d[0]}`));
+        const d = dice[x - 1];
+        out.textContent = L(tx(`${ctx.seat(x).zh}的骰子：${DICE[d[0]]} ${d[0]}`, `${ucfirst(ctx.seat(x).en)}'s die: ${DICE[d[0]]} ${d[0]}`));
         out.classList.add('big');
-        setTimeout(() => { out.textContent = L(tx('已看過。', 'Peek used.')); out.classList.remove('big'); }, 4000);
       },
-    }, h('span', { class: 'cell-main' }, String(i + 1))))),
+    }, h('span', { class: 'cell-main' }, String(x)), ctx.name(x) ? h('span', { class: 'cell-name' }, ctx.name(x)) : null))),
   );
 }
