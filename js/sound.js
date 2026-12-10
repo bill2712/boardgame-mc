@@ -3,7 +3,7 @@
 import { settings } from './settings.js';
 
 let ac = null;
-function audio() {
+export function audio() {
   if (typeof window === 'undefined') return null;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;

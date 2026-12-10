@@ -29,8 +29,9 @@ async function nightGame(g, setup, cfg) {
   const hunter = cfg.hunter ? has('hunter') : null;
   const idiot = cfg.idiot ? has('idiot') : null;
   const out = [];
-  const alive = () => seats.filter((s) => !out.includes(s));
-  const isAlive = (s) => !out.includes(s);
+  // Someone who left the room counts as out.
+  const alive = () => seats.filter((s) => !out.includes(s) && !g.isGone(s));
+  const isAlive = (s) => !out.includes(s) && !g.isGone(s);
   for (const s of seats) {
     const r = R[role[s]];
     const body = [r.desc];

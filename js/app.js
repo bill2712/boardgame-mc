@@ -6,10 +6,14 @@ import { CATEGORIES, ROLE_TIPS } from './content.js';
 import { customPairs, customWords } from './games/words.js';
 import { GUIDES } from './guides.js';
 import { Runner, renderRoleCard, seatLabel, playerName as playerNameOf } from './runner.js';
-import { supported as ttsSupported, voicesFor, currentVoice, onVoices, cancel, unlockWith, onStatus, status as ttsStatus, resetVoiceMemory } from './speech.js';
+import { supported as ttsSupported, voicesFor, currentVoice, onVoices, cancel, unlockWith, onStatus, status as ttsStatus, resetVoiceMemory, MOODS } from './speech.js';
+import { claimMusic, stopMusic, previewMusic } from './music.js';
+import { installBanner } from './install.js';
+import { canScan, openScanner } from './qrscan.js';
 import { unlockAudio } from './sound.js';
 import { confetti, sky } from './fx.js';
 import { mountRoom, leaveRoom, ROOM_GAMES } from './room/ui.js';
+import { keepAwake } from './awake.js';
 import { SPEEDS, speedLabel, setSpeed, speedButton } from './speed.js';
 
 // Largest group a game supports, counting its phone-room version.
@@ -19,7 +23,6 @@ const playersText = (g) => `👥 ${minPlayers(g)}–${maxPlayers(g)}`;
 
 const app = document.getElementById('app');
 let runner = null;
-let wakeLock = null;
 let clockTimer = null;
 let offStatus = null;
 
@@ -112,9 +115,9 @@ function route() {
   stopGame();
   applyTheme();
   const [, page, id] = location.hash.split('/');
-  if (page === 'room' || page === 'host' || page === 'join') {
-    document.title = `${t('roomTitle')} · ${t('appTitle')}`;
-    return mountRoom(app, { header, stepper, toggle, toast, unitLabel, bigTextToggle }, page, id);
+  if (['room', 'host', 'join', 'tv', 'demo'].includes(page)) {
+    document.title = `${page === 'tv' ? L({ zh: '大電視模式', en: 'TV mode' }) : page === 'demo' ? L({ zh: '新手示範', en: 'Tutorial' }) : t('roomTitle')} · ${t('appTitle')}`;
+    return mountRoom(app, { header, stepper, toggle, toast, unitLabel, bigTextToggle, moodBox }, page, id);
   }
   leaveRoom();
   if (page === 'game' && gameById(id)) {
@@ -220,7 +223,8 @@ function quickJoin() {
   pin.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   return h('section', { class: 'quick-join' },
     h('div', { class: 'qj-title' }, '🙋 ', t('qjTitle')),
-    h('div', { class: 'qj-row' }, pin, h('button', { class: 'btn primary', onclick: go }, t('qjGo'))),
+    h('div', { class: 'qj-row' }, pin, h('button', { class: 'btn primary', onclick: go }, t('qjGo')),
+      canScan() ? h('button', { class: 'btn qj-scan', 'aria-label': L({ zh: '用相機掃描 QR code', en: 'Scan the QR code' }), title: L({ zh: '用相機掃描 QR code', en: 'Scan the QR code' }), onclick: () => openScanner((p) => { location.hash = `#/join/${p}`; }) }, '📷') : null),
     h('div', { class: 'qj-hint' }, t('qjHint')));
 }
 
@@ -267,6 +271,7 @@ function renderHome(keepScroll) {
   app.replaceChildren(
     header(),
     h('main', { class: 'wrap home' },
+      installBanner(),
       h('section', { class: 'hero' },
         h('div', { class: 'hero-orbit', 'aria-hidden': 'true' }, orbit.map((e, i) => h('span', { style: { '--i': i } }, e))),
         h('span', { class: 'badge' }, '✨ ', t('heroBadge')),
@@ -303,7 +308,6 @@ function renderHome(keepScroll) {
           h('span', { class: 'guide-emoji' }, g.emoji), h('span', {}, h('b', {}, L(g.short)), h('small', {}, L(g.desc))))))),
       h('section', { class: 'tips' },
         h('p', {}, '💡 ', t('tipVoice')),
-        h('p', {}, '📱 ', t('installHint')),
       ),
       h('footer', { class: 'foot' },
         h('nav', { class: 'foot-links' }, GAMES.filter((g) => g.category !== 'tool').map((g) => h('a', { href: guideHref(g.id) }, L(g.name)))),
@@ -364,6 +368,7 @@ function renderSetup(game) {
           return h('div', { class: 'row' }, h('div', { class: 'row-label' }, L(o.label)), control);
         }),
       ) : null,
+      h('section', { class: 'card-sec' }, moodBox()),
       h('section', { class: `card-sec summary ${res.errors.length ? 'has-errors' : ''}` },
         h('div', { class: 'summary-main' }, '📋 ', L(res.summary)),
         res.errors.map((e) => h('div', { class: 'msg error' }, '⛔ ', L(e))),
@@ -394,6 +399,11 @@ function renderSetup(game) {
       ROOM_GAMES[game.id] ? h('a', { class: 'room-cta setup-room', href: hashHref(`#/host/${game.id}`) },
         h('span', { class: 'room-cta-icon', 'aria-hidden': 'true' }, '📱'),
         h('span', {}, h('b', {}, t('roomHostCta')), h('small', {}, t('roomHostText'))),
+        h('span', { 'aria-hidden': 'true' }, '→')) : null,
+      ROOM_GAMES[game.id] ? h('a', { class: 'demo-cta', href: hashHref(`#/demo/${game.id}`) },
+        h('span', { class: 'room-cta-icon', 'aria-hidden': 'true' }, '🎓'),
+        h('span', {}, h('b', {}, L({ zh: '第一次玩？看新手示範', en: 'New to it? Try the tutorial' })),
+          h('small', {}, L({ zh: '和電腦玩家玩一局，每一步都有提示，一部手機就可以。', en: 'Play one round with computer players, with a hint at every step. One phone is enough.' }))),
         h('span', { 'aria-hidden': 'true' }, '→')) : null,
       game.roomOnly ? null : (tracksStats(game) ? statsLine(game) : null),
       game.roomOnly ? h('p', { class: 'muted small room-only-note' }, t('roomOnlyNote')) : body,
@@ -433,6 +443,37 @@ function stepper(value, min, max, step, onChange, unit) {
   );
 }
 
+/** Narrator style (pitch and speed of the voice) and background music theme. Repaints itself. */
+function moodBox() {
+  const box = h('div', { class: 'mood-box' });
+  const samples = {
+    normal: { zh: '天黑請閉眼。', en: 'Everyone, close your eyes.' },
+    horror: { zh: '天黑了……請所有人，閉上眼睛。', en: 'Night falls… everyone… close your eyes.' },
+    funny: { zh: '大家好！準備好被騙了嗎？', en: 'Hello everyone! Ready to be fooled?' },
+    detective: { zh: '線索，就在你們之中。', en: 'The clues are right here, among you.' },
+  };
+  const paint = () => box.replaceChildren(
+    h('div', { class: 'field-label' }, '🎭 ', L({ zh: '旁白風格和背景音樂', en: 'Narrator style and music' })),
+    h('div', { class: 'seg mood-seg' }, Object.entries(MOODS).map(([id, m]) => h('button', {
+      type: 'button', class: `seg-btn ${(settings.mood || 'normal') === id ? 'on' : ''}`, 'aria-pressed': (settings.mood || 'normal') === id ? 'true' : 'false',
+      onclick: () => {
+        settings.mood = id;
+        saveSettings();
+        cancel();
+        unlockAudio();
+        unlockWith(N(samples[id]));
+        previewMusic(id);
+        paint();
+      },
+    }, m.emoji, ' ', L(m.label)))),
+    h('div', { class: 'row' },
+      h('div', { class: 'row-label' }, '🎵 ', L({ zh: '背景音樂', en: 'Background music' }),
+        h('div', { class: 'row-desc' }, L({ zh: '主持的手機播放；旁白說話時會自動調低音量。', en: 'Plays on the narrating device and quietens while the narrator talks.' }))),
+      toggle(!!settings.music, (v) => { settings.music = v; saveSettings(); unlockAudio(); previewMusic(); paint(); })));
+  paint();
+  return box;
+}
+
 function toggle(on, onChange) {
   return h('button', {
     type: 'button', class: `switch ${on ? 'on' : ''}`, role: 'switch', 'aria-checked': on ? 'true' : 'false',
@@ -450,6 +491,7 @@ async function startGame(game, setup) {
   markPlayed(game.id);
   unlockAudio();
   requestWakeLock();
+  claimMusic();
 
   const els = {
     phase: h('div', { class: 'phase' }),
@@ -687,19 +729,12 @@ function stopGame() {
   clearInterval(clockTimer);
   document.body.classList.remove('night', 'day', 'playing');
   releaseWakeLock();
+  stopMusic();
 }
 
-async function requestWakeLock() {
-  if (!settings.wakeLock || !('wakeLock' in navigator)) return;
-  try { wakeLock = await navigator.wakeLock.request('screen'); } catch { /* not allowed */ }
-}
-function releaseWakeLock() {
-  try { wakeLock?.release(); } catch { /* ignore */ }
-  wakeLock = null;
-}
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && runner && !wakeLock) requestWakeLock();
-});
+// The screen stays on during a game (js/awake.js asks again after the page was hidden).
+const requestWakeLock = () => keepAwake(true);
+const releaseWakeLock = () => keepAwake(false);
 
 // ---------- settings dialog ----------
 function openSettings() {
@@ -738,6 +773,7 @@ function openSettings() {
       field(t('rate'), seg(SPEEDS.map((v) => [v, speedLabel(v)]), settings.rate, (v) => { setSpeed(v); paint(); })),
       h('p', { class: 'muted small' }, t('rateHint')),
       field(t('volume'), h('input', { type: 'range', min: 0, max: 1, step: 0.1, value: settings.volume, oninput: (e) => { settings.volume = +e.target.value; saveSettings(); } })),
+      moodBox(),
       field(t('pace'), seg([[1.5, t('paceSlow')], [1, t('paceNormal')], [0.7, t('paceFast')]], settings.pace, (v) => { settings.pace = v; saveSettings(); paint(); })),
       field(t('theme'), seg([['auto', t('themeAuto')], ['dark', t('themeDark')], ['light', t('themeLight')]], settings.theme, (v) => { settings.theme = v; saveSettings(); applyTheme(); paint(); })),
       h('div', { class: 'row' }, h('div', { class: 'row-label' }, t('sfx')), toggle(settings.sfx, (v) => { settings.sfx = v; saveSettings(); paint(); })),

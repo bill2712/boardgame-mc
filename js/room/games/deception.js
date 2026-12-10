@@ -1,7 +1,7 @@
 // Deception: Murder in Hong Kong in a room, with digital Means / Clue cards and scene tiles.
 // The Forensic Scientist marks scene tiles on their phone; everyone sees every player's cards.
 
-import { tx, shuffle } from '../../util.js';
+import { tx, shuffle, random } from '../../util.js';
 import { pickPanel, buttonsPanel, checkPick } from '../runtime.js';
 import { engine, lookAtCards, takeTurns, collect, vote, tally, playerItems, seatOf, randomStart, teamOutcomes } from './common.js';
 
@@ -13,6 +13,8 @@ export const MEANS = [
   ['電鋸', 'Chainsaw'], ['腳踏車', 'Bicycle'], ['熱水', 'Boiling water'], ['結他弦', 'Guitar string'], ['毛巾', 'Towel'], ['花盆', 'Flower pot'],
   ['毒菇', 'Toxic mushroom'], ['斧頭', 'Axe'], ['匕首', 'Dagger'], ['鉛筆', 'Pencil'], ['高爾夫球棍', 'Golf club'], ['玻璃碎', 'Broken glass'],
   ['滅火筒', 'Fire extinguisher'], ['炭爐', 'Charcoal stove'], ['魚絲', 'Fishing line'], ['車', 'Car'],
+  ['皮帶', 'Belt'], ['燭台', 'Candlestick'], ['乾冰', 'Dry ice'], ['電熨斗', 'Clothes iron'], ['保齡球', 'Bowling ball'], ['十字弓', 'Crossbow'],
+  ['蜂蜜', 'Honey'], ['電風扇', 'Electric fan'],
 ];
 export const CLUES = [
   ['口紅', 'Lipstick'], ['手錶', 'Watch'], ['戒指', 'Ring'], ['眼鏡', 'Glasses'], ['頭髮', 'Hair'], ['指紋', 'Fingerprint'],
@@ -113,7 +115,7 @@ export const deception = engine({
     const fsMark = async (t, say) => {
       const p = { ...pickPanel({ id: 'tile', title: tx(`🎯 ${t.name[0]}`, `🎯 ${t.name[1]}`), text: tx(`真相：${sol.m[0]} + ${sol.c[0]}`, `Truth: ${sol.m[1]} + ${sol.c[1]}`), items: t.opts.map((o, i) => ({ id: `o${i}`, label: W(o), group: 'o' })), rules: [{ group: 'o', count: 1 }], confirm: tx('放子彈', 'Place bullet') }), layout: 'words', cols: { o: 2 } };
       const a = await collect(g, { seats: [fs], action: 'tile', sec: 60, panel: () => p, say, validate: (s, d) => (checkPick(p, d.picked) ? Number(d.picked[0].slice(1)) : null) });
-      marks.set(t, a.get(fs) ?? Math.floor(Math.random() * 6));
+      marks.set(t, a.get(fs) ?? Math.floor(random() * 6));
       showAll();
     };
     g.phase(tx('法醫給線索', 'The Forensic Scientist hints'));

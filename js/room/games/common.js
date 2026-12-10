@@ -1,7 +1,7 @@
 // Steps shared by the room games: look at your card, take turns speaking,
 // answer on your phone, vote, keep score over many rounds.
 
-import { tx, shuffle } from '../../util.js';
+import { tx, shuffle, random } from '../../util.js';
 import { pickPanel, infoPanel, buttonsPanel, checkPick } from '../runtime.js';
 
 export const playerItems = (g, seats) => seats.map((s) => ({ id: `p${s}`, label: g.name(s), sub: String(s), group: 'p' }));
@@ -16,6 +16,35 @@ export function wordText(w, mode = 'ui') {
   if (mode === 'en') return tx(en, en);
   if (mode === 'both') return tx(`${zh} ${en}`, `${en} ${zh}`);
   return tx(zh, en);
+}
+
+/** Which word list a word game uses: built-in, the room's own word pack, or both. */
+export const wordsOption = {
+  id: 'words', type: 'select', label: tx('詞庫', 'Word list'), default: 'builtin', pack: true,
+  choices: [
+    { value: 'builtin', label: tx('內置詞庫', 'Built-in') },
+    { value: 'mix', label: tx('內置＋房間詞庫', 'Built-in + room words') },
+    { value: 'custom', label: tx('只用房間詞庫', 'Room words only') },
+  ],
+};
+export const packOption = { ...wordsOption, id: 'pack' };
+
+/** Lines of the room word pack. "A/B" lines are pairs (Undercover); others are single words. */
+const SEP = /\s*[\/|，,、]\s*/;
+export function packWords(setup) {
+  const out = [];
+  for (const line of setup.custom || []) for (const w of line.split(SEP)) if (w.trim()) out.push([w.trim(), w.trim()]);
+  return out;
+}
+export function packPairs(setup) {
+  return (setup.custom || []).map((line) => line.split(SEP).map((x) => x.trim()).filter(Boolean))
+    .filter((p) => p.length >= 2).map(([a, b]) => [[a, b], [a, b]]);
+}
+/** Built-in list, the room words, or both (the room words alone only when there are enough). */
+export function withPack(list, custom, mode, need = 1) {
+  if (mode === 'custom' && custom.length >= need) return custom;
+  if (mode === 'mix' || mode === 'custom') return [...list, ...custom];
+  return list;
 }
 
 /** The usual word-language option for room word games. */
@@ -112,6 +141,7 @@ export async function discuss(g, sec, intro, { seats = g.alive(), title = tx('�
 export async function takeTurns(g, order, sec, { line = (s) => tx(`${g.name(s)} 發言。`, `${g.name(s)}, your turn.`), title = tx('🎤 輪到你', '🎤 Your turn'), text = tx('說完可以按「說完了」。', 'Tap "Done" when you finish.'), label = tx('發言', 'Speaking') } = {}) {
   for (const s of order) {
     if (g.wantsFinish) break;
+    if (g.isGone(s)) continue; // left the game
     let done = false;
     g.spotlight([s]);
     g.panels((x) => (x === s ? buttonsPanel('turnDone', title, text, [{ id: 'done', label: tx('✅ 說完了', '✅ Done'), style: 'primary' }]) : null));
@@ -205,7 +235,7 @@ export async function finalScores(g, { lowWins = false } = {}) {
 
 /** Rotate through seats forever: 1, 2, …, n, 1, 2 … starting from a random seat. */
 export function rotation(seats) {
-  const start = Math.floor(Math.random() * seats.length);
+  const start = Math.floor(random() * seats.length);
   let i = start;
   return () => seats[i++ % seats.length];
 }
@@ -243,7 +273,7 @@ export function teamOutcomes(g, teamOf, winner) {
 
 /** The first seat in a list, starting from a random one (for "who starts"). */
 export function randomStart(list) {
-  const i = Math.floor(Math.random() * list.length);
+  const i = Math.floor(random() * list.length);
   return [...list.slice(i), ...list.slice(0, i)];
 }
 

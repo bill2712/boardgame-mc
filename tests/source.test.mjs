@@ -34,3 +34,11 @@ test('service worker caches every script', () => {
   const sw = readFileSync('sw.js', 'utf8');
   for (const f of files) if (f !== 'sw.js') assert.ok(sw.includes(`'${f}'`), `${f} missing from sw.js`);
 });
+
+test('deception deals 4 means and 4 clues to everyone at the maximum player count', async () => {
+  const { MEANS, CLUES, deception } = await import('../js/room/games/deception.js');
+  const need = (deception.max - 1) * 4; // the Forensic Scientist gets no cards
+  assert.ok(MEANS.length >= need, `MEANS ${MEANS.length} < ${need}`);
+  assert.ok(CLUES.length >= need, `CLUES ${CLUES.length} < ${need}`);
+  assert.equal(new Set(MEANS.map((m) => m[0])).size, MEANS.length, 'duplicate means');
+});

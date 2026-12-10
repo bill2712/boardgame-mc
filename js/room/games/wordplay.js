@@ -1,14 +1,14 @@
 // Clue games in a room: Just One, A Fake Artist, Codenames, Wavelength.
 
 import { tx, shuffle, pick, randInt } from '../../util.js';
-import { wordPool, customWords, withCustom, TOPICS, SPECTRA } from '../../games/words.js';
+import { wordPool, TOPICS, SPECTRA } from '../../games/words.js';
 import { makeKey } from '../../games/codenames.js';
 import { wavelengthScore } from '../../games/wavelength.js';
 import { justOneRating } from '../../games/just-one.js';
 import { pickPanel, infoPanel, buttonsPanel, inputPanel, sliderPanel, checkPick } from '../runtime.js';
 import {
   engine, wordText, wordLangOption, lookAtCards, discuss, takeTurns, vote, tally, voteRows, collect,
-  randomStart, teamOutcomes, nextRound, finalScores, rotation, norm, seatColor,
+  randomStart, teamOutcomes, nextRound, finalScores, rotation, norm, seatColor, wordsOption, packOption, withPack, packWords,
 } from './common.js';
 
 const sameWord = (a, w) => norm(a) && (norm(a) === norm(w[0]) || norm(a) === norm(w[1]));
@@ -20,14 +20,13 @@ export const justOne = engine({
     { id: 'cards', label: tx('題目數量', 'Cards'), min: 5, max: 20, step: 1, default: 13 },
     { id: 'clueSec', label: tx('寫線索時間', 'Time to write clues'), min: 20, max: 120, step: 10, unit: 'sec', default: 50 },
     wordLangOption,
-    { id: 'words', type: 'select', label: tx('詞庫', 'Word list'), default: 'builtin', choices: [
-      { value: 'builtin', label: tx('內置詞庫', 'Built-in') }, { value: 'mix', label: tx('內置＋自訂詞語', 'Built-in + custom') }, { value: 'custom', label: tx('只用自訂詞語', 'Custom only') }] },
+    wordsOption,
   ],
   summary: (s, n) => tx(`${n} 位玩家合作 · ${s.opts.cards} 題`, `${n} players, co-op · ${s.opts.cards} cards`),
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const deck = shuffle(withCustom(wordPool(), customWords(), setup.opts.words));
+    const deck = shuffle(withPack(wordPool(), packWords(setup), setup.opts.words));
     let cards = setup.opts.cards;
     let score = 0;
     const next = rotation(seats);
@@ -195,7 +194,7 @@ export const codenames = engine({
   id: 'codenames', min: 4, max: 20,
   options: [
     { id: 'turnSec', label: tx('每隊每回合時間', 'Time per turn'), min: 60, max: 300, step: 30, unit: 'sec', default: 150 },
-    wordLangOption,
+    wordLangOption, packOption,
   ],
   summary: (s, n) => tx(`${n} 位玩家 · 紅藍兩隊 · 各 1 位隊長`, `${n} players · two teams · one spymaster each`),
   async run(g, setup) {
@@ -208,7 +207,7 @@ export const codenames = engine({
     const isMaster = (s) => master.red === s || master.blue === s;
     let turn = pick(['red', 'blue']);
     const key = makeKey(turn);
-    const words = shuffle(wordPool()).slice(0, 25);
+    const words = shuffle(withPack(wordPool(), packWords(setup), setup.opts.pack, 25)).slice(0, 25);
     const open = new Set();
     for (const s of g.range()) {
       const t = TEAM[teamOf[s]];

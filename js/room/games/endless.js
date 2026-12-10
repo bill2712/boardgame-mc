@@ -5,7 +5,7 @@ import { tx, shuffle, pick, randInt } from '../../util.js';
 import { wordPool } from '../../games/words.js';
 import { pickPanel, infoPanel, buttonsPanel, inputPanel, checkPick } from '../runtime.js';
 import {
-  engine, wordText, wordLangOption, collect, playerItems, seatOf, rotation, nextRound, finalScores, norm, tally, bidAbove,
+  engine, wordText, wordLangOption, collect, playerItems, seatOf, rotation, nextRound, finalScores, norm, tally, bidAbove, packOption, withPack, packWords,
 } from './common.js';
 import { cleanStroke } from './party.js';
 import { MOST_LIKELY, HERD, WYR, TRUTHS, DARES } from './prompts.js';
@@ -95,7 +95,7 @@ export const reaction = engine({
       g.phase(tx(`第 ${round} 回合`, `Round ${round}`));
       g.board({ kind: 'text', emoji: '⚡', big: tx('變綠色就按！', 'Tap when it turns green!'), sub: tx('太早按會扣分。', 'Tapping early costs a point.') });
       await g.say(tx('準備……畫面變綠色就立刻按！', 'Get ready... tap as soon as it turns green!'), { after: 0.2 });
-      const goAt = Date.now() + randInt(1500, 5000) * g.scale;
+      const goAt = g.now() + randInt(1500, 5000) * g.scale;
       const res = await collect(g, {
         seats, action: 'r', sec: 12, label: tx('已按', 'Tapped'),
         panel: () => ({ kind: 'reaction', id: 'r', goAt, title: tx('⚡ 反應測試', '⚡ Reaction test'), text: null }),
@@ -145,12 +145,12 @@ export const lowest = engine({
 // ------------------------------------------------------------------ Draw & guess
 export const drawGuess = engine({
   id: 'draw-guess', min: 3, max: 20, endless: true,
-  options: [{ id: 'drawSec', label: tx('每回合畫畫時間', 'Drawing time per round'), min: 40, max: 150, step: 10, unit: 'sec', default: 80 }, wordLangOption],
+  options: [{ id: 'drawSec', label: tx('每回合畫畫時間', 'Drawing time per round'), min: 40, max: 150, step: 10, unit: 'sec', default: 80 }, wordLangOption, packOption],
   summary: (s, n) => tx(`${n} 位玩家輪流畫 · 越快猜中越高分`, `${n} players take turns drawing · faster guesses score more`),
   async run(g, setup) {
     const seats = g.range();
     const next = rotation(seats);
-    const words = deck(wordPool());
+    const words = deck(withPack(wordPool(), packWords(setup), setup.opts.pack, 5));
     const mode = setup.opts.wordLang;
     await endlessLoop(g, async (round) => {
       const artist = next();
@@ -211,7 +211,7 @@ export const rps = engine({
   async run(g) {
     const seats = g.range();
     await endlessLoop(g, async (round) => {
-      let alive = [...seats];
+      let alive = seats.filter((s) => !g.isGone(s));
       g.setOut(null);
       g.phase(tx(`第 ${round} 場大逃殺`, `Battle ${round}`));
       for (let throwN = 1; alive.length > 1 && throwN < 40; throwN++) {

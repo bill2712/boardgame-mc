@@ -66,6 +66,16 @@ Every game can be played as a **phone room** (📱), most rooms take **up to 20 
 - 🌐 **繁體 / 简体 / English 介面**，和語音語言分開設定 · Three interface languages, set separately from the voice
 - 🗣️ **玩家名字**：語音直接叫名（「阿明發言」）· Calls players by name
 - 📱 **每人一部手機（開房）**：全部遊戲都可以一部手機開房做主持，其他人輸入 4 位數 PIN 或掃 QR code 加入，最多 20 人；身份、夜晚行動、作答、畫畫、投票都在自己手機完成，計時同步，最後自動公開結果。♾️ 遊戲可以一局接一局玩，房間會記錄累積分數和勝場排行榜。手機之間用 WebRTC（[PeerJS](https://peerjs.com/)）直接連線，不需要伺服器 · Phone rooms for every game: one phone hosts, up to 20 join with a PIN or QR code; private roles, actions, answers, drawings and votes on each phone, synced timers, endless games with a running leaderboard; peer-to-peer via PeerJS
+- 📵 **斷線處理**：有人斷線時自動跳過（15 秒後），主持也可以按名字跳過或移出玩家 · Dropped phones are skipped automatically; the host can skip or remove a player
+- ♻️ **主持重新載入後繼續**：主持手機重新整理或者瀏覽器被關掉，重開後遊戲回到原來的位置（用同一個隨機種子重播記錄）· The host can reload mid-game and carry on (seeded replay of the event log)
+- 📺 **大電視模式**：電視／平板／電腦打開 `#/tv/PIN`，顯示 PIN、QR code、分數、計時、投票結果，也可以由大螢幕讀旁白和播音樂；手機只顯示自己的身份 · TV mode: a shared big screen with the public view, optional narration and music
+- 🔄 **再玩一局時輪換身份**：上一局做壞人或特別角色的人，下一局會拿普通身份 · Roles rotate between rematches
+- 📝 **房間詞庫**：主持和玩家一起加詞，所有文字遊戲都可以用 · Shared room word pack for every word game
+- 🏅 **今晚頒獎典禮**：常勝將軍、最佳反派、百變演員等獎項，旁白讀出 · End-of-night awards, read out by the narrator
+- 🎓 **新手示範**：每個遊戲都可以和電腦玩家玩一局，每步都有提示 · A tutorial for every game, with computer players and hints
+- 🎭 **旁白風格和背景音樂**：標準、恐怖、搞笑、偵探（聲線和即時合成的音樂）· Narrator styles and generated background music: standard, horror, funny, detective
+- 📷 **掃描 QR code 加入**：在 app 內用相機掃描（[jsQR](https://github.com/cozmo/jsQR)）· In-app QR scanner
+- 📲 **安裝提示**：Android 一按安裝，iPhone 顯示「加入主畫面」步驟，全螢幕玩 · Install prompt and full-screen app
 - 🃏 **電子派牌**：翻牌動畫，沒有實體卡也能玩 · Digital dealing with card-flip animation
 - ⏱️ **計時器**：圓形倒數、剩一分鐘／三十秒／十秒語音提醒、震動 · Ring timer with voice reminders and vibration
 - 🪪 **再看身份**：忘記身份時按住按鈕再看一次 · See your role again, hold-to-view
@@ -73,7 +83,7 @@ Every game can be played as a **phone room** (📱), most rooms take **up to 20 
 - 📊 **戰績**：自動記錄每款遊戲勝方 · Win stats per game
 - 📝 **自訂詞庫**：誰是臥底、Just One、沙律碗等可加入自己的詞語 · Custom word lists for word games
 - 🔍 搜尋、分類、人數篩選、收藏、最近玩過 · Search, filters, favourites, recently played
-- 🌙 夜晚星空、白天日出動畫；深色／淺色主題；全螢幕；保持螢幕開啟 · Night sky / sunrise, dark & light themes, full screen, wake lock
+- 🌙 夜晚星空、白天日出動畫；深色／淺色主題；全螢幕；保持螢幕開啟（Wake Lock，iPhone 及不支援的瀏覽器會改用無聲影片）· Night sky / sunrise, dark & light themes, full screen, screen kept on (Wake Lock with a silent-video fallback)
 - 📱 PWA：可加入主畫面、離線使用 · Installable and works offline
 
 ## SEO

@@ -29,17 +29,34 @@ export function h(tag, attrs, ...kids) {
 /** Bilingual text object. */
 export const tx = (zh, en) => ({ zh, en });
 
+// Game scripts draw every random number through random(). A room game swaps in a seeded
+// generator so the host can replay it exactly after a reload.
+let rng = Math.random;
+export const random = () => rng();
+export function setRandom(fn) { rng = fn || Math.random; }
+/** mulberry32: small, fast, good enough for shuffling cards. */
+export function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 export function shuffle(arr) {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
 }
 
-export const randInt = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
-export const pick = (a) => a[Math.floor(Math.random() * a.length)];
+export const randInt = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1));
+export const pick = (a) => a[Math.floor(random() * a.length)];
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 

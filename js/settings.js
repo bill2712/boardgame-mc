@@ -23,6 +23,9 @@ const DEFAULTS = {
   pace: 1,           // multiplier for action windows (night steps)
   sfx: true,         // beeps and chimes
   wakeLock: true,    // keep screen on while playing
+  mood: 'normal',    // narrator style and music theme: normal | horror | funny | detective
+  music: false,      // background music while playing
+  musicVolume: 0.5,
   nightDim: true,    // dark screen during night phases
   bigText: false,    // larger text and buttons everywhere
   theme: 'auto',     // auto | dark | light

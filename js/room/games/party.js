@@ -3,7 +3,7 @@
 import { tx, shuffle, pick } from '../../util.js';
 import { wordPool, ACTIONS } from '../../games/words.js';
 import { pickPanel, infoPanel, buttonsPanel, checkPick } from '../runtime.js';
-import { engine, wordText, wordLangOption, takeTurns, collect, playerItems, seatOf, rotation, nextRound, finalScores, randomStart } from './common.js';
+import { engine, wordText, wordLangOption, takeTurns, collect, playerItems, seatOf, rotation, nextRound, finalScores, randomStart, packOption, withPack, packWords } from './common.js';
 
 /** A stroke sent by a phone, cleaned up. */
 export function cleanStroke(d, color) {
@@ -76,13 +76,13 @@ export const charades = engine({
       { value: 'describe', label: tx('講解（不可以說出詞語）', 'Describe (do not say the word)') },
       { value: 'draw', label: tx('在手機畫畫，大家看自己的手機', 'Draw on your phone, everyone watches theirs') }] },
     { id: 'turnSec', label: tx('每人時間', 'Time per turn'), min: 30, max: 120, step: 15, unit: 'sec', default: 60 },
-    wordLangOption,
+    wordLangOption, packOption,
   ],
   summary: (s, n) => tx(`${n} 位玩家輪流 · 猜中的人和表演者各得 1 分`, `${n} players take turns · guesser and performer score 1 each`),
   async run(g, setup) {
     const seats = g.range();
     const mode = setup.opts.mode;
-    const pool = shuffle(mode === 'act' ? [...ACTIONS, ...wordPool()] : wordPool());
+    const pool = shuffle(withPack(mode === 'act' ? [...ACTIONS, ...wordPool()] : wordPool(), packWords(setup), setup.opts.pack, 5));
     const next = rotation(seats);
     const verb = { act: tx('做動作', 'act out'), describe: tx('講解', 'describe'), draw: tx('畫出', 'draw') }[mode];
     g.showScores();

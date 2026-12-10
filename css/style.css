@@ -894,3 +894,75 @@ body.big-text { zoom: 1.15; }
 .join-page .join-go { margin-top: 4px; font-size: 20px; }
 .step-no { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-style: normal; font-size: 14px; flex: none; }
 .hold-hint { margin-top: 6px; font-size: 14px; font-weight: 700; }
+
+/* ---------- party night: install, scan, moods, tutorial, TV, awards ---------- */
+.install-banner { display: flex; align-items: center; gap: 12px; margin: 10px 0; padding: 12px 14px; border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), color-mix(in srgb, var(--accent-2) 16%, var(--surface))); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); text-align: left; }
+.install-banner .ib-icon { font-size: 28px; flex: none; }
+.install-banner .ib-text { flex: 1; min-width: 0; line-height: 1.4; }
+.install-banner .btn { flex: none; }
+.ib-steps { margin: 4px 0 0; padding-left: 20px; }
+.ios-share { display: inline-block; padding: 0 5px; border: 1.5px solid currentColor; border-radius: 6px; font-size: 12px; line-height: 1.4; }
+.qj-row .qj-scan { padding: 0 14px; font-size: 22px; }
+.scan-btn { background: var(--surface-2); }
+.scan-dialog .dialog-body { gap: 12px; }
+.scan-frame { position: relative; width: 100%; aspect-ratio: 1; max-height: 60vh; border-radius: 18px; overflow: hidden; background: #000; }
+.scan-video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-box { position: absolute; inset: 18%; border: 4px solid rgba(255, 255, 255, .9); border-radius: 18px; box-shadow: 0 0 0 999px rgba(0, 0, 0, .35); }
+.scan-msg { text-align: center; font-weight: 600; }
+.mood-box { display: flex; flex-direction: column; gap: 8px; }
+.mood-box .field-label { font-weight: 800; }
+.mood-seg { flex-wrap: wrap; }
+.mood-seg .seg-btn { flex: 1 1 22%; min-width: 70px; white-space: nowrap; }
+.demo-cta { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 12px 16px; border-radius: 18px; color: var(--text); text-decoration: none; background: color-mix(in srgb, var(--gold) 16%, var(--surface)); border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); }
+.demo-cta > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.demo-cta small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.room-game.small { padding: 9px 12px; }
+.demo-games { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.coach { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; padding: 11px 14px; border-radius: 14px; font-weight: 600; line-height: 1.45; background: color-mix(in srgb, var(--gold) 20%, var(--surface-solid)); border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); color: var(--text); }
+.coach-icon { font-size: 22px; flex: none; }
+.coach.done { justify-content: center; text-align: center; }
+.msg.ok { background: var(--good-soft); color: var(--good); }
+.btn.gold { background: linear-gradient(135deg, var(--gold), #ff9f43); color: #2b1d00; border-color: transparent; box-shadow: 0 12px 30px rgba(255, 179, 71, .35); }
+.awards-btn { margin: 0 0 12px; }
+.awards { text-align: center; }
+.award-list { display: grid; gap: 10px; margin: 6px 0 12px; text-align: left; }
+.award { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--gold) 14%, var(--surface-2)); animation: award-in .5s both; animation-delay: calc(var(--i) * .25s); }
+.award-emoji { font-size: 34px; flex: none; }
+.award-title { font-weight: 800; font-size: 13px; color: var(--muted); }
+.award-names { font-size: 18px; }
+@keyframes award-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+.words-edit summary { cursor: pointer; font-weight: 700; margin: 6px 0; }
+.words-edit .btn-row { margin-top: 8px; }
+.words-sec .qj-row .text-input { flex: 1; min-width: 0; }
+.words-sec .qj-row .btn { font-size: 15px; padding: 0 14px; white-space: nowrap; }
+.tv-url { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tv-url code { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; font-size: 13px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
+.tv-form .pin-input { flex: 1; min-width: 0; font-size: 26px; padding: 10px; }
+.tv-form .btn { white-space: nowrap; font-size: 15px; padding: 0 14px; }
+.rs.tap { cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; }
+.rs.tap.off { opacity: 1; border-color: var(--neutral); background: var(--neutral-soft); color: var(--neutral); }
+.rs-off { font-weight: 800; }
+.resumed-panel { border: 2px solid var(--gold); }
+.tv-sound { display: block; width: 100%; margin: 0 0 10px; padding: 14px; border-radius: 14px; border: 2px dashed var(--gold); background: color-mix(in srgb, var(--gold) 15%, var(--surface-solid)); color: var(--text); font: inherit; font-weight: 800; font-size: 18px; }
+.tv-lobby { display: grid; gap: 14px; }
+.tv-join { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 20px; }
+.tv-join-row { display: flex; align-items: center; justify-content: center; gap: 36px; flex-wrap: wrap; }
+.tv-join .qr, .tv-join .qr img { width: 300px; height: 300px; }
+.tv-pin { font-size: clamp(64px, 12vw, 140px); }
+.tv-players { display: flex; flex-wrap: wrap; gap: 10px; }
+.tv-player { padding: 8px 16px; border-radius: 999px; font-weight: 800; font-size: 20px; background: var(--surface-2); border: 1px solid var(--line); }
+.tv-player.off { opacity: .5; }
+body.tv-mode .room-play { max-width: 1400px; }
+body.tv-mode .play-game { font-size: 24px; }
+body.tv-mode .phase { font-size: 20px; }
+body.tv-mode .caption { font-size: clamp(28px, 3.6vw, 52px); line-height: 1.3; }
+body.tv-mode .cd-ring { width: 200px; height: 200px; }
+body.tv-mode .cd-ring span { width: 170px; height: 170px; font-size: 64px; }
+body.tv-mode .rs { font-size: 18px; padding: 6px 14px; }
+body.tv-mode .room-strip { gap: 10px; }
+body.tv-mode .reveal-list { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+body.tv-mode .winner-line { font-size: 36px; }
+body.tv-mode .card-sec, body.tv-mode .room-reveal { font-size: 19px; }
+body.tv-mode .ni-moon { font-size: 120px; }
+body.tv-mode .night-idle .panel-title { font-size: 40px; }
+.row + .mood-box { margin-top: 12px; }
