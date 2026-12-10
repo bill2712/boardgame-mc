@@ -89,7 +89,13 @@ async function botGame(engine, n, seed) {
       if (!actionable(p) || seen.has(p)) continue;
       seen.add(p);
       for (let i = 0; i < botTurns(p); i++) {
-        setTimeout(() => { if (g.priv.get(s).panel !== p) return; const a = botAnswer(p, i); if (a) g.action(s, p.id, a); }, 1 + i * 2 + Math.random() * 3);
+        setTimeout(() => {
+          if (g.priv.get(s).panel !== p) return;
+          // What the computer player's own phone shows: its seat, the players and its private view.
+          const view = { seat: s, players: g.range().map((x) => ({ seat: x, name: g.name(x) })), priv: g.priv.get(s) };
+          const a = botAnswer(p, i, view);
+          if (a) g.action(s, p.id, a);
+        }, 1 + i * 2 + Math.random() * 3);
       }
     }
   };
@@ -125,12 +131,12 @@ class FakeNet {
   last(pid, t = 'view') { return (this.inbox.get(pid) || []).filter((m) => m.t === t).at(-1); }
 }
 
-function makeHost(gameId, extra = {}) {
+function makeHost(gameId, extra = {}, hostPid = 'h') {
   let net = null;
   const spoken = [];
   const views = [];
   const host = new RoomHost({
-    engine: ROOM_GAMES[gameId], hostPid: 'h', hostName: 'Host',
+    engine: ROOM_GAMES[gameId], hostPid, hostName: hostPid === 'h' ? 'Host' : hostPid,
     speech: { speak: async (t) => { spoken.push(t); }, cancel() {}, narrate: (x) => x.zh, gap: () => 0, voice: () => ({ voiceLang: 'yue', rate: 2, pitch: 0.6, mood: 'horror', music: true }) },
     onView: (v) => views.push(v), scale: 0.0005, persist: false,
     makeNet: (pin, events) => (net = new FakeNet(events)),
@@ -287,4 +293,199 @@ test('a game where the only bad guy leaves still ends (no endless vote loop)', a
     setRandom(null);
     assert.ok(g.pub.reveal, 'reached the reveal');
   }
+});
+
+// ---------- Undercover tie-break ----------
+async function runTieBreak(voteFor, seed = 7, n = 5) {
+  const { tieBreak } = await import('../js/room/games/wordgames.js');
+  setRandom(seededRandom(seed));
+  const g = new RoomRuntime({ seats: Array.from({ length: n }, (_, i) => ({ seat: i + 1, name: `P${i + 1}` })), scale: 0.0004 });
+  const spoke = [];
+  const votes = [];
+  g.onChange = () => {
+    for (const s of g.range()) {
+      const p = g.priv.get(s).panel;
+      if (!actionable(p)) continue;
+      if (p.id === 'turnDone') { spoke.push(s); setTimeout(() => g.action(s, 'turnDone', { choice: 'done' }), 1); }
+      if (p.id === 'vote') {
+        votes.push(p.items.map((i) => i.id));
+        setTimeout(() => { if (g.priv.get(s).panel === p) g.action(s, 'vote', { picked: [`p${voteFor(s)}`] }); }, 1);
+      }
+    }
+  };
+  try {
+    const out = await Promise.race([tieBreak(g, [2, 4], 1), sleep(5000).then(() => { throw new Error('stuck'); })]);
+    return { out, spoke: [...new Set(spoke)], votes };
+  } finally { g.abort(); setRandom(null); }
+}
+
+test('undercover tie-break: only the tied players speak, and the re-vote is between them', async () => {
+  const { out, spoke, votes } = await runTieBreak((s) => (s === 4 ? 2 : 4));
+  assert.deepEqual(spoke.sort(), [2, 4]);
+  assert.ok(votes.length && votes.every((ids) => ids.every((id) => id === 'p2' || id === 'p4')), 'only tied players can be voted for');
+  assert.equal(out, 4);
+});
+
+test('undercover tie-break: still tied after the re-vote draws one of them at random (same seed, same pick)', async () => {
+  const split = (s) => (s === 2 || s === 3 ? 4 : 2); // four players: 2 and 4 get two votes each
+  const a = await runTieBreak(split, 11, 4);
+  const b = await runTieBreak(split, 11, 4);
+  assert.ok([2, 4].includes(a.out));
+  assert.equal(a.out, b.out);
+  const seen = new Set();
+  for (let seed = 1; seed <= 12; seed++) seen.add((await runTieBreak(split, seed, 4)).out);
+  assert.deepEqual([...seen].sort(), [2, 4], 'both tied players can be drawn');
+});
+
+test('Hong Kong theme: every list has enough words and the rooms offer it', async () => {
+  const { themed, wordPool, HK_TOPICS } = await import('../js/games/words.js');
+  const hk = themed('hk');
+  assert.ok(hk.pairs.length >= 20 && hk.places.length >= 12 && hk.topics.length >= 4 && hk.actions.length >= 8);
+  for (const t of HK_TOPICS) assert.equal(t.words.length, 16, t.name[0]);
+  assert.ok(wordPool('hk').length >= 25, 'enough for a Codenames board');
+  assert.ok(themed('all').pairs.length > hk.pairs.length, 'the normal mix includes the Hong Kong lists');
+  for (const id of ['undercover', 'spyfall', 'chameleon', 'insider', 'werewords', 'just-one', 'fake-artist', 'codenames', 'charades', 'draw-guess']) {
+    assert.ok(ROOM_GAMES[id].options.some((o) => o.id === 'theme'), `${id} offers the theme`);
+  }
+});
+
+for (const id of ['undercover', 'spyfall', 'codenames', 'chameleon']) {
+  test(`computer players can finish ${id} with the Hong Kong theme`, async () => {
+    const engine = ROOM_GAMES[id];
+    const orig = engine.options.find((o) => o.id === 'theme');
+    const saved = orig.default;
+    orig.default = 'hk';
+    try {
+      const g = await botGame(engine, 5, 99);
+      assert.ok(g.pub.reveal || g.result !== undefined);
+    } finally { orig.default = saved; }
+  });
+}
+
+test('result picture: long text wraps to the width, Chinese or English', async () => {
+  const { wrap } = await import('../js/shareimg.js');
+  const measure = (s) => [...s].length * 10; // 10px per character
+  const zh = wrap(measure, '所有臥底已經出局，平民勝利！大家都很厲害', 100);
+  assert.ok(zh.every((l) => measure(l) <= 100) && zh.join('') === '所有臥底已經出局，平民勝利！大家都很厲害');
+  const en = wrap(measure, 'The civilians win because every undercover player is out', 120);
+  assert.ok(en.every((l) => measure(l) <= 120), en.join('|'));
+  assert.equal(en.join(' '), 'The civilians win because every undercover player is out');
+  assert.deepEqual(wrap(measure, 'a\nb', 100), ['a', 'b']);
+});
+
+// ---------- a backup phone takes over from a lost host ----------
+test('host: the first player online keeps a copy of the room and knows the backup PIN', async () => {
+  const a = makeHost('undercover');
+  await a.host.open(null);
+  const net = a.net();
+  await join(a.host, net, ['p1', 'p2', 'p3', 'p4']);
+  a.host.save();
+  await sleep(60);
+  assert.ok(/^\d{4}$/.test(a.host.backupPin) && a.host.backupPin !== a.host.pin);
+  const copy = JSON.parse(net.last('p1', 'backup').room);
+  assert.equal(copy.backupPin, a.host.backupPin);
+  assert.equal(copy.hostPid, 'h');
+  assert.equal(copy.players.length, 5);
+  assert.equal(net.last('p2', 'backup'), undefined, 'only the backup gets the copy');
+  const v1 = net.last('p1').v;
+  const v2 = net.last('p2').v;
+  assert.deepEqual(v1.handoff, { pin: a.host.backupPin, name: 'p1', me: true });
+  assert.deepEqual(v2.handoff, { pin: a.host.backupPin, name: 'p1', me: false });
+  // The backup drops: the next one online takes the copy.
+  net.drop('p1');
+  net.events.onLeave('p1');
+  await sleep(1200);
+  assert.ok(net.last('p2', 'backup'), 'p2 is the backup now');
+  assert.equal(net.last('p2').v.handoff.me, true);
+  a.host.close();
+});
+
+test('host: the backup phone takes over mid-game, on the backup PIN, with the same cards', async () => {
+  const a = makeHost('undercover');
+  await a.host.open(null);
+  const net = a.net();
+  await join(a.host, net, ['p1', 'p2', 'p3', 'p4']);
+  a.host.startGame();
+  await sleep(40);
+  for (const [pid, s] of a.host.seatOf) { const p = a.host.rt.priv.get(s).panel; if (p?.kind === 'card') a.host.act(pid, p.id, {}); }
+  await sleep(80);
+  a.host.save();
+  await sleep(20);
+  const cards = new Map([...a.host.seatOf].map(([pid, s]) => [pid, JSON.stringify(a.host.rt.priv.get(s).card)]));
+  const room = JSON.parse(net.last('p1', 'backup').room);
+  const k = room.game.k; // where the copy was taken
+  // The host's phone dies.
+  a.host.rt.abort();
+  clearInterval(a.host.monitor);
+
+  // What adoptRoom() saves on the backup phone.
+  const saved = { ...room, pin: room.backupPin, backupPin: null, t: Date.now() };
+  const b = makeHost('undercover', {}, 'p1');
+  await b.host.open(saved);
+  await sleep(150);
+  assert.equal(b.host.pin, room.backupPin, 'reopened on the backup PIN');
+  assert.ok(b.host.backupPin && b.host.backupPin !== b.host.pin, 'and picked a new backup PIN');
+  assert.equal(b.host.stage, 'play');
+  assert.ok(b.host.rt.paused, 'waits for the new host to tap resume');
+  assert.ok(b.host.rt.k >= k);
+  for (const [pid, s] of b.host.seatOf) assert.equal(JSON.stringify(b.host.rt.priv.get(s).card), cards.get(pid), `${pid} keeps their card`);
+  assert.equal(b.views.at(-1).tookOverFrom, 'Host');
+  assert.ok(b.views.at(-1).priv, 'the new host still has their own seat');
+  assert.ok(b.host.players.some((p) => p.pid === 'h'), 'the old host keeps their seat (skipped while away)');
+  // The others reconnect to the new PIN and carry on.
+  const nb = b.net();
+  await join(b.host, nb, ['p2', 'p3', 'p4']);
+  assert.equal(nb.last('p2').v.stage, 'play');
+  assert.equal(nb.last('p2').v.seat, a.host.seatOf.get('p2'));
+  b.host.resume();
+  await sleep(50);
+  assert.equal(b.host.rt.paused, false);
+  b.host.close();
+});
+
+test('host: a narrator-only host who is lost is dropped from the list after a takeover', async () => {
+  const a = makeHost('undercover');
+  await a.host.open(null);
+  a.host.setHostPlays(false);
+  await join(a.host, a.net(), ['p1', 'p2', 'p3', 'p4']);
+  a.host.save();
+  await sleep(30);
+  const room = JSON.parse(a.net().last('p1', 'backup').room);
+  a.host.close();
+  const b = makeHost('undercover', {}, 'p1');
+  await b.host.open({ ...room, pin: room.backupPin, backupPin: null, t: Date.now() });
+  assert.deepEqual(b.host.players.map((p) => p.pid), ['p1', 'p2', 'p3', 'p4']);
+  assert.equal(b.host.hostPlays, true);
+  assert.equal(b.host.stage, 'lobby');
+  b.host.close();
+});
+
+test('host: a saved setup sets the options, and its cards wait until enough players have joined', async () => {
+  const { host, net } = makeHost('werewolf');
+  await host.open(null);
+  await join(host, net(), ['p1', 'p2', 'p3', 'p4', 'p5']);
+  const roles = { wolf: 3, seer: 1, witch: 1, hunter: 1, guard: 1, idiot: 0 };
+  const engine = ROOM_GAMES.werewolf;
+  assert.ok(engine.check({ roles, opts: host.setup.opts }, 6).errors.length > 0, 'too many cards for 6');
+  assert.equal(engine.check({ roles, opts: host.setup.opts }, 10).errors.length, 0, 'fine for 10');
+
+  const fits = host.applyPreset({ n: 10, roles, opts: { nightSec: 45, selfSave: true, win: 'not-a-choice', bogus: 1 } });
+  assert.equal(fits, false);
+  assert.equal(host.setup.opts.nightSec, 45);
+  assert.equal(host.setup.opts.selfSave, true);
+  assert.equal(host.setup.opts.win, 'side', 'a value that no longer fits is left alone');
+  assert.equal('bogus' in host.setup.opts, false);
+  assert.deepEqual(host.setup.roles, engine.defaults(6), 'the default cards for now');
+
+  await join(host, net(), ['p6', 'p7', 'p8', 'p9']);
+  assert.deepEqual(host.setup.roles, roles, 'the saved cards once there are enough players');
+  assert.equal(host.check().errors.length, 0);
+
+  // Editing a card by hand forgets the saved cards.
+  host.setRole('wolf', 2);
+  assert.equal(host.presetRoles, null);
+  assert.equal(host.applyPreset({ roles: { wolf: 99, seer: 1 } }), false, 'no wolves: does not fit');
+  assert.equal(host.presetRoles.wolf, 0, 'a count out of range becomes 0');
+  assert.equal(host.check().errors.length, 0, 'the room keeps cards that work');
+  host.close();
 });

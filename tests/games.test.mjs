@@ -54,6 +54,13 @@ function mockCtx(setup, { maxSteps = 4000 } = {}) {
       if (ok.length && (Math.random() < 0.85 || !o.extra?.length)) return pick(ok);
       return pick(o.extra).id;
     },
+    async chooseMany(o) {
+      tick();
+      checkText(o.title);
+      const ok = shuffle(o.items.filter((i) => !i.disabled).map((i) => i.id));
+      if (ok.length >= (o.min || 1) && (Math.random() < 0.85 || !o.extra?.length)) return ok.slice(0, Math.max(o.min || 1, randInt(o.min || 1, ok.length)));
+      return pick(o.extra).id;
+    },
     async deal(cards) {
       tick();
       assert.equal(cards.length, setup.n, 'one card per player');

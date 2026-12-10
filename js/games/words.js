@@ -2,8 +2,81 @@ import { settings } from '../settings.js';
 
 // Word lists for word games. Each entry is [中文, English].
 
+// ---- Hong Kong theme: also mixed into the lists below; rooms can pick "Hong Kong only". ----
+export const HK_PAIRS = [
+  [['魚蛋', '燒賣'], ['Fish ball', 'Siu mai']],
+  [['港鐵', '巴士'], ['MTR', 'Bus']],
+  [['奶茶', '鴛鴦'], ['Milk tea', 'Yuenyeung']],
+  [['迪士尼', '海洋公園'], ['Disneyland', 'Ocean Park']],
+  [['八達通', '信用卡'], ['Octopus card', 'Credit card']],
+  [['蛋撻', '菠蘿包'], ['Egg tart', 'Pineapple bun']],
+  [['麻雀', '撲克'], ['Mahjong', 'Poker']],
+  [['颱風', '暴雨'], ['Typhoon', 'Rainstorm']],
+  [['維港', '太平山'], ['Victoria Harbour', 'The Peak']],
+  [['叉燒', '燒鵝'], ['Char siu', 'Roast goose']],
+  [['雞蛋仔', '格仔餅'], ['Egg waffle', 'Waffle']],
+  [['菠蘿油', '菠蘿包'], ['Pineapple bun with butter', 'Pineapple bun']],
+  [['奶茶', '檸檬茶'], ['Milk tea', 'Lemon tea']],
+  [['腸粉', '河粉'], ['Rice noodle roll', 'Flat rice noodles']],
+  [['叉燒包', '奶黃包'], ['Char siu bun', 'Custard bun']],
+  [['雲吞麵', '車仔麵'], ['Wonton noodles', 'Cart noodles']],
+  [['天星小輪', '電車'], ['Star Ferry', 'Tram']],
+  [['小巴', '的士'], ['Minibus', 'Taxi']],
+  [['旺角', '銅鑼灣'], ['Mong Kok', 'Causeway Bay']],
+  [['茶餐廳', '大排檔'], ['Cha chaan teng', 'Dai pai dong']],
+  [['西多士', '豬扒包'], ['HK French toast', 'Pork chop bun']],
+  [['長洲', '南丫島'], ['Cheung Chau', 'Lamma Island']],
+  [['舞獅', '舞龍'], ['Lion dance', 'Dragon dance']],
+  [['八號風球', '黑色暴雨'], ['Typhoon signal 8', 'Black rainstorm']],
+  [['楊枝甘露', '芒果布甸'], ['Mango pomelo sago', 'Mango pudding']],
+  [['牛雜', '咖喱魚蛋'], ['Beef offal', 'Curry fish balls']],
+  [['煲仔飯', '燒味飯'], ['Claypot rice', 'Roast meat rice']],
+  [['飲早茶', '下午茶'], ['Morning dim sum', 'Afternoon tea']],
+  [['獅子山', '飛鵝山'], ['Lion Rock', 'Kowloon Peak']],
+  [['海港城', '時代廣場'], ['Harbour City', 'Times Square']],
+];
+
+export const HK_WORDS = [
+  ['雞蛋仔', 'Egg waffle'], ['天星小輪', 'Star Ferry'], ['八達通', 'Octopus card'], ['叮叮電車', 'Ding ding tram'], ['獅子山', 'Lion Rock'],
+  ['天壇大佛', 'Big Buddha'], ['茶餐廳', 'Cha chaan teng'], ['紅色小巴', 'Red minibus'], ['點心', 'Dim sum'], ['舞火龍', 'Fire dragon dance'],
+  ['搶包山', 'Bun scrambling'], ['龍舟', 'Dragon boat'], ['霓虹燈', 'Neon sign'], ['唐樓', 'Tong lau'], ['街市', 'Wet market'],
+  ['菠蘿油', 'Pineapple bun with butter'], ['絲襪奶茶', 'Silk-stocking milk tea'], ['涼茶', 'Herbal tea'], ['麻雀', 'Mahjong'], ['盆菜', 'Poon choi'],
+  ['幻彩詠香江', 'Symphony of Lights'], ['賽馬', 'Horse racing'], ['利是', 'Red packet'], ['年宵市場', 'Lunar New Year fair'], ['過海隧道', 'Cross-harbour tunnel'],
+];
+
+export const HK_PLACES = [
+  ['茶餐廳', 'Hong Kong café'], ['麻雀館', 'Mahjong parlour'], ['天星小輪', 'Star Ferry'], ['港鐵車廂', 'MTR train'], ['大排檔', 'Dai pai dong'],
+  ['街市', 'Wet market'], ['叮叮電車', 'Tram'], ['太平山頂', 'The Peak'], ['海洋公園', 'Ocean Park'], ['公共屋邨', 'Public housing estate'],
+  ['酒樓', 'Dim sum restaurant'], ['跑馬地馬場', 'Happy Valley Racecourse'], ['廟街夜市', 'Temple Street night market'], ['機場快綫', 'Airport Express'], ['長洲渡輪', 'Cheung Chau ferry'],
+  ['旺角行人專用區', 'Mong Kok pedestrian street'],
+];
+
+export const HK_TOPICS = [
+  { hk: true, name: ['港式美食', 'Hong Kong food'], words: [
+    ['雞蛋仔', 'Egg waffle'], ['魚蛋', 'Fish balls'], ['燒賣', 'Siu mai'], ['腸粉', 'Rice noodle roll'], ['菠蘿油', 'Pineapple bun with butter'], ['蛋撻', 'Egg tart'],
+    ['西多士', 'HK French toast'], ['雲吞麵', 'Wonton noodles'], ['車仔麵', 'Cart noodles'], ['煲仔飯', 'Claypot rice'], ['叉燒包', 'Char siu bun'], ['楊枝甘露', 'Mango pomelo sago'],
+    ['豬扒包', 'Pork chop bun'], ['鴛鴦', 'Yuenyeung'], ['碗仔翅', 'Imitation shark fin soup'], ['牛雜', 'Beef offal']] },
+  { hk: true, name: ['港鐵站', 'MTR stations'], words: [
+    ['旺角', 'Mong Kok'], ['尖沙咀', 'Tsim Sha Tsui'], ['銅鑼灣', 'Causeway Bay'], ['中環', 'Central'], ['金鐘', 'Admiralty'], ['沙田', 'Sha Tin'],
+    ['荃灣', 'Tsuen Wan'], ['將軍澳', 'Tseung Kwan O'], ['屯門', 'Tuen Mun'], ['元朗', 'Yuen Long'], ['深水埗', 'Sham Shui Po'], ['油麻地', 'Yau Ma Tei'],
+    ['觀塘', 'Kwun Tong'], ['九龍塘', 'Kowloon Tong'], ['東涌', 'Tung Chung'], ['鑽石山', 'Diamond Hill']] },
+  { hk: true, name: ['香港景點', 'Hong Kong sights'], words: [
+    ['太平山頂', 'The Peak'], ['維多利亞港', 'Victoria Harbour'], ['天星小輪', 'Star Ferry'], ['星光大道', 'Avenue of Stars'], ['天壇大佛', 'Big Buddha'], ['黃大仙祠', 'Wong Tai Sin Temple'],
+    ['廟街', 'Temple Street'], ['女人街', "Ladies' Market"], ['海洋公園', 'Ocean Park'], ['迪士尼樂園', 'Disneyland'], ['蘭桂坊', 'Lan Kwai Fong'], ['赤柱', 'Stanley'],
+    ['長洲', 'Cheung Chau'], ['大澳', 'Tai O'], ['獅子山', 'Lion Rock'], ['西九文化區', 'West Kowloon Cultural District']] },
+  { hk: true, name: ['香港電影', 'Hong Kong films'], words: [
+    ['無間道', 'Infernal Affairs'], ['少林足球', 'Shaolin Soccer'], ['喜劇之王', 'King of Comedy'], ['英雄本色', 'A Better Tomorrow'], ['功夫', 'Kung Fu Hustle'], ['重慶森林', 'Chungking Express'],
+    ['倩女幽魂', 'A Chinese Ghost Story'], ['葉問', 'Ip Man'], ['精武門', 'Fist of Fury'], ['賭神', 'God of Gamblers'], ['唐伯虎點秋香', 'Flirting Scholar'], ['花樣年華', 'In the Mood for Love'],
+    ['警察故事', 'Police Story'], ['黃飛鴻', 'Once Upon a Time in China'], ['監獄風雲', 'Prison on Fire'], ['大話西遊', 'A Chinese Odyssey']] },
+];
+
+export const HK_ACTIONS = [
+  ['飲早茶', 'Having morning dim sum'], ['划龍舟', 'Dragon boat racing'], ['搶包山', 'Bun scrambling'], ['拍八達通', 'Tapping an Octopus card'], ['行山', 'Hiking up a hill'],
+  ['坐天星小輪', 'Riding the Star Ferry'], ['掛八號風球', 'Hoisting typhoon signal 8'], ['派利是', 'Handing out red packets'], ['逛年宵', 'Browsing a Lunar New Year fair'], ['舞火龍', 'Fire dragon dancing'],
+];
+
 // Pairs for Who's the Undercover: [civilian/undercover] in zh and en.
-export const UNDERCOVER_PAIRS = [
+const BASE_PAIRS = [
   [['蘋果', '梨'], ['Apple', 'Pear']],
   [['咖啡', '奶茶'], ['Coffee', 'Milk tea']],
   [['貓', '老虎'], ['Cat', 'Tiger']],
@@ -44,16 +117,6 @@ export const UNDERCOVER_PAIRS = [
   [['拖鞋', '涼鞋'], ['Slippers', 'Sandals']],
   [['熊貓', '北極熊'], ['Panda', 'Polar bear']],
   [['紅酒', '啤酒'], ['Wine', 'Beer']],
-  [['魚蛋', '燒賣'], ['Fish ball', 'Siu mai']],
-  [['港鐵', '巴士'], ['MTR', 'Bus']],
-  [['奶茶', '鴛鴦'], ['Milk tea', 'Yuenyeung']],
-  [['迪士尼', '海洋公園'], ['Disneyland', 'Ocean Park']],
-  [['八達通', '信用卡'], ['Octopus card', 'Credit card']],
-  [['蛋撻', '菠蘿包'], ['Egg tart', 'Pineapple bun']],
-  [['麻雀', '撲克'], ['Mahjong', 'Poker']],
-  [['颱風', '暴雨'], ['Typhoon', 'Rainstorm']],
-  [['維港', '太平山'], ['Victoria Harbour', 'The Peak']],
-  [['叉燒', '燒鵝'], ['Char siu', 'Roast goose']],
   [['WhatsApp', 'Instagram'], ['WhatsApp', 'Instagram']],
   [['近視', '老花'], ['Short-sighted', 'Long-sighted']],
   [['牙膏', '洗面奶'], ['Toothpaste', 'Face wash']],
@@ -110,7 +173,7 @@ export const SPECTRA = [
 ];
 
 // Single words for Insider.
-export const INSIDER_WORDS = [
+const BASE_WORDS = [
   ['長頸鹿', 'Giraffe'], ['企鵝', 'Penguin'], ['火山', 'Volcano'], ['彩虹', 'Rainbow'], ['金字塔', 'Pyramid'],
   ['潛水艇', 'Submarine'], ['機械人', 'Robot'], ['恐龍', 'Dinosaur'], ['太空人', 'Astronaut'], ['雪人', 'Snowman'],
   ['燈塔', 'Lighthouse'], ['海盜', 'Pirate'], ['外星人', 'Alien'], ['過山車', 'Roller coaster'], ['沙漠', 'Desert'],
@@ -126,19 +189,19 @@ export const INSIDER_WORDS = [
 ];
 
 // Spyfall locations: [中文, English]
-export const SPYFALL_LOCATIONS = [
+const BASE_PLACES = [
   ['機場', 'Airport'], ['銀行', 'Bank'], ['海灘', 'Beach'], ['賭場', 'Casino'], ['馬戲團', 'Circus tent'],
   ['學校', 'School'], ['醫院', 'Hospital'], ['酒店', 'Hotel'], ['軍事基地', 'Military base'], ['電影片場', 'Movie studio'],
   ['郵輪', 'Cruise ship'], ['客機', 'Passenger plane'], ['潛水艇', 'Submarine'], ['太空站', 'Space station'], ['警察局', 'Police station'],
   ['餐廳', 'Restaurant'], ['超級市場', 'Supermarket'], ['劇院', 'Theater'], ['大學', 'University'], ['教堂', 'Church'],
   ['海盜船', 'Pirate ship'], ['極地科研站', 'Polar station'], ['水療中心', 'Day spa'], ['大使館', 'Embassy'], ['火車', 'Passenger train'],
-  ['公司派對', 'Office party'], ['遊樂園', 'Theme park'], ['茶餐廳', 'Hong Kong café'], ['夜市', 'Night market'], ['演唱會', 'Concert'],
+  ['公司派對', 'Office party'], ['遊樂園', 'Theme park'], ['夜市', 'Night market'], ['演唱會', 'Concert'],
   ['健身室', 'Gym'], ['圖書館', 'Library'], ['動物園', 'Zoo'], ['婚禮', 'Wedding'], ['滑雪場', 'Ski resort'],
-  ['博物館', 'Museum'], ['消防局', 'Fire station'], ['卡拉OK', 'Karaoke'], ['露營地', 'Campsite'], ['麻雀館', 'Mahjong parlour'],
+  ['博物館', 'Museum'], ['消防局', 'Fire station'], ['卡拉OK', 'Karaoke'], ['露營地', 'Campsite'],
 ];
 
 // Topic cards with 16 words each (The Chameleon, Fake Artist, Charades, Codenames).
-export const TOPICS = [
+const BASE_TOPICS = [
   { name: ['動物', 'Animals'], words: [
     ['獅子', 'Lion'], ['大象', 'Elephant'], ['企鵝', 'Penguin'], ['長頸鹿', 'Giraffe'], ['熊貓', 'Panda'], ['袋鼠', 'Kangaroo'],
     ['海豚', 'Dolphin'], ['猴子', 'Monkey'], ['兔子', 'Rabbit'], ['蛇', 'Snake'], ['鱷魚', 'Crocodile'], ['貓頭鷹', 'Owl'],
@@ -190,7 +253,7 @@ export const TOPICS = [
 ];
 
 // Actions for charades.
-export const ACTIONS = [
+const BASE_ACTIONS = [
   ['刷牙', 'Brushing teeth'], ['游泳', 'Swimming'], ['打麻雀', 'Playing mahjong'], ['自拍', 'Taking a selfie'], ['煮麵', 'Cooking noodles'],
   ['放風箏', 'Flying a kite'], ['釣魚', 'Fishing'], ['跳舞', 'Dancing'], ['打噴嚏', 'Sneezing'], ['迫地鐵', 'Squeezing onto the subway'],
   ['唱K', 'Singing karaoke'], ['跑步', 'Running'], ['打保齡球', 'Bowling'], ['洗頭', 'Washing hair'], ['睡覺', 'Sleeping'],
@@ -199,8 +262,22 @@ export const ACTIONS = [
   ['吹氣球', 'Blowing up a balloon'], ['爬山', 'Hiking'], ['影相', 'Taking a photo'], ['舞獅', 'Lion dancing'], ['飲珍珠奶茶', 'Drinking bubble tea'],
 ];
 
+// Everything together: the Hong Kong theme is part of the normal mix.
+export const UNDERCOVER_PAIRS = [...BASE_PAIRS, ...HK_PAIRS];
+export const INSIDER_WORDS = [...BASE_WORDS, ...HK_WORDS.filter(([zh]) => !BASE_WORDS.some((w) => w[0] === zh))];
+export const SPYFALL_LOCATIONS = [...BASE_PLACES, ...HK_PLACES];
+export const TOPICS = [...BASE_TOPICS, ...HK_TOPICS];
+export const ACTIONS = [...BASE_ACTIONS, ...HK_ACTIONS];
+
+/** The lists for a room's word theme: 'all' (default) or 'hk' (Hong Kong only). */
+export function themed(theme) {
+  if (theme !== 'hk') return { pairs: UNDERCOVER_PAIRS, words: INSIDER_WORDS, places: SPYFALL_LOCATIONS, topics: TOPICS, actions: ACTIONS };
+  return { pairs: HK_PAIRS, words: HK_WORDS, places: HK_PLACES, topics: HK_TOPICS, actions: HK_ACTIONS };
+}
+
 /** A big pool of single words for Codenames-style boards. */
-export function wordPool() {
+export function wordPool(theme = 'all') {
+  const { words, topics, places, pairs } = themed(theme);
   const seen = new Set();
   const out = [];
   const add = (w) => {
@@ -209,10 +286,10 @@ export function wordPool() {
     if (seen.has(k1) || seen.has(k2)) return;
     seen.add(k1); seen.add(k2); out.push(w);
   };
-  INSIDER_WORDS.forEach(add);
-  TOPICS.forEach((t) => t.words.forEach(add));
-  SPYFALL_LOCATIONS.forEach(add);
-  UNDERCOVER_PAIRS.forEach(([zh, en]) => { add([zh[0], en[0]]); add([zh[1], en[1]]); });
+  words.forEach(add);
+  topics.forEach((t) => t.words.forEach(add));
+  places.forEach(add);
+  pairs.forEach(([zh, en]) => { add([zh[0], en[0]]); add([zh[1], en[1]]); });
   return out;
 }
 

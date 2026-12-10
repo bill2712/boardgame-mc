@@ -22,12 +22,54 @@ export function loadPeer() {
   return loading;
 }
 
-function peerOptions() {
-  const ice = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+// Relay (TURN) servers let phones on mobile data reach each other when a direct link is
+// blocked by the carrier. A small Cloudflare Worker hands out short-lived TURN logins.
+export const TURN_URL = 'https://bgmc-turn.bill27122002.workers.dev/';
+export const STUN = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+const ICE_KEY = 'bgmc-ice';
+const ICE_TTL = 60 * 60 * 1000; // logins from the Worker last longer than this
+let iceMemo = null;
+
+const goodIce = (list) => Array.isArray(list) && list.length > 0 && list.every((s) => s && (typeof s.urls === 'string' || Array.isArray(s.urls)));
+
+/**
+ * ICE servers: TURN + STUN from the Worker (cached for an hour), or just STUN if it does
+ * not answer within a few seconds. Never throws.
+ */
+export async function iceServers({ fetchFn = globalThis.fetch, store = globalThis.sessionStorage, now = Date.now(), timeout = 4000 } = {}) {
+  if (iceMemo && iceMemo.until > now) return iceMemo.servers;
+  try {
+    const saved = JSON.parse(store?.getItem(ICE_KEY) || 'null');
+    if (saved && saved.until > now && goodIce(saved.servers)) { iceMemo = saved; return saved.servers; }
+  } catch { /* no storage */ }
+  try {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(() => ctl?.abort(), timeout);
+    const res = await Promise.race([
+      fetchFn(TURN_URL, { signal: ctl?.signal, cache: 'no-store' }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), timeout)),
+    ]);
+    clearTimeout(timer);
+    const body = res.ok ? await res.json() : null;
+    if (!goodIce(body?.iceServers)) throw new Error('bad answer');
+    iceMemo = { servers: body.iceServers, until: now + ICE_TTL };
+    try { store?.setItem(ICE_KEY, JSON.stringify(iceMemo)); } catch { /* full or blocked */ }
+    return iceMemo.servers;
+  } catch {
+    return STUN;
+  }
+}
+
+/** Forget cached ICE servers (tests). */
+export function resetIce() { iceMemo = null; }
+
+async function peerOptions() {
   const local = new URLSearchParams(location.search).get('peer');
-  if (!local) return { debug: 0, config: { iceServers: ice } };
-  const [host, port] = local.split(':');
-  return { debug: 0, host, port: Number(port) || 9000, path: '/', secure: false, config: { iceServers: [] } };
+  if (local) {
+    const [host, port] = local.split(':');
+    return { debug: 0, host, port: Number(port) || 9000, path: '/', secure: false, config: { iceServers: [] } };
+  }
+  return { debug: 0, config: { iceServers: await iceServers() } };
 }
 
 export const randomPin = () => String(Math.floor(1000 + Math.random() * 9000));
@@ -50,9 +92,10 @@ export class HostNet {
   /** Resolves once the PIN is registered; rejects with the PeerJS error type (e.g. 'unavailable-id'). */
   async open() {
     const Peer = await loadPeer();
+    const opts = await peerOptions();
     await new Promise((resolve, reject) => {
       let opened = false;
-      const peer = new Peer(PREFIX + this.pin, peerOptions());
+      const peer = new Peer(PREFIX + this.pin, opts);
       this.peer = peer;
       peer.on('open', () => { opened = true; this.ev.onStatus?.('online'); resolve(); });
       peer.on('connection', (conn) => this.accept(conn));
@@ -131,7 +174,9 @@ export class HostNet {
 
 /**
  * Player side. Keeps reconnecting until closed: phones lock, Wi-Fi drops, the host reloads.
- * events: onMessage(msg), onState('connecting' | 'online' | 'noroom' | 'offline' | 'failed', detail)
+ * If the host gave a backup PIN (altPin), failed attempts alternate between the two, so the
+ * phone follows a backup phone that took over the room.
+ * events: onMessage(msg), onState('connecting' | 'online' | 'noroom' | 'offline' | 'failed', detail), onPin(newPin)
  */
 export class ClientNet {
   constructor(pin, pid, events) {
@@ -146,6 +191,8 @@ export class ClientNet {
     this.bestRtt = Infinity;
     this.hello = {};
     this.retryTimer = null;
+    this.altPin = null;   // the backup host's PIN, from the latest view
+    this.useAlt = false;  // the next attempt dials altPin
     this.onVisible = () => { if (document.visibilityState === 'visible') this.checkNow(); };
   }
 
@@ -163,11 +210,15 @@ export class ClientNet {
     this.newPeer();
   }
 
-  newPeer() {
+  async newPeer() {
     if (this.closed) return;
     try { this.peer?.destroy(); } catch { /* ignore */ }
+    this.peer = null;
     this.ev.onState('connecting');
-    const peer = new window.Peer(peerOptions());
+    const token = (this.peerToken = (this.peerToken || 0) + 1);
+    const opts = await peerOptions();
+    if (this.closed || token !== this.peerToken) return; // closed, or a newer attempt started
+    const peer = new window.Peer(opts);
     this.peer = peer;
     peer.on('open', () => { if (this.peer === peer) this.dial(); });
     peer.on('disconnected', () => {
@@ -176,7 +227,7 @@ export class ClientNet {
     });
     peer.on('error', (e) => {
       if (this.closed || this.peer !== peer) return;
-      if (e.type === 'peer-unavailable') { this.ev.onState('noroom'); this.retry(3000); return; }
+      if (e.type === 'peer-unavailable') { this.ev.onState('noroom'); this.flip(); this.retry(this.altPin ? 1500 : 3000); return; }
       if (e.type === 'browser-incompatible') { this.ev.onState('failed', e.type); return; }
       this.ev.onState('offline', e.type);
       this.retry(3000, true);
@@ -186,18 +237,27 @@ export class ClientNet {
   dial() {
     if (this.closed || !this.peer || this.peer.destroyed) return;
     if (this.peer.disconnected) { try { this.peer.reconnect(); } catch { this.newPeer(); } return; }
-    const conn = this.peer.connect(PREFIX + this.pin, { reliable: true, serialization: 'json' });
+    const target = this.useAlt && this.altPin ? this.altPin : this.pin;
+    const conn = this.peer.connect(PREFIX + target, { reliable: true, serialization: 'json' });
     this.pending = conn;
     const timeout = setTimeout(() => {
       if (this.pending !== conn) return; // a newer attempt took over
       this.pending = null;
       try { conn.close(); } catch { /* ignore */ }
+      this.flip();
       this.retry(1000);
     }, 12000);
     conn.on('open', () => {
       clearTimeout(timeout);
       if (this.pending === conn) this.pending = null;
       if (this.closed) { conn.close(); return; }
+      if (target !== this.pin) {
+        // The backup phone is the host now: this is the room's PIN from here on.
+        this.pin = target;
+        this.altPin = null;
+        this.useAlt = false;
+        this.ev.onPin?.(target);
+      }
       this.conn = conn;
       this.lastHeard = Date.now();
       conn.send({ t: 'hello', pid: this.pid, ...this.hello });
@@ -228,6 +288,9 @@ export class ClientNet {
     conn.on('close', lost);
     conn.on('error', lost);
   }
+
+  /** Try the other PIN next time (when there is a backup PIN). */
+  flip() { this.useAlt = !!this.altPin && !this.useAlt; }
 
   retry(ms, fresh = false) {
     if (this.closed) return;
