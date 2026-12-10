@@ -136,7 +136,7 @@ export function speak(text, opts = {}) {
     const safety = setTimeout(() => {
       if (!started) setStatus({ state: 'silent', error: 'timeout' });
       finish();
-    }, (est * 2 + 4) * 1000);
+    }, (est * Math.max(2, settings.rate || 1) + 4) * 1000); // some engines cap the rate, so allow for slower playback
     const handle = { cancel: finish };
     current = handle;
     // Blocked engines (e.g. iOS before an unlock) neither start nor fail: say so early.

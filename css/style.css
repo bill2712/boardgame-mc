@@ -113,6 +113,7 @@ a { color: inherit; }
 .icon-btn:hover { background: var(--surface-2); }
 .icon-btn:active { transform: scale(.94); }
 .icon-btn.small { width: 34px; height: 34px; font-size: 15px; }
+.icon-btn.speed-btn { width: auto; padding: 0 10px; font-size: 13px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lang-seg { display: flex; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
 .lang-seg button { border: 0; background: none; padding: 5px 9px; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .lang-seg button.on { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; }

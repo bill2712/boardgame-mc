@@ -6,6 +6,7 @@
 import { speak as ttsSpeak, cancel as ttsCancel } from './speech.js';
 import { settings } from './settings.js';
 import { L, N, t } from './i18n.js';
+import { gapScale } from './speed.js';
 import { h, tx, fmtTime, sleep, shuffle, pick, randInt, range, spokenDuration, joinNames } from './util.js';
 import { sfx } from './sound.js';
 
@@ -123,7 +124,7 @@ export class Runner {
       if (why === 'repeat') continue;
       break;
     }
-    await this.wait(opts.after ?? 0.6, { silent: true });
+    await this.wait((opts.after ?? 0.6) * gapScale(), { silent: true });
   }
 
   /** Wait `sec` seconds (paused time doesn't count). Skip ends it early. */

@@ -14,6 +14,7 @@ import { RoomHost, loadSavedRoom, forgetSavedRoom } from './host.js';
 import { checkPick } from './runtime.js';
 import { ROOM_GAMES } from './games/index.js';
 import { renderBoard, renderExtraPanel, CanvasView } from './widgets.js';
+import { gapScale, speedButton } from '../speed.js';
 
 export { ROOM_GAMES };
 const T = (zh, en) => L(tx(zh, en));
@@ -151,7 +152,7 @@ function startHosting(app, gameId, key) {
     engine,
     hostPid: devicePid(),
     hostName: savedName() || T('房主', 'Host'),
-    speech: { speak: (text) => speak(text), cancel: cancelSpeech, narrate: N },
+    speech: { speak: (text) => speak(text), cancel: cancelSpeech, narrate: N, gap: gapScale },
     onView: (v) => screen.show(v),
     onStatus: (st, d) => screen.netStatus(st, d),
     onRecord: (result) => recordPlay(gameId, result),
@@ -240,7 +241,7 @@ class RoomScreen {
           h('div', { class: 'play-title' },
             h('div', { class: 'play-game' }, g ? `${g.emoji} ${L(g.name)}` : T('房間', 'Room')),
             this.phaseEl = h('div', { class: 'phase' }, this.pin ? `PIN ${this.pin}` : '')),
-          h('div', { class: 'play-right' }, this.cardBtn, this.pinBadge = h('span', { class: 'pin-badge' }, this.pin || ''))),
+          h('div', { class: 'play-right' }, this.isHost ? speedButton(T('旁白速度', 'Narration speed')) : null, this.cardBtn, this.pinBadge = h('span', { class: 'pin-badge' }, this.pin || ''))),
         this.statusEl,
         this.body));
     document.body.classList.add('playing', 'in-room');

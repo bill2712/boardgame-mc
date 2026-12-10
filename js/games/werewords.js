@@ -1,5 +1,24 @@
-import { tx, shuffle, pick, ucfirst } from '../util.js';
+import { tx, shuffle, ucfirst } from '../util.js';
 import { INSIDER_WORDS, customWords, withCustom } from './words.js';
+
+/** Mayor's screen: three suggested words, or type one. Calls done([zh, en]). */
+function mayorPicker(ctx, choices, show, done) {
+  const { h, tx, L } = ctx;
+  const input = h('input', { class: 'text-input', type: 'text', maxlength: 20, placeholder: L(tx('自己輸入詞語', 'Type your own word')), autocomplete: 'off' });
+  const ok = h('button', { class: 'btn big primary', onclick: () => {
+    const v = input.value.trim();
+    if (!v) { input.focus(); return; }
+    done([v, v]);
+  } }, L(tx('用這個詞', 'Use this word')));
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok.click(); });
+  return h('div', { class: 'panel' },
+    h('div', { class: 'panel-title' }, L(tx('🎩 村長：選一個神秘詞語', '🎩 Mayor: choose the magic word'))),
+    h('div', { class: 'panel-text' }, L(tx('只有你、狼人和預言家會知道。', 'Only you, the werewolves and the Seer will know it.'))),
+    h('div', { class: 'btn-col' }, choices.map((c) => h('button', { class: 'btn big', onclick: () => done(c) }, show(c)))),
+    h('div', { class: 'panel-text' }, L(tx('或者自己輸入：', 'Or type your own:'))),
+    h('div', { class: 'input-row' }, input),
+    ok);
+}
 
 export default {
   id: 'werewords',
@@ -10,13 +29,13 @@ export default {
   time: '10',
   rules: {
     zh: [
-      '村長（公開身份）知道神秘詞語，只可以用「是／不是／也許／很接近」回答大家的是非題。',
+      '村長（公開身份）從三個詞語中選一個，或者自己輸入神秘詞語，之後只可以用「是／不是／也許／很接近」回答大家的是非題。',
       '狼人和預言家也知道詞語。狼人想阻止大家猜中；預言家想幫忙，但不能被狼人發現。',
       '限時內猜中詞語：狼人可以商量並指出一位玩家，指中預言家狼人勝，否則村民勝。',
       '限時內猜不中：所有人投票找狼人，投中狼人村民勝，否則狼人勝。',
     ],
     en: [
-      'The Mayor (public) knows the magic word and answers yes/no questions with Yes, No, Maybe or So Close.',
+      'The Mayor (public) picks one of three words or types their own, then answers yes/no questions with Yes, No, Maybe or So Close.',
       'The Werewolf and the Seer also know the word. The Werewolf wants nobody to guess it; the Seer wants to help without being found.',
       'If the word is guessed in time, the werewolves may name one player: if it is the Seer, the werewolves win; otherwise the village wins.',
       'If nobody guesses it, everyone votes for a werewolf. Catch one and the village wins; otherwise the werewolves win.',
@@ -30,6 +49,9 @@ export default {
   ],
   options: [
     { id: 'minutes', type: 'number', label: tx('猜詞時間', 'Guessing time'), min: 2, max: 10, step: 1, unit: 'min', default: 4 },
+    { id: 'wordFrom', type: 'select', label: tx('神秘詞語', 'Magic word'), default: 'mayor', choices: [
+      { value: 'mayor', label: tx('村長選擇或自己輸入', 'Mayor picks or types it') }, { value: 'random', label: tx('隨機抽', 'Random') },
+    ] },
     { id: 'words', type: 'select', label: tx('詞庫', 'Word list'), default: 'builtin', choices: [
       { value: 'builtin', label: tx('內置詞庫', 'Built-in') }, { value: 'mix', label: tx('內置＋自訂詞語', 'Built-in + custom') }, { value: 'custom', label: tx('只用自訂詞語', 'Custom only') },
     ] },
@@ -52,8 +74,10 @@ export default {
 
   async run(ctx, s) {
     const roles = shuffle(this.deck(s));
-    const w = pick(withCustom(INSIDER_WORDS, customWords(), s.opts.words));
-    const word = s.opts.wordLang === 'both' && w[0] !== w[1] ? `${w[0]} / ${w[1]}` : s.opts.wordLang === 'en' ? w[1] : w[0];
+    const pool = shuffle(withCustom(INSIDER_WORDS, customWords(), s.opts.words));
+    let w = pool[0];
+    const show = (x) => (s.opts.wordLang === 'both' && x[0] !== x[1] ? `${x[0]} / ${x[1]}` : s.opts.wordLang === 'en' ? x[1] : x[0]);
+    let word = show(w);
     const seatOf = (r) => roles.map((x, i) => (x === r ? i + 1 : null)).filter(Boolean);
     const mayor = seatOf('mayor')[0];
     const wolves = seatOf('wolf');
@@ -62,6 +86,13 @@ export default {
 
     await ctx.say(tx('請大家順時針由 1 號開始記住座位號碼，然後輪流查看身份。', 'Number yourselves clockwise from 1, then take turns viewing your role.'));
     await ctx.ready();
+    if (s.opts.wordFrom !== 'random') {
+      await ctx.say(tx(`${ctx.seat(mayor).zh}是村長。請村長拿起手機選擇或者輸入神秘詞語，其他人不要看。`,
+        `${ucfirst(ctx.seat(mayor).en)} is the Mayor. Mayor, take the phone and choose or type the magic word. Nobody else look.`));
+      const chosen = await ctx.widget((done) => mayorPicker(ctx, pool.slice(0, 3), show, done));
+      if (Array.isArray(chosen)) { w = chosen; word = show(w); }
+      await ctx.say(tx('好了！請村長把手機交給 1 號，大家輪流查看身份。', 'Done! Mayor, pass the phone to player 1 to view roles in turn.'));
+    }
     await ctx.deal(roles.map((r, i) => ({
       seat: i + 1,
       emoji: R[r].emoji,

@@ -188,7 +188,7 @@ export class RoomHost {
     this.seatOf = new Map(seated.map((p, i) => [p.pid, i + 1]));
     const rt = new RoomRuntime({
       seats: seated.map((p, i) => ({ seat: i + 1, name: p.name })),
-      speak: this.speech.speak, cancelSpeech: this.speech.cancel, narrate: this.speech.narrate,
+      speak: this.speech.speak, cancelSpeech: this.speech.cancel, narrate: this.speech.narrate, gap: this.speech.gap,
       onChange: () => this.push(), scale: this.scale,
     });
     this.rt = rt;

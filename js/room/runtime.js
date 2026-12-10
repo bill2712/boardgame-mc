@@ -15,7 +15,8 @@ export class RoomRuntime {
    * onChange() is called (often) whenever anything visible changed.
    * scale shrinks every wait (tests use a tiny scale).
    */
-  constructor({ seats, speak = async () => {}, cancelSpeech = () => {}, narrate = (x) => x?.zh ?? '', onChange = () => {}, scale = 1, sleep = realSleep }) {
+  constructor({ seats, speak = async () => {}, cancelSpeech = () => {}, narrate = (x) => x?.zh ?? '', onChange = () => {}, scale = 1, sleep = realSleep, gap = () => 1 }) {
+    this.gap = gap; // shrinks the pause after each spoken line (faster narration)
     this.seats = seats;
     this.n = seats.length;
     this.speakFn = speak;
@@ -134,7 +135,7 @@ export class RoomRuntime {
       if (r === 'poke') continue; // an action arrived mid-line: keep waiting for the same line
       break;
     }
-    await this.wait(opts.after ?? 0.4);
+    await this.wait((opts.after ?? 0.4) * this.gap());
   }
 
   /** Speak again (host "repeat" button). */

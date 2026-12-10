@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RoomRuntime, checkPick } from '../js/room/runtime.js';
 import { ROOM_GAMES, ROOM_ONLY } from '../js/room/games/index.js';
-import { bidAbove } from '../js/room/games/common.js';
+import { bidAbove, wordText } from '../js/room/games/common.js';
 import { GAMES } from '../js/games/index.js';
 
 const rand = (a) => a[Math.floor(Math.random() * a.length)];
@@ -158,4 +158,9 @@ test('room: liar\'s dice bids must go up', () => {
   assert.ok(bidAbove({ q: 3, f: 1 }, { q: 3, f: 6 }), 'ones are the highest face');
   assert.ok(!bidAbove({ q: 3, f: 6 }, { q: 3, f: 1 }));
   assert.ok(!bidAbove({ q: 2, f: 6 }, { q: 3, f: 2 }));
+});
+
+test('a typed-in word shows once, not twice', () => {
+  assert.deepEqual(wordText(['蛋撻', '蛋撻'], 'both'), { zh: '蛋撻', en: '蛋撻' });
+  assert.deepEqual(wordText(['企鵝', 'Penguin'], 'both'), { zh: '企鵝 Penguin', en: 'Penguin 企鵝' });
 });
