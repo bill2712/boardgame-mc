@@ -12,7 +12,7 @@ test('pages fit a 320px phone with no errors', { timeout: 600000 }, async () => 
   const problems = [];
   try {
     const rooms = Object.keys(ROOM_GAMES);
-    const routes = ['', '#/room', '#/tv', '#/tv/1234', '#/host', '#/join', '#/join/ABCD',
+    const routes = ['', '#/room', '#/stats', '#/tv', '#/tv/1234', '#/host', '#/join', '#/join/ABCD',
       ...rooms.map((i) => `#/demo/${i}`), ...GAMES.map((g) => `#/game/${g.id}`), ...rooms.map((i) => `#/host/${i}`)];
     for (const colorScheme of ['light', 'dark']) {
       for (const lang of ['zh', 'en']) {

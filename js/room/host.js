@@ -11,6 +11,7 @@ const SAVE_KEY = 'bgmc-room-host';
 const SAVE_HOURS = 6;
 const MAX_SAVE = 2_000_000; // characters; a game log bigger than this is not kept for resuming
 const MAX_WORDS = 300;
+const MAX_BACKUP = 200_000; // characters sent to the backup phone (a data channel message must stay small)
 
 export function loadSavedRoom(gameId) {
   try {
@@ -22,6 +23,19 @@ export function loadSavedRoom(gameId) {
 
 export function forgetSavedRoom() {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+}
+
+/**
+ * Taking over: the backup phone saves the room it was sent as its own, on the backup PIN,
+ * and then opens #/host/<game> like a host that reloaded. Returns the game id, or null.
+ */
+export function adoptRoom(json) {
+  try {
+    const room = typeof json === 'string' ? JSON.parse(json) : json;
+    if (!room?.gameId || !room.backupPin || !Array.isArray(room.players)) return null;
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...room, pin: room.backupPin, backupPin: null, t: Date.now() }));
+    return room.gameId;
+  } catch { return null; }
 }
 
 /** Words typed by people: one line each, trimmed, no duplicates. */
@@ -56,11 +70,20 @@ export function rotateSeats(players, cards, hist, rnd = Math.random) {
   return out;
 }
 
+/** A random PIN different from `pin`. */
+/** A random id that says nothing about the game (unlike the seed, which would give the cards away). */
+const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+export function otherPin(pin) {
+  for (;;) { const p = randomPin(); if (p !== pin) return p; }
+}
+
 export class RoomHost {
   /**
    * engine: room game (js/room/games/*). hostPid: this phone's player id.
    * speech: { speak(text), cancel(), narrate(textObj), gap(), voice() }
-   * onView(view): render this phone's own view. onRecord(result): save stats.
+   * onView(view): render this phone's own view.
+   * onRecord(result, night): save stats; night = { id, game, board } is the room leaderboard so far.
    */
   constructor({ engine, hostPid, hostName, speech, onView, onStatus = () => {}, onRecord = () => {}, scale = 1, words = [], makeNet = null, persist = true }) {
     this.makeNet = makeNet || ((pin, events) => new HostNet(pin, events));
@@ -96,10 +119,16 @@ export class RoomHost {
     this.offlineSince = new Map();
     this.said = new Map();
     this.sayId = 0;
+    this.backupPin = null;    // where the backup phone reopens the room if this phone is lost
+    this.backupSent = { pid: null, json: null };
+    this.tookOverFrom = null; // name of the host this phone replaced
+    this.night = newId();     // this room's night, for the long-term records
+    this.presetRoles = null;  // cards from a saved setup, used once they fit the players
   }
 
   // ---------- room lifecycle ----------
   async open(saved) {
+    const takeover = !!(saved?.hostPid && saved.hostPid !== this.hostPid);
     if (saved) {
       this.players = saved.players.filter((p) => p && typeof p.pid === 'string');
       if (!this.players.some((p) => p.pid === this.hostPid)) this.players.unshift({ pid: this.hostPid, name: this.players[0]?.name || 'Host' });
@@ -110,7 +139,18 @@ export class RoomHost {
       if (saved.setup) this.setup = { roles: { ...this.setup.roles, ...saved.setup.roles }, opts: { ...this.setup.opts, ...saved.setup.opts } };
       this.customRoles = !!saved.customRoles;
       if (saved.totals && typeof saved.totals === 'object') this.totals = saved.totals;
+      if (typeof saved.night === 'string') this.night = saved.night;
+      if (saved.presetRoles && typeof saved.presetRoles === 'object') this.presetRoles = saved.presetRoles;
       if (Array.isArray(saved.words)) this.words = cleanWords(saved.words);
+    }
+    if (takeover) {
+      // This phone replaces a host that was lost. It plays (it had a seat); the old host stays
+      // in the list only if they had a seat in the game, so the auto-skip and kick work for them.
+      const old = this.players.find((p) => p.pid === saved.hostPid);
+      this.tookOverFrom = old?.name || null;
+      const seated = (saved.game?.seats || []).some(([pid]) => pid === saved.hostPid);
+      if (old && !seated && (saved.hostPlays === false || !saved.game)) this.players = this.players.filter((p) => p !== old);
+      this.hostPlays = true;
     }
     this.fitRoles();
     // Reopening after a reload: the old registration can linger for up to a minute, so keep trying the same PIN.
@@ -137,6 +177,7 @@ export class RoomHost {
         pin = randomPin();
       }
     }
+    this.backupPin = !takeover && saved?.pin === this.pin && saved.backupPin && saved.backupPin !== this.pin ? saved.backupPin : otherPin(this.pin);
     this.monitor = setInterval(() => this.watchOffline(), 1000);
     const resume = saved?.game && saved.pin === this.pin ? saved.game : null;
     this.save();
@@ -167,19 +208,44 @@ export class RoomHost {
     };
   }
 
+  /** Everything needed to reopen the room: on this phone after a reload, or on the backup phone. */
+  snapshot() {
+    return {
+      gameId: this.engine.id, pin: this.pin, backupPin: this.backupPin, hostPid: this.hostPid,
+      hostPlays: this.hostPlays, autoSkip: this.autoSkip, rotate: this.rotate, tvVoice: this.tvVoice,
+      players: this.players.map(({ pid, name }) => ({ pid, name })), setup: this.setup, customRoles: this.customRoles, totals: this.totals, words: this.words,
+      night: this.night, presetRoles: this.presetRoles, game: this.gameState(),
+    };
+  }
+
   save() {
     clearTimeout(this.saveTimer);
     this.saveTimer = null;
+    const snap = this.snapshot();
+    this.shipBackup(snap);
     if (!this.persist) return;
-    const base = {
-      gameId: this.engine.id, pin: this.pin, t: Date.now(), hostPlays: this.hostPlays, autoSkip: this.autoSkip, rotate: this.rotate, tvVoice: this.tvVoice,
-      players: this.players.map(({ pid, name }) => ({ pid, name })), setup: this.setup, customRoles: this.customRoles, totals: this.totals, words: this.words,
-    };
     try {
-      let json = JSON.stringify({ ...base, game: this.gameState() });
-      if (json.length > MAX_SAVE) json = JSON.stringify(base);
+      let json = JSON.stringify({ ...snap, t: Date.now() });
+      if (json.length > MAX_SAVE) json = JSON.stringify({ ...snap, game: null, t: Date.now() });
       localStorage.setItem(SAVE_KEY, json);
     } catch { /* full or private mode */ }
+  }
+
+  // ---------- the backup phone ----------
+  /** The first player online (other than the host) keeps a copy of the room. */
+  backupPid() {
+    if (!this.backupPin || !this.net) return null;
+    return this.players.find((p) => p.pid !== this.hostPid && this.online(p.pid))?.pid || null;
+  }
+
+  /** Send the room to the backup phone when it changed (or the backup is someone new). */
+  shipBackup(snap = this.snapshot()) {
+    const pid = this.backupPid();
+    if (!pid) return;
+    let json = JSON.stringify(snap);
+    if (json.length > MAX_BACKUP) json = JSON.stringify({ ...snap, game: null }); // too big: the backup can still reopen the lobby
+    if (this.backupSent.pid === pid && this.backupSent.json === json) return;
+    if (this.net.send(pid, { t: 'backup', room: json })) this.backupSent = { pid, json };
   }
 
   /** Save soon (many small changes in a row become one write). */
@@ -224,6 +290,7 @@ export class RoomHost {
         p.name = this.uniqueName(msg.name, pid);
       }
       this.sent.delete(pid); // always send a full view after (re)connecting
+      if (this.backupSent.pid === pid) this.backupSent = { pid: null, json: null }; // it may have lost its copy
       this.save();
       this.push();
       return;
@@ -268,6 +335,8 @@ export class RoomHost {
   /** Offline players with an open question are skipped after a short grace period. */
   watchOffline() {
     const now = Date.now();
+    const bp = this.backupPid();
+    if (bp && bp !== this.backupSent.pid) this.shipBackup();
     for (const p of this.players) {
       if (this.online(p.pid)) this.offlineSince.delete(p.pid);
       else if (!this.offlineSince.has(p.pid)) this.offlineSince.set(p.pid, now);
@@ -301,8 +370,39 @@ export class RoomHost {
     this.save();
     this.push();
   }
-  setRole(id, v) { this.setup.roles[id] = v; this.customRoles = true; this.save(); this.push(); }
-  resetRoles() { this.customRoles = false; this.fitRoles(); this.save(); this.push(); }
+  setRole(id, v) { this.setup.roles[id] = v; this.customRoles = true; this.presetRoles = null; this.save(); this.push(); }
+  resetRoles() { this.customRoles = false; this.presetRoles = null; this.fitRoles(); this.save(); this.push(); }
+
+  /**
+   * Use a saved setup { roles, opts }. Options that no longer fit are left alone. Cards that do not
+   * fit the players here yet are kept and used as soon as they do. Returns true if the cards fit now.
+   */
+  applyPreset(saved) {
+    if (this.stage !== 'lobby' || !saved || typeof saved !== 'object') return false;
+    for (const o of this.engine.options) {
+      const v = saved.opts?.[o.id];
+      const ok = o.type === 'toggle' ? typeof v === 'boolean'
+        : o.type === 'select' ? o.choices.some((c) => c.value === v)
+          : typeof v === 'number' && Number.isFinite(v) && v >= o.min && v <= o.max;
+      if (ok) this.setup.opts[o.id] = v;
+      if (ok && o.pack) this.packChosen = true;
+    }
+    let fits = true;
+    if (this.engine.roles.length && saved.roles && typeof saved.roles === 'object') {
+      const roles = {};
+      for (const r of this.engine.roles) {
+        const v = saved.roles[r.id];
+        roles[r.id] = Number.isInteger(v) && v >= 0 && v <= (r.max || 1) ? v : 0;
+      }
+      this.presetRoles = roles;
+      this.customRoles = false;
+      this.fitRoles();
+      fits = this.customRoles;
+    }
+    this.save();
+    this.push();
+    return fits;
+  }
   setFlag(key, v) { if (['autoSkip', 'rotate', 'tvVoice'].includes(key)) { this[key] = !!v; this.save(); this.push(); } }
 
   // ---------- the room word pack ----------
@@ -326,6 +426,10 @@ export class RoomHost {
     const n = this.seated().length;
     if (!this.engine.roles.length) return;
     if (this.customRoles && this.engine.check(this.setup, n).errors.length === 0) return;
+    if (this.presetRoles) {
+      const s = { ...this.setup, roles: { ...this.presetRoles } };
+      if (this.engine.check(s, n).errors.length === 0) { this.setup.roles = s.roles; this.customRoles = true; return; }
+    }
     this.customRoles = false;
     this.setup.roles = this.engine.defaults(n);
   }
@@ -381,7 +485,7 @@ export class RoomHost {
         }
       }
       this.seatOf = new Map(order.map((p, i) => [p.pid, i + 1]));
-      this.game = { seed, names: order.map((p) => p.name), setup };
+      this.game = { seed, id: newId(), names: order.map((p) => p.name), setup };
       this.awards = null;
       return await this.runGame(this.newRuntime(this.game.names));
     } finally { this.starting = false; }
@@ -391,7 +495,7 @@ export class RoomHost {
   async resumeGame(gs) {
     if (!gs?.names?.length || !Array.isArray(gs.log)) return false;
     this.seatOf = new Map(gs.seats);
-    this.game = { seed: gs.seed, names: gs.names, setup: gs.setup };
+    this.game = { seed: gs.seed, id: gs.id || newId(), names: gs.names, setup: gs.setup };
     this.resumed = true;
     return this.runGame(this.newRuntime(gs.names, { log: gs.log, nows: gs.nows, k: gs.k, timerLeft: gs.timerLeft, paused: true }), { resumed: true });
   }
@@ -417,7 +521,7 @@ export class RoomHost {
     this.resumed = false;
     this.addTotals(rt);
     this.save();
-    this.onRecord(rt.result);
+    this.onRecord(rt.result, { id: this.night, game: this.engine.id, board: this.leaderboard() });
     this.push();
     return true;
   }
@@ -524,6 +628,13 @@ export class RoomHost {
     }
   }
 
+  /** Where to go if the host disappears, and who can take over (the backup phone). */
+  handoffFor(pid) {
+    const bp = this.backupPid();
+    if (!this.backupPin || !bp) return null;
+    return { pin: this.backupPin, name: this.players.find((p) => p.pid === bp)?.name || '', me: pid === bp };
+  }
+
   viewFor(pid) {
     const isHost = pid === this.hostPid;
     const tv = this.tvs.has(pid);
@@ -545,6 +656,8 @@ export class RoomHost {
       totals: this.stage === 'play' ? null : this.leaderboard(),
       awards: this.stage === 'play' ? null : this.awards,
       flags: { autoSkip: this.autoSkip, rotate: this.rotate, tvVoice: this.tvVoice },
+      handoff: this.handoffFor(pid),
+      tookOverFrom: isHost ? this.tookOverFrom : null,
       music: tv && this.tvVoice ? this.speech.voice?.() || null : null, // the big screen plays the music when it narrates
     };
     if (this.stage === 'lobby') {
@@ -562,6 +675,9 @@ export class RoomHost {
       rotated: !!this.rotated,
       pub: rt.pub,
       wantsFinish: rt.wantsFinish,
+      gid: this.game?.id || null, // tells the phones apart one game from the next, for their records
+      n: this.game?.names.length || 0,
+      pts: seat && this.stage === 'end' ? rt.points[seat] || 0 : null,
       gone: seat ? rt.isGone(seat) : false,
       priv: priv ? { card: priv.card, notes: priv.notes, panel: priv.panel, outcome: priv.outcome, board: priv.board } : null,
     };

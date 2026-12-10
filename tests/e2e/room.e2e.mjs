@@ -1,7 +1,7 @@
 // A whole party night on real browsers over a local PeerJS server: the host and four phones
 // play Who's the Undercover with the Hong Kong words, a TV shows the game and reads the
 // narration, a phone drops out and is removed, the host reloads mid-game, then the result
-// and awards pictures are shared.
+// and awards pictures are shared, and every phone keeps its own record.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -120,6 +120,16 @@ test('party night: TV, Hong Kong words, a phone drops out, host reload, result a
     // Play again (roles rotate).
     await host.click('.room-end .btn.primary');
     await host.waitForSelector('.toast', { timeout: 10000 });
+
+    // ----- each phone kept its own record; the host kept the night -----
+    await players[0].goto(servers.url('#/stats'));
+    await players[0].waitForSelector('.play-row', { timeout: 10000 });
+    assert.equal(await players[0].$$eval('.play-row', (x) => x.length), 1, 'one game, counted once');
+    assert.match(await players[0].textContent('.play-row'), /誰是臥底/);
+    await host.goto(servers.url('#/stats'));
+    await host.waitForSelector('.night-row', { timeout: 10000 });
+    assert.match(await host.textContent('.night-row'), /阿明|小美|Ken/);
+    if (process.env.E2E_SHOTS) await host.screenshot({ path: join(process.env.E2E_SHOTS, 'stats.png'), fullPage: true });
 
     assert.deepEqual(errors, []);
   } finally {
