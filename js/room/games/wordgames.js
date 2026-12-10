@@ -2,7 +2,7 @@
 
 import { tx, shuffle, pick } from '../../util.js';
 import { UNDERCOVER_PAIRS, SPYFALL_LOCATIONS, TOPICS, INSIDER_WORDS, customPairs, customWords, withCustom } from '../../games/words.js';
-import { pickPanel, infoPanel, buttonsPanel, checkPick } from '../runtime.js';
+import { pickPanel, infoPanel, buttonsPanel, inputPanel, checkPick } from '../runtime.js';
 import {
   engine, wordText, wordLangOption, lookAtCards, discuss, takeTurns, vote, tally, voteRows, collect,
   playerItems, seatOf, randomStart, teamOutcomes,
@@ -28,6 +28,34 @@ async function pickWord(g, seat, { list, mode, title, text, sec = 30, say }) {
     label: tx('選擇', 'Choosing'),
   });
   return ans.has(seat) ? ans.get(seat) : null;
+}
+
+/** The Mayor picks one of three words or types their own. Returns a [zh, en] pair. */
+async function mayorWord(g, mayor, choices, mode) {
+  const items = [...wordItems(choices, mode), { id: 'own', label: tx('✏️ 自己輸入', '✏️ Type my own'), group: 'w' }];
+  const panel = pickPanel({
+    id: 'word', title: tx('🎩 選一個秘密詞語', '🎩 Choose the magic word'),
+    text: tx('大家要猜出這個詞。也可以按「自己輸入」寫一個。', 'Everyone will try to guess it. Or tap "Type my own".'),
+    items, rules: [{ group: 'w', count: 1 }], confirm: tx('確定', 'Confirm'),
+  });
+  panel.layout = 'words';
+  const picked = await collect(g, {
+    seats: [mayor], action: 'word', sec: 30, panel: () => panel, label: tx('選擇', 'Choosing'),
+    validate: (s, d) => (checkPick(panel, d.picked) ? d.picked[0] : null),
+  });
+  const id = picked.get(mayor);
+  if (id !== 'own') return choices[id ? Number(id.slice(1)) : 0];
+  const typed = await collect(g, {
+    seats: [mayor], action: 'own', sec: 60, label: tx('輸入中', 'Typing'),
+    panel: () => ({ ...inputPanel({
+      id: 'own', title: tx('✏️ 輸入秘密詞語', '✏️ Type the magic word'),
+      text: tx('只有你、狼人和預言家會看到。最好是一個名詞，例如「長頸鹿」。', 'Only you, the werewolves and the Seer will see it. A noun works best, like "giraffe".'),
+      placeholder: tx('秘密詞語', 'Magic word'), max: 20, button: tx('確定', 'Confirm'),
+    }), focus: true }),
+    validate: (s, d) => (typeof d.value === 'string' && d.value.trim() ? d.value.trim().slice(0, 20) : null),
+  });
+  // Time ran out without a word: fall back to the first suggestion.
+  return typed.has(mayor) ? [typed.get(mayor), typed.get(mayor)] : choices[0];
 }
 
 // ------------------------------------------------------------------ Spyfall
@@ -350,9 +378,8 @@ export const werewords = engine({
     const choices = pool.slice(0, 3);
 
     g.phase(tx('夜晚', 'Night'), { night: true });
-    await g.say(tx(`${g.name(mayor)} 是村長。村長請在手機上選擇秘密詞語。`, `${g.name(mayor)} is the Mayor. Mayor, choose the magic word on your phone.`));
-    const idx = await pickWord(g, mayor, { list: choices, mode, title: tx('🎩 選一個秘密詞語', '🎩 Choose the magic word'), text: tx('大家要猜出這個詞。', 'Everyone will try to guess it.'), sec: 25 });
-    const word = choices[idx ?? 0];
+    await g.say(tx(`${g.name(mayor)} 是村長。村長請在手機上選擇或者自己輸入秘密詞語。`, `${g.name(mayor)} is the Mayor. Mayor, choose or type the magic word on your phone.`));
+    const word = await mayorWord(g, mayor, choices, mode);
     const R = {
       wolf: { emoji: '🐺', title: tx('狼人', 'Werewolf'), team: 'evil', body: [tx('秘密詞語：', 'Magic word: '), wordText(word, mode), tx('誤導大家，不讓他們猜中。被猜中的話，你們可以找出預言家反勝。', 'Mislead everyone. If they find the word, you can still win by finding the Seer.')] },
       seer: { emoji: '🔮', title: tx('預言家', 'Seer'), team: 'good', body: [tx('秘密詞語：', 'Magic word: '), wordText(word, mode), tx('暗中幫大家猜中，但不要被狼人發現。', 'Help the village find the word without the werewolves spotting you.')] },

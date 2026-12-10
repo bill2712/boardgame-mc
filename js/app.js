@@ -10,6 +10,7 @@ import { supported as ttsSupported, voicesFor, currentVoice, onVoices, cancel, u
 import { unlockAudio } from './sound.js';
 import { confetti, sky } from './fx.js';
 import { mountRoom, leaveRoom, ROOM_GAMES } from './room/ui.js';
+import { SPEEDS, speedLabel, setSpeed, speedButton } from './speed.js';
 
 // Largest group a game supports, counting its phone-room version.
 const maxPlayers = (g) => Math.max(g.players.max, ROOM_GAMES[g.id]?.max || 0);
@@ -493,6 +494,7 @@ async function startGame(game, setup) {
       h('button', { class: 'icon-btn', 'aria-label': t('exit'), onclick: () => { if (confirm(t('exitConfirm'))) { location.hash = `#/game/${game.id}`; route(); } } }, '✕'),
       h('div', { class: 'play-title' }, h('div', { class: 'play-game' }, `${game.emoji} ${L(game.name)}`), els.phase),
       h('div', { class: 'play-right' },
+        speedButton(t('rate')),
         els.roleBtn,
         els.rulesBtn,
         els.clock,
@@ -707,8 +709,8 @@ function openSettings() {
         setTimeout(() => { if (ttsStatus.state !== 'idle') testResult.textContent = describeVoice(); }, 3000);
       } }, '🔊 ', t('testVoice')),
       testResult,
-      field(`${t('rate')} · ${settings.rate.toFixed(1)}×`, h('input', { type: 'range', min: 0.6, max: 1.5, step: 0.1, value: settings.rate,
-        oninput: (e) => { settings.rate = +e.target.value; saveSettings(); e.target.closest('.field').querySelector('.field-label').textContent = `${t('rate')} · ${settings.rate.toFixed(1)}×`; } })),
+      field(t('rate'), seg(SPEEDS.map((v) => [v, speedLabel(v)]), settings.rate, (v) => { setSpeed(v); paint(); })),
+      h('p', { class: 'muted small' }, t('rateHint')),
       field(t('volume'), h('input', { type: 'range', min: 0, max: 1, step: 0.1, value: settings.volume, oninput: (e) => { settings.volume = +e.target.value; saveSettings(); } })),
       field(t('pace'), seg([[1.5, t('paceSlow')], [1, t('paceNormal')], [0.7, t('paceFast')]], settings.pace, (v) => { settings.pace = v; saveSettings(); paint(); })),
       field(t('theme'), seg([['auto', t('themeAuto')], ['dark', t('themeDark')], ['light', t('themeLight')]], settings.theme, (v) => { settings.theme = v; saveSettings(); applyTheme(); paint(); })),

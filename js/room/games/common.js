@@ -11,6 +11,7 @@ export const seatOf = (id) => Number(String(id).slice(1));
 export function wordText(w, mode = 'ui') {
   if (!w) return tx('—', '—');
   const [zh, en] = w;
+  if (zh === en) return tx(zh, zh); // a typed-in word has one spelling
   if (mode === 'zh') return tx(zh, zh);
   if (mode === 'en') return tx(en, en);
   if (mode === 'both') return tx(`${zh} ${en}`, `${en} ${zh}`);
