@@ -11,6 +11,11 @@ import { unlockAudio } from './sound.js';
 import { confetti, sky } from './fx.js';
 import { mountRoom, leaveRoom, ROOM_GAMES } from './room/ui.js';
 
+// Largest group a game supports, counting its phone-room version.
+const maxPlayers = (g) => Math.max(g.players.max, ROOM_GAMES[g.id]?.max || 0);
+const minPlayers = (g) => (g.roomOnly && ROOM_GAMES[g.id] ? ROOM_GAMES[g.id].min : g.players.min);
+const playersText = (g) => `👥 ${minPlayers(g)}–${maxPlayers(g)}`;
+
 const app = document.getElementById('app');
 let runner = null;
 let wakeLock = null;
@@ -182,7 +187,8 @@ function gameCard(g) {
         h('div', { class: 'gc-name' }, L(g.name)),
         h('div', { class: 'gc-tag' }, L(g.tagline)),
         h('div', { class: 'gc-meta' },
-          h('span', {}, `👥 ${g.players.min}–${g.players.max}`),
+          h('span', {}, playersText(g)),
+          ROOM_GAMES[g.id] ? h('span', { class: 'gc-room', title: t('roomTitle') }, ROOM_GAMES[g.id].endless ? '📱♾️' : '📱') : null,
           g.time !== '—' ? h('span', {}, `⏳ ${g.time}′`) : null,
           h('span', { class: 'gc-cat' }, L(CATEGORIES[g.category])),
         ),
@@ -196,7 +202,7 @@ function filtered() {
   const q = ui.query.trim().toLowerCase();
   return GAMES.filter((g) => {
     if (ui.cat !== 'all' && g.category !== ui.cat) return false;
-    if (ui.players && (ui.players < g.players.min || ui.players > g.players.max)) return false;
+    if (ui.players && (ui.players < minPlayers(g) || ui.players > maxPlayers(g))) return false;
     if (!q) return true;
     const hay = [g.name.zh, g.name.en, L(g.name), L(g.tagline), ...(g.aka || [])].join(' ').toLowerCase();
     return hay.includes(q);
@@ -220,7 +226,7 @@ function renderHome(keepScroll) {
       chip(L(label), ui.cat === id, () => { ui.cat = id; paintToolbar(); paintGrid(); }))),
     h('div', { class: 'chips' },
       chip(t('anyPlayers'), !ui.players, () => { ui.players = 0; paintToolbar(); paintGrid(); }),
-      [3, 4, 5, 6, 7, 8, 10, 12].map((n) => chip(`${n}${settings.uiLang === 'en' ? '' : ' '}${settings.uiLang === 'en' ? 'p' : t('playersShort')}`, ui.players === n,
+      [3, 4, 5, 6, 8, 10, 12, 16, 20].map((n) => chip(`${n}${settings.uiLang === 'en' ? '' : ' '}${settings.uiLang === 'en' ? 'p' : t('playersShort')}`, ui.players === n,
         () => { ui.players = ui.players === n ? 0 : n; paintToolbar(); paintGrid(); }))),
   );
   paintToolbar();
@@ -348,7 +354,7 @@ function renderSetup(game) {
           h('h1', {}, L(game.name)),
           h('p', {}, L(game.tagline)),
           h('div', { class: 'gc-meta light' },
-            h('span', {}, `👥 ${game.players.min}–${game.players.max}`),
+            h('span', {}, playersText(game)),
             game.time !== '—' ? h('span', {}, `⏳ ${game.time} ${t('minutes')}`) : null,
             game.best && game.best !== '—' ? h('span', {}, `⭐ ${t('best')} ${game.best}`) : null,
             h('span', {}, L(CATEGORIES[game.category]))),
@@ -362,12 +368,12 @@ function renderSetup(game) {
         h('span', { class: 'room-cta-icon', 'aria-hidden': 'true' }, '📱'),
         h('span', {}, h('b', {}, t('roomHostCta')), h('small', {}, t('roomHostText'))),
         h('span', { 'aria-hidden': 'true' }, '→')) : null,
-      tracksStats(game) ? statsLine(game) : null,
-      body,
-      h('div', { class: 'sticky-start' }, startBtn),
+      game.roomOnly ? null : (tracksStats(game) ? statsLine(game) : null),
+      game.roomOnly ? h('p', { class: 'muted small room-only-note' }, t('roomOnlyNote')) : body,
+      game.roomOnly ? null : h('div', { class: 'sticky-start' }, startBtn),
     ),
   );
-  paint();
+  if (!game.roomOnly) paint();
 }
 
 function namesEditor(n) {

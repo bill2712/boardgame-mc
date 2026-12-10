@@ -46,6 +46,7 @@ export class RoomHost {
     this.sent = new Map();
     this.flushTimer = null;
     this.closed = false;
+    this.totals = {}; // pid → { games, wins, pts } over every game played in this room
   }
 
   // ---------- room lifecycle ----------
@@ -56,6 +57,7 @@ export class RoomHost {
       this.hostPlays = saved.hostPlays !== false;
       if (saved.setup) this.setup = { roles: { ...this.setup.roles, ...saved.setup.roles }, opts: { ...this.setup.opts, ...saved.setup.opts } };
       this.customRoles = !!saved.customRoles;
+      if (saved.totals && typeof saved.totals === 'object') this.totals = saved.totals;
     }
     this.fitRoles();
     // Reopening after a reload: the old registration can linger for up to a minute, so keep trying the same PIN.
@@ -98,7 +100,7 @@ export class RoomHost {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
         gameId: this.engine.id, pin: this.pin, t: Date.now(), hostPlays: this.hostPlays,
-        players: this.players.map(({ pid, name }) => ({ pid, name })), setup: this.setup, customRoles: this.customRoles,
+        players: this.players.map(({ pid, name }) => ({ pid, name })), setup: this.setup, customRoles: this.customRoles, totals: this.totals,
       }));
     } catch { /* ignore */ }
   }
@@ -202,6 +204,8 @@ export class RoomHost {
     }
     if (this.rt !== rt || this.closed) return false;
     this.stage = 'end';
+    this.addTotals(rt);
+    this.save();
     this.onRecord(rt.result);
     this.push();
     return true;
@@ -217,6 +221,25 @@ export class RoomHost {
     this.fitRoles();
     this.save();
     this.push();
+  }
+
+  /** Endless games: finish after the current round and show the final scores. */
+  finish() { this.rt?.finish(); }
+
+  addTotals(rt) {
+    for (const [pid, seat] of this.seatOf) {
+      const t = this.totals[pid] || (this.totals[pid] = { games: 0, wins: 0, pts: 0 });
+      t.games++;
+      if (rt.priv.get(seat)?.outcome === 'win') t.wins++;
+      t.pts += rt.points[seat] || 0;
+    }
+  }
+
+  /** The room leaderboard: players who played at least one game, best first. */
+  leaderboard() {
+    return this.players.filter((p) => this.totals[p.pid]?.games)
+      .map((p) => ({ name: p.name, ...this.totals[p.pid] }))
+      .sort((a, b) => b.wins - a.wins || b.pts - a.pts || a.games - b.games);
   }
 
   pause() { this.rt?.pause(); }
@@ -256,6 +279,8 @@ export class RoomHost {
         name: p.name, online: this.online(p.pid), isHost: p.pid === this.hostPid, me: p.pid === pid,
         seat: this.seatOf.get(p.pid) || null, out: this.stage === 'lobby' && !this.hostPlays && p.pid === this.hostPid,
       })),
+      endless: !!this.engine.endless,
+      totals: this.stage === 'play' ? null : this.leaderboard(),
     };
     if (this.stage === 'lobby') {
       const res = this.check();
@@ -268,7 +293,8 @@ export class RoomHost {
       seat,
       paused: rt.paused,
       pub: rt.pub,
-      priv: priv ? { card: priv.card, notes: priv.notes, panel: priv.panel, outcome: priv.outcome } : null,
+      wantsFinish: rt.wantsFinish,
+      priv: priv ? { card: priv.card, notes: priv.notes, panel: priv.panel, outcome: priv.outcome, board: priv.board } : null,
     };
   }
 }

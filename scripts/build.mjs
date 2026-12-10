@@ -9,10 +9,14 @@ import { join, dirname } from 'node:path';
 import { GAMES, makeSetup } from '../js/games/index.js';
 import { CATEGORIES, ROLE_TIPS } from '../js/content.js';
 import { GUIDES } from '../js/guides.js';
+import { ROOM_GAMES } from '../js/room/games/index.js';
 import { inLang, strings, toHans } from '../js/i18n.js';
 
 export const SITE = 'https://bill2712.github.io/boardgame-mc/';
 const ROOT = new URL('..', import.meta.url).pathname;
+// Player range counting the phone-room version (rooms take up to 20).
+const pMin = (g) => (g.roomOnly && ROOM_GAMES[g.id] ? ROOM_GAMES[g.id].min : g.players.min);
+const pMax = (g) => Math.max(g.players.max, ROOM_GAMES[g.id]?.max || 0);
 const VERSION = '4';
 const LANGS = [
   { id: 'zh', prefix: '', html: 'zh-Hant', og: 'zh_HK', label: '繁體中文' },
@@ -121,7 +125,7 @@ function homePage(lang) {
     </section>
     <h2 class="section-title">🎮 ${esc(S('gamesTitle'))}</h2>
     <div class="game-grid">
-      ${GAMES.map((g) => `<a class="game-card" href="${L.prefix}games/${g.id}/" style="--c1:${g.colors[0]};--c2:${g.colors[1]}"><div class="gc-art"><span class="gc-emoji">${g.emoji}</span></div><div class="gc-body"><h3 class="gc-name" style="margin:0">${esc(inLang(g.name, lang))}</h3><p class="gc-tag" style="margin:0">${esc(inLang(g.tagline, lang))}</p><div class="gc-meta"><span>👥 ${g.players.min}–${g.players.max}</span><span class="gc-cat">${esc(inLang(CATEGORIES[g.category], lang))}</span></div></div></a>`).join('\n      ')}
+      ${GAMES.map((g) => `<a class="game-card" href="${L.prefix}games/${g.id}/" style="--c1:${g.colors[0]};--c2:${g.colors[1]}"><div class="gc-art"><span class="gc-emoji">${g.emoji}</span></div><div class="gc-body"><h3 class="gc-name" style="margin:0">${esc(inLang(g.name, lang))}</h3><p class="gc-tag" style="margin:0">${esc(inLang(g.tagline, lang))}</p><div class="gc-meta"><span>👥 ${pMin(g)}–${pMax(g)}</span>${ROOM_GAMES[g.id] ? '<span>📱</span>' : ''}<span class="gc-cat">${esc(inLang(CATEGORIES[g.category], lang))}</span></div></div></a>`).join('\n      ')}
     </div>
     <h2 class="section-title">📚 ${esc(S('moreGuides'))}</h2>
     ${guideCards(lang, L.prefix)}
@@ -180,7 +184,7 @@ function guidePage(game, lang) {
     },
     ...(isTool ? [] : [{
       '@context': 'https://schema.org', '@type': 'Game', name, alternateName: aka, description: desc, inLanguage: L.html, url: SITE + path,
-      numberOfPlayers: { '@type': 'QuantitativeValue', minValue: game.players.min, maxValue: game.players.max },
+      numberOfPlayers: { '@type': 'QuantitativeValue', minValue: pMin(game), maxValue: pMax(game) },
       genre: inLang(CATEGORIES[game.category], lang),
     }]),
     {
@@ -229,7 +233,7 @@ function guidePage(game, lang) {
       <div class="setup-title">
         <h1>${esc(isTool ? name : T(lang, `${name} 主持人 · 玩法教學`, `${name}: moderator & rules guide`))}</h1>
         <p>${esc(inLang(game.tagline, lang))}</p>
-        <div class="gc-meta light"><span>👥 ${game.players.min}–${game.players.max} ${esc(S('playersShort'))}</span>${game.time !== '—' ? `<span>⏳ ${game.time} ${esc(S('minutes'))}</span>` : ''}${game.best && game.best !== '—' ? `<span>⭐ ${esc(S('best'))} ${game.best}</span>` : ''}<span>${esc(inLang(CATEGORIES[game.category], lang))}</span></div>
+        <div class="gc-meta light"><span>👥 ${pMin(game)}–${pMax(game)} ${esc(S('playersShort'))}</span>${game.time !== '—' ? `<span>⏳ ${game.time} ${esc(S('minutes'))}</span>` : ''}${game.best && game.best !== '—' ? `<span>⭐ ${esc(S('best'))} ${game.best}</span>` : ''}<span>${esc(inLang(CATEGORIES[game.category], lang))}</span></div>
         <div class="guide-cta"><a class="btn primary big" href="${appHref}">▶ ${esc(T(lang, '立即用 App 主持', 'Start with the app'))}</a></div>
       </div>
     </header>
@@ -297,7 +301,7 @@ function articlePage(guide, lang) {
     <section class="card-sec">${(sec.p || []).map((p) => `<p>${esc(inLang(p, lang))}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((x) => `<li>${esc(inLang(x, lang))}</li>`).join('')}</ul>` : ''}</section>`;
   // The player-count article is built from the game data.
   const buckets = (guide.buckets || []).map((b) => {
-    const fits = playable.filter((g) => g.players.min <= b.max && g.players.max >= b.min);
+    const fits = playable.filter((g) => pMin(g) <= b.max && pMax(g) >= b.min);
     const bestFit = (g) => {
       const m = /^(\d+)(?:–(\d+)|\+)?$/.exec(g.best || '');
       if (!m) return false;
@@ -310,7 +314,7 @@ function articlePage(guide, lang) {
     <section class="card-sec"><p>${esc(inLang(b.note, lang))}</p>
       <div class="table-scroll"><table class="role-table">
         <thead><tr><th>${esc(T(lang, '遊戲', 'Game'))}</th><th>${esc(T(lang, '類型', 'Type'))}</th><th>${esc(T(lang, '人數', 'Players'))}</th><th>${esc(S('best'))}</th><th>${esc(T(lang, '時間', 'Time'))}</th></tr></thead>
-        <tbody>${ranked.map((g) => `<tr><td><a href="${L.prefix}games/${g.id}/"><b>${g.emoji} ${esc(inLang(g.name, lang))}</b></a>${bestFit(g) ? ' ⭐' : ''}</td><td>${esc(inLang(CATEGORIES[g.category], lang))}</td><td>${g.players.min}–${g.players.max}</td><td>${esc(g.best)}</td><td>${esc(g.time)} ${esc(S('minutes'))}</td></tr>`).join('')}</tbody>
+        <tbody>${ranked.map((g) => `<tr><td><a href="${L.prefix}games/${g.id}/"><b>${g.emoji} ${esc(inLang(g.name, lang))}</b></a>${bestFit(g) ? ' ⭐' : ''}</td><td>${esc(inLang(CATEGORIES[g.category], lang))}</td><td>${pMin(g)}–${pMax(g)}</td><td>${esc(g.best)}</td><td>${esc(g.time)} ${esc(S('minutes'))}</td></tr>`).join('')}</tbody>
       </table></div>
     </section>`;
   }).join('');

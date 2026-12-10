@@ -24,8 +24,10 @@ export class RoomRuntime {
     this.onChange = onChange;
     this.scale = scale;
     this.sleep = sleep;
-    this.pub = { caption: null, phase: null, timer: null, track: null, progress: null, reveal: null };
-    this.priv = new Map(seats.map((s) => [s.seat, { card: null, notes: [], panel: null, outcome: null }]));
+    this.pub = { caption: null, phase: null, timer: null, track: null, progress: null, reveal: null, board: null, scores: null, spotlight: null, out: null, round: null };
+    this.priv = new Map(seats.map((s) => [s.seat, { card: null, notes: [], panel: null, outcome: null, board: null }]));
+    this.points = Object.fromEntries(seats.map((s) => [s.seat, 0]));
+    this.wantsFinish = false;
     this.handler = null;
     this.paused = false;
     this.aborted = false;
@@ -38,7 +40,7 @@ export class RoomRuntime {
   range() { return this.seats.map((s) => s.seat); }
   name(seat) { return this.seats.find((s) => s.seat === seat)?.name || `#${seat}`; }
   /** Bilingual list of names: "阿明、小美和Ken" / "阿明, 小美 and Ken". */
-  names(list) { return joinNames(list.map((s) => tx(this.name(s), this.name(s)))); }
+  names(list) { return list.length ? joinNames(list.map((s) => tx(this.name(s), this.name(s)))) : tx('—', '—'); }
   changed() { this.onChange(); }
 
   // ---------- public state ----------
@@ -47,6 +49,26 @@ export class RoomRuntime {
   progress(p) { this.pub.progress = p; this.changed(); }
   reveal(r) { this.pub.reveal = r; this.changed(); }
   setResult(team) { this.result = team; }
+  /** A public board (or a list of boards): quest track, word grid, canvas … */
+  board(b) { this.pub.board = b ?? null; this.changed(); }
+  /** Highlight seats in the player strip (current speaker, leader …). */
+  spotlight(list) { this.pub.spotlight = list?.length ? [...list] : null; this.changed(); }
+  /** Seats that are out of the game (dead, eliminated). */
+  setOut(list) { this.pub.out = list?.length ? [...list] : null; this.changed(); }
+  isOut(seat) { return !!this.pub.out?.includes(seat); }
+  alive() { return this.range().filter((s) => !this.isOut(s)); }
+  setRound(n) { this.pub.round = n; this.changed(); }
+
+  // ---------- points (scoring games and the room leaderboard) ----------
+  addPoints(seat, pts) { this.points[seat] = (this.points[seat] || 0) + pts; this.showScores(); }
+  showScores(on = true) { this.pub.scores = on ? { ...this.points } : null; this.changed(); }
+  /** Seats with the most points. */
+  leaders() {
+    const max = Math.max(...Object.values(this.points));
+    return this.range().filter((s) => this.points[s] === max);
+  }
+  /** The host tapped "finish": endless games end after the current round (the host can still skip). */
+  finish() { this.wantsFinish = true; this.changed(); }
 
   // ---------- private state ----------
   card(seat, card) { this.priv.get(seat).card = card; this.changed(); }
@@ -55,6 +77,8 @@ export class RoomRuntime {
   panels(fn) { for (const s of this.range()) this.priv.get(s).panel = fn(s) || null; this.changed(); }
   clearPanels() { this.panels(() => null); }
   outcome(seat, o) { this.priv.get(seat).outcome = o; this.changed(); }
+  /** A board only this seat sees (replaces the public one on their phone). */
+  privBoard(seat, b) { this.priv.get(seat).board = b ?? null; this.changed(); }
 
   /** fn(seat, action, data) handles taps from the phones until replaced. */
   handle(fn) { this.handler = fn; }
@@ -191,6 +215,10 @@ export function pickPanel({ id, title, text = null, items, rules, confirm = null
 }
 
 export const infoPanel = (title, lines, tone = null) => ({ kind: 'info', title, lines: [].concat(lines), tone });
+/** A text box. Sends { value }. */
+export const inputPanel = ({ id, title, text = null, placeholder = null, max = 30, button, numeric = false }) => ({ kind: 'input', id, title, text, placeholder, max, button, numeric });
+/** A slider. Sends { value }. */
+export const sliderPanel = ({ id, title, text = null, min = 0, max = 100, step = 1, value = null, left = null, right = null, button }) => ({ kind: 'slider', id, title, text, min, max, step, value, left, right, button });
 export const buttonsPanel = (id, title, text, buttons) => ({ kind: 'buttons', id, title, text, buttons });
 
 /** Validate picked ids against a pick panel's rules. Returns the matching group or null. */

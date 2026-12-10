@@ -251,6 +251,127 @@ export const CONTENT = {
     faq: [
       q('可以用來決定誰先開始嗎？', 'Can it pick who starts?', '可以，選擇「抽第一位」模式。', 'Yes, use the "First player" mode.'),
     ],
+  },  'draw-guess': {
+    category: 'party', colors: ['#f7971e', '#ffd200'], best: '4–12',
+    aka: ['你畫我猜', '畫畫猜詞', 'Draw and guess', 'Pictionary online', 'Skribbl', 'Gartic'],
+    tips: {
+      zh: ['先畫最有代表性的形狀，細節可以之後再加。', '猜錯不扣分，多猜幾個相關詞語。', '選詞時選自己最有把握畫的那一個。'],
+      en: ['Draw the most recognisable shape first and add detail later.', 'Wrong guesses cost nothing, so try related words.', 'Pick the word you are most confident you can draw.'],
+    },
+    faq: [
+      q('其他人怎樣看到我畫的畫？', 'How do others see my drawing?', '每一筆畫完都會即時傳到其他人的手機，大家看自己的手機就可以。', 'Each stroke is sent to every phone as you draw, so everyone just watches their own screen.'),
+      q('可以用中文或英文猜嗎？', 'Can we guess in Chinese or English?', '可以，中文或英文答案都會自動判斷為正確。', 'Yes. Both the Chinese and the English word count as correct.'),
+    ],
+  },
+  'most-likely': {
+    category: 'party', colors: ['#ee0979', '#ff6a00'], best: '5–20',
+    aka: ['誰最有可能', '最有可能', 'Most likely to', 'Who is most likely'],
+    tips: {
+      zh: ['想想大家會怎樣選，而不只是你自己的想法。', '投票後聊聊理由，最有笑點。', '人多的時候特別好玩，適合聚會破冰。'],
+      en: ['Think about how the group will vote, not just your own opinion.', 'Talk about the reasons after each vote: that is where the laughs are.', 'Great with big groups and as an ice-breaker.'],
+    },
+    faq: [
+      q('可以投給自己嗎？', 'Can I vote for myself?', '可以。如果大家都選你，你也會得分。', 'Yes. If the group picks you too, you score.'),
+    ],
+  },
+  herd: {
+    category: 'party', colors: ['#a8e063', '#56ab2f'], best: '5–20',
+    aka: ['心有靈犀', '從眾心理', 'Herd Mentality', 'Herd mind', 'Think alike'],
+    tips: {
+      zh: ['寫最常見、最直覺的答案，不要太有創意。', '注意大家的語言習慣：全部用中文還是英文？', '人數越多，越容易形成大群。'],
+      en: ['Write the most common, obvious answer; creativity does not pay here.', 'Watch the group\'s habits: do they answer in Chinese or English?', 'More players make bigger herds.'],
+    },
+    faq: [
+      q('答案寫法不同會算相同嗎？', 'Do slightly different answers match?', '大小寫、空格和標點不會影響，但不同的詞語會當作不同答案。', 'Case, spaces and punctuation are ignored, but different words count as different answers.'),
+    ],
+  },
+  'would-rather': {
+    category: 'party', colors: ['#4776e6', '#8e54e9'], best: '4–20',
+    aka: ['二選一', '你寧願', 'Would you rather', 'This or that'],
+    tips: {
+      zh: ['選之前猜猜大多數人會選哪一邊。', '公布後請少數派說說理由。', '適合作為其他遊戲之間的輕鬆小休。'],
+      en: ['Guess which side most people will pick before you choose.', 'After the reveal, ask the minority to explain.', 'A relaxed break between heavier games.'],
+    },
+    faq: [
+      q('平手怎樣計分？', 'What happens on a tie?', '兩邊人數一樣時，這一題沒有人得分。', 'If both sides have the same number of players, nobody scores that round.'),
+    ],
+  },
+  'two-truths': {
+    category: 'party', colors: ['#c94b4b', '#4b134f'], best: '4–12',
+    aka: ['兩真一假', '兩個真話一個假話', 'Two truths and a lie', 'Two truths one lie'],
+    tips: {
+      zh: ['把謊話寫得具體可信，真話寫得有點離奇。', '讓大家提問時，回答要自然，不要停太久。', '用來認識新朋友特別好。'],
+      en: ['Make the lie specific and believable, and the truths a little surprising.', 'When questioned, answer naturally without long pauses.', 'Great for getting to know new friends.'],
+    },
+    faq: [
+      q('寫句子的時候其他人做甚麼？', 'What do others do while someone writes?', '等待或者聊天。寫好後三句話會同時顯示在所有手機上。', 'Wait or chat. Once written, the three statements appear on every phone at once.'),
+    ],
+  },
+  'truth-dare': {
+    category: 'party', colors: ['#ff416c', '#ff4b2b'], best: '4–12',
+    aka: ['真心話大冒險', '真心話', '大冒險', 'Truth or dare'],
+    tips: {
+      zh: ['題目都是輕鬆內容，覺得不舒服可以隨時放棄。', '大冒險完成後拍手鼓勵，氣氛會更好。', '人多時可以縮短完成時間，節奏更快。'],
+      en: ['Prompts are light-hearted; anyone can chicken out at any time.', 'Cheer after each dare to keep the mood up.', 'With big groups, shorten the time limit to keep it moving.'],
+    },
+    faq: [
+      q('題目會重複嗎？', 'Do prompts repeat?', '每條題目用完一次才會再出現。', 'Every prompt is used once before any repeats.'),
+    ],
+  },
+  reaction: {
+    category: 'party', colors: ['#11998e', '#38ef7d'], best: '2–20',
+    aka: ['快手', '反應測試', '反應王', 'Reaction time', 'Reaction race', 'Fastest finger'],
+    tips: {
+      zh: ['手指放在螢幕上方準備好，但不要太早按。', '變綠色的時間每次都不同，不要估時間。', '扣分只是 1 分，偶爾冒險也值得。'],
+      en: ['Hover your finger over the screen, but do not jump the gun.', 'The delay changes every round, so do not try to time it.', 'An early tap only costs 1 point; sometimes the risk is worth it.'],
+    },
+    faq: [
+      q('網絡慢會影響成績嗎？', 'Does a slow network affect my time?', '不會。每部手機自己量度反應時間，再把結果傳給房主。', 'No. Each phone measures its own reaction time and sends the result to the host.'),
+    ],
+  },
+  lowest: {
+    category: 'party', colors: ['#3a1c71', '#d76d77'], best: '4–20',
+    aka: ['最小唯一數字', '最小唯一數字', '少數派數字', 'Lowest unique number', 'Lowest unique bid'],
+    tips: {
+      zh: ['人多時 1、2、3 很容易和別人重複，可以選大一點。', '留意大家上一回合的選擇，猜猜他們這次會怎樣想。', '有時選中間的數字反而最安全。'],
+      en: ['With many players, 1, 2 and 3 clash easily; go a bit higher.', 'Remember last round\'s picks and second-guess the group.', 'A middle number is sometimes the safest.'],
+    },
+    faq: [
+      q('如果所有數字都有人重複呢？', 'What if every number clashes?', '那一回合沒有人得分，直接進入下一回合。', 'Nobody scores that round and the next one starts.'),
+    ],
+  },
+  rps: {
+    category: 'party', colors: ['#f2994a', '#f2c94c'], best: '6–20',
+    aka: ['剪刀石頭布', '包剪揼', '猜拳', 'Rock paper scissors', 'RPS battle royale'],
+    tips: {
+      zh: ['人多時三種手勢都會出現，選大家較少出的那一種最安全。', '出拳時間很短，沒有出拳會隨機替你出。', '最後兩人時就是普通的剪刀石頭布。'],
+      en: ['With many players all three shapes appear, so pick the one others avoid.', 'Throws are quick; if you do not choose, one is picked for you.', 'With two left it is a classic duel.'],
+    },
+    faq: [
+      q('三種手勢都有時怎樣決定？', 'What happens when all three shapes appear?', '人數最少的那種手勢出局；如果最少的兩種一樣多，就重新出拳。', 'The least-thrown shape is out. If two shapes tie for least, everyone throws again.'),
+    ],
+  },
+  'liars-dice': {
+    category: 'party', colors: ['#870000', '#190a05'], best: '3–8',
+    aka: ['大話骰', '吹牛骰', '說謊者骰子', "Liar's dice", 'Perudo', 'Bluff dice'],
+    tips: {
+      zh: ['先看自己的骰，估計全場大約有多少粒同點數（約全部骰的三分之一，包括萬能 1 點）。', '叫自己有很多粒的點數比較安全。', '上一手叫得太大時就果斷開。'],
+      en: ['Count your own dice and estimate the table: about a third of all dice match, counting wild 1s.', 'Bidding a face you hold several of is safer.', 'When the last bid is too high, call it.'],
+    },
+    faq: [
+      q('1 點一定是萬能嗎？', 'Are 1s always wild?', '預設是萬能，可以在房間設定關掉。有人叫 1 點時，1 點只算 1 點。', 'By default yes; turn it off in the room settings. When 1s are bid, they only count as 1s.'),
+    ],
+  },
+  'number-bomb': {
+    category: 'party', colors: ['#232526', '#ff512f'], best: '3–20',
+    aka: ['數字炸彈', '終極密碼', 'Number bomb', 'Guess the bomb'],
+    tips: {
+      zh: ['範圍很大時大膽一點，範圍很小時就要小心。', '輪到你時間有限，沒有輸入會隨機替你猜。', '可以在房間設定把最大數字調到 1000，玩得更久。'],
+      en: ['Be bold when the range is wide and careful when it is narrow.', 'Your turn is timed; if you do not answer, a random guess is made.', 'Raise the top number to 1000 in the room settings for longer rounds.'],
+    },
+    faq: [
+      q('炸彈數字由誰決定？', 'Who chooses the bomb?', '房主手機隨機選，所有人包括房主都不知道。', 'The host phone picks it at random; nobody, not even the host, knows it.'),
+    ],
   },
 };
 

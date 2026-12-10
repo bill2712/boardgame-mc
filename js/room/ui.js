@@ -12,10 +12,10 @@ import { gameById } from '../games/index.js';
 import { ClientNet, validPin } from './net.js';
 import { RoomHost, loadSavedRoom, forgetSavedRoom } from './host.js';
 import { checkPick } from './runtime.js';
-import onuw from './games/onuw.js';
-import cheese from './games/cheese.js';
+import { ROOM_GAMES } from './games/index.js';
+import { renderBoard, renderExtraPanel, CanvasView } from './widgets.js';
 
-export const ROOM_GAMES = { 'cheese-thief': cheese, 'one-night': onuw };
+export { ROOM_GAMES };
 const T = (zh, en) => L(tx(zh, en));
 const lines = (x) => [].concat(x ?? []).filter(Boolean);
 
@@ -128,7 +128,7 @@ function renderRoomHome(app) {
         h('div', { class: 'room-games' }, Object.keys(ROOM_GAMES).map((id) => {
           const g = gameById(id);
           return h('a', { class: 'room-game', href: `#/host/${id}`, style: { '--c1': g.colors[0], '--c2': g.colors[1] } },
-            h('span', { class: 'rg-emoji' }, g.emoji), h('span', {}, h('b', {}, L(g.name)), h('small', {}, `👥 ${ROOM_GAMES[id].min}–${ROOM_GAMES[id].max}`)));
+            h('span', { class: 'rg-emoji' }, g.emoji), h('span', {}, h('b', {}, L(g.name)), h('small', {}, `👥 ${ROOM_GAMES[id].min}–${ROOM_GAMES[id].max}`, ROOM_GAMES[id].endless ? ` · ♾️ ${T('無限回合', 'Endless')}` : '')));
         }))),
       h('section', { class: 'card-sec room-card' },
         h('h3', {}, '💡 ', T('小貼士', 'Tips')),
@@ -214,6 +214,7 @@ class RoomScreen {
     this.timerEl = null;
     this.lastPhaseNight = null;
     this.stage = null;
+    this.canvas = new CanvasView();
     this.tick = setInterval(() => this.paintTimer(), 200);
     this.paintShell();
   }
@@ -348,18 +349,23 @@ class RoomScreen {
           h('button', { class: 'link-btn small', onclick: () => host.resetRoles() }, '↺ ', T('按人數自動配置', 'Reset to the default for this player count')),
         ] : null,
         h('h3', {}, T('設定', 'Settings')),
-        engine.options.map((o) => h('div', { class: 'row' },
-          h('div', { class: 'row-label' }, L(o.label)),
+        engine.options.filter((o) => !o.showIf || o.showIf(v.setup)).map((o) => h('div', { class: 'row' },
+          h('div', { class: 'row-label' }, L(o.label), o.desc ? h('div', { class: 'row-desc' }, L(o.desc)) : null),
           o.type === 'toggle'
             ? kit.toggle(!!v.setup.opts[o.id], (x) => host.setOption(o.id, x))
-            : kit.stepper(v.setup.opts[o.id], o.min, o.max, o.step || 1, (x) => host.setOption(o.id, x), kit.unitLabel(o.unit)))));
+            : o.type === 'select'
+              ? h('select', { class: 'select', onchange: (e) => host.setOption(o.id, e.target.value) },
+                o.choices.map((c) => h('option', { value: c.value, selected: c.value === v.setup.opts[o.id] }, L(c.label))))
+              : kit.stepper(v.setup.opts[o.id], o.min, o.max, o.step || 1, (x) => host.setOption(o.id, x), kit.unitLabel(o.unit)))));
     } else {
       const inPlay = engine.roles.filter((r) => v.setup.roles[r.id] > 0);
       settingsSec = h('section', { class: 'card-sec' },
         inPlay.length ? [h('h3', {}, T('角色卡', 'Cards')), h('div', { class: 'chips wrap' }, inPlay.map((r) => h('span', { class: 'chip' }, `${r.emoji} ${L(r.name)} ×${v.setup.roles[r.id]}`)))] : null,
         h('h3', {}, T('設定', 'Settings')),
-        engine.options.map((o) => h('div', { class: 'row small' }, h('div', { class: 'row-label' }, L(o.label)),
-          h('b', {}, o.type === 'toggle' ? (v.setup.opts[o.id] ? '✓' : '—') : `${v.setup.opts[o.id]} ${kit.unitLabel(o.unit)}`))));
+        engine.options.filter((o) => !o.showIf || o.showIf(v.setup)).map((o) => h('div', { class: 'row small' }, h('div', { class: 'row-label' }, L(o.label)),
+          h('b', {}, o.type === 'toggle' ? (v.setup.opts[o.id] ? '✓' : '—')
+            : o.type === 'select' ? L(o.choices.find((c) => c.value === v.setup.opts[o.id])?.label || tx('—', '—'))
+              : `${v.setup.opts[o.id]} ${kit.unitLabel(o.unit)}`))));
     }
 
     const summary = h('section', { class: `card-sec summary ${res.errors.length ? 'has-errors' : ''}` },
@@ -380,7 +386,22 @@ class RoomScreen {
       }, '▶ ', T('開始遊戲', 'Start game')))
       : h('div', { class: 'room-wait-start' }, h('span', { class: 'spinner small' }), ' ', T('等待房主開始遊戲…', 'Waiting for the host to start…'));
 
-    this.body.replaceChildren(h('div', { class: 'room-lobby' }, pinCard, players, settingsSec, summary, start));
+    this.body.replaceChildren(h('div', { class: 'room-lobby' }, pinCard, players, this.renderTotals(v.totals), settingsSec, summary, start));
+  }
+
+  /** The room leaderboard over every game played since the room opened. */
+  renderTotals(list) {
+    if (!list?.length) return null;
+    const anyPts = list.some((r) => r.pts);
+    return h('section', { class: 'card-sec totals' },
+      h('h3', {}, '🏆 ', T('房間排行榜', 'Room leaderboard')),
+      h('div', { class: 'bl-rows ranks' }, list.map((r, i) => h('div', { class: 'bl-row' },
+        h('i', { class: 'rank' }, (() => {
+          // Equal records share a place; nobody gets a medal for zero wins and zero points.
+          const place = list.findIndex((x) => x.wins === r.wins && x.pts === r.pts);
+          return place < 3 && (r.wins || r.pts) ? ['🥇', '🥈', '🥉'][place] : String(place + 1);
+        })()), h('b', {}, r.name),
+        h('span', { class: 'muted small' }, T(`${r.wins} 勝／${r.games} 局${anyPts ? `・${r.pts} 分` : ''}`, `${r.wins} W / ${r.games} games${anyPts ? ` · ${r.pts} pts` : ''}`))))));
   }
 
   joinUrl() { return `${location.href.split('#')[0]}#/join/${this.view.pin}`; }
@@ -443,8 +464,12 @@ class RoomScreen {
     const first = !this.sections.size;
 
     const parts = [
-      this.section('strip', v.players.filter((p) => p.seat).map((p) => [p.name, p.online, p.me]), () => h('div', { class: 'room-strip' },
-        v.players.filter((p) => p.seat).map((p) => h('span', { class: `rs ${p.online ? '' : 'off'} ${p.me ? 'me' : ''}` }, h('i', {}), p.name)))),
+      this.section('strip', [v.players.filter((p) => p.seat).map((p) => [p.name, p.online, p.me, p.seat]), pub.out, pub.spotlight, pub.scores, pub.round],
+        () => h('div', { class: 'room-strip' },
+          pub.round ? h('span', { class: 'rs round' }, T(`第 ${pub.round} 回合`, `Round ${pub.round}`)) : null,
+          v.players.filter((p) => p.seat).map((p) => h('span', {
+            class: `rs ${p.online ? '' : 'off'} ${p.me ? 'me' : ''} ${pub.out?.includes(p.seat) ? 'out' : ''} ${pub.spotlight?.includes(p.seat) ? 'spot' : ''}`,
+          }, h('i', {}), pub.out?.includes(p.seat) ? '💀 ' : '', p.name, pub.scores ? h('b', { class: 'rs-pts' }, String(pub.scores[p.seat] ?? 0)) : null)))),
       this.section('track', pub.track, (tr) => tr && h('div', { class: 'night-track' }, tr.steps.map((s, i) => {
         const at = tr.steps.findIndex((x) => x.id === tr.current);
         return h('div', { class: `nt-step ${at >= 0 && i < at ? 'past' : ''} ${s.id === tr.current ? 'now' : ''}` },
@@ -457,13 +482,15 @@ class RoomScreen {
       this.section('progress', pub.progress, (p) => p && h('div', { class: 'room-progress' },
         h('div', { class: 'rp-bar' }, h('i', { style: { width: `${Math.round((p.done / p.total) * 100)}%` } })),
         h('span', {}, `${L(p.label)} ${p.done}/${p.total}`))),
+      this.section('board', [priv?.board || pub.board, pub.scores],
+        ([b]) => b && renderBoard(b, { players: v.players, scores: pub.scores, canvas: this.canvas })),
       this.section('panel', [priv?.panel, night, !!pub.reveal, v.seat], () => this.renderPanel(v)),
       this.section('reveal', [pub.reveal, priv?.outcome], () => pub.reveal && this.renderReveal(pub.reveal, priv?.outcome)),
       this.section('notes', !night && priv?.notes?.length ? priv.notes : null, (notes) => notes && h('details', { class: 'night-log room-notes', open: !!pub.reveal },
         h('summary', {}, '📝 ', T('我的記錄（只有你看到）', 'My notes (only you can see)')),
         h('ol', {}, notes.map((x) => h('li', {}, L(x)))))),
-      this.section('end', [v.stage, this.isHost], () => v.stage === 'end' && this.renderEnd()),
-      this.section('controls', [this.isHost, v.paused, v.stage], () => this.isHost && v.stage === 'play' && this.renderControls(v.paused)),
+      this.section('end', [v.stage, this.isHost, v.totals], () => v.stage === 'end' && h('div', {}, this.renderEnd(), this.renderTotals(v.totals))),
+      this.section('controls', [this.isHost, v.paused, v.stage, v.endless, v.wantsFinish], () => this.isHost && v.stage === 'play' && this.renderControls(v.paused, v.endless, v.wantsFinish)),
     ];
     if (first) this.body.replaceChildren(...parts);
     this.paintTimer();
@@ -491,6 +518,7 @@ class RoomScreen {
   renderPanel(v) {
     const p = v.priv?.panel;
     const night = !!v.pub.phase?.night;
+    if (p?.kind !== 'draw') this.canvas.setPanel(null);
     if (!p) {
       if (!v.seat && v.stage === 'play' && !v.pub.reveal) {
         return h('div', { class: 'panel room-panel' }, h('div', { class: 'panel-text' }, this.isHost ? T('這部裝置只做主持，沒有身份。', 'This device only narrates and has no role.') : T('這一局你沒有參加，可以在旁邊觀看。下一局會自動加入。', 'You are not in this game; you can watch. You will join the next one.')));
@@ -528,6 +556,8 @@ class RoomScreen {
           onclick: (e) => { e.currentTarget.closest('.btn-col').querySelectorAll('button').forEach((x) => { x.disabled = true; }); send(p.id, { choice: b.id }); },
         }, L(b.label)))));
     }
+    const extra = renderExtraPanel(p, { send, hostNow: () => this.hostNow(), canvas: this.canvas, cls, head, text, kit });
+    if (extra) return extra;
     if (p.kind === 'pick') {
       let picked = [];
       const cells = new Map();
@@ -554,10 +584,11 @@ class RoomScreen {
       return h('div', { class: cls }, head(p.title), ...text(p.text),
         groups.map((gid) => {
           const items = p.items.filter((i) => i.group === gid);
-          return h('div', { class: `grid ${gid === 'c' ? 'three' : ''}` }, items.map((it) => {
-            const c = h('button', { class: `cell ${gid === 'c' ? 'center-card' : ''}`, onclick: () => toggleItem(it) },
+          const cols = p.cols?.[gid] || (gid === 'c' ? 3 : null);
+          return h('div', { class: `grid ${cols === 3 ? 'three' : ''} ${p.layout === 'words' ? 'words' : ''}`, style: cols && cols !== 3 ? { gridTemplateColumns: `repeat(${cols}, 1fr)` } : null }, items.map((it) => {
+            const c = h('button', { class: `cell ${gid === 'c' ? 'center-card' : ''} ${it.tone ? `tone-${it.tone}` : ''}`, disabled: !!it.disabled, onclick: () => toggleItem(it) },
               gid === 'p' ? [h('span', { class: 'cell-main small-name' }, it.label), h('span', { class: 'cell-name' }, `#${it.sub}`)]
-                : [h('span', { class: 'cell-main' }, L(it.label)), h('span', { class: 'cell-sub' }, L(it.sub))]);
+                : [h('span', { class: 'cell-main' }, L(it.label)), it.sub ? h('span', { class: 'cell-sub' }, L(it.sub)) : null]);
             cells.set(it.id, c);
             return c;
           }));
@@ -603,13 +634,13 @@ class RoomScreen {
 
   renderReveal(r, outcome) {
     return h('div', { class: 'room-reveal' },
-      outcome ? h('div', { class: `outcome ${outcome}` }, outcome === 'win' ? T('🎉 你贏了！', '🎉 You win!') : T('😢 你輸了', '😢 You lose')) : null,
+      outcome ? h('div', { class: `outcome ${outcome}` }, outcome === 'win' ? T('🎉 你贏了！', '🎉 You win!') : outcome === 'draw' ? T('🤝 平手', '🤝 A tie') : T('😢 你輸了', '😢 You lose')) : null,
       h('div', { class: `winner-line win-${r.team || 'none'}` }, L(r.winner)),
       h('div', { class: 'reveal-list' }, r.rows.map((row) => h('div', { class: `reveal team-${row.team} ${row.dead ? 'dead' : ''} ${row.top ? 'voted' : ''}` },
-        h('div', { class: 'rv-head' }, h('b', {}, row.name), row.dead ? ' 💀' : '', row.top ? ' 👉' : '', h('span', { class: 'rv-votes' }, `🗳️ ${row.votes}`)),
+        h('div', { class: 'rv-head' }, h('b', {}, row.name), row.dead ? ' 💀' : '', row.top ? ' 👉' : '', row.votes != null ? h('span', { class: 'rv-votes' }, `🗳️ ${row.votes}`) : null),
         h('div', {}, row.from ? h('span', { class: 'muted' }, `${L(row.from)} → `) : null, L(row.main)),
-        row.sub ? h('div', { class: 'muted small' }, row.sub) : null,
-        h('div', { class: 'muted small' }, row.votedFor ? T(`投給 ${row.votedFor}`, `Voted for ${row.votedFor}`) : T('沒有投票', 'Did not vote'))))),
+        row.sub ? h('div', { class: 'muted small' }, typeof row.sub === 'string' ? row.sub : L(row.sub)) : null,
+        row.votedFor === undefined ? null : h('div', { class: 'muted small' }, row.votedFor ? T(`投給 ${row.votedFor}`, `Voted for ${row.votedFor}`) : T('沒有投票', 'Did not vote'))))),
       r.center ? h('div', { class: 'center-row' }, h('span', { class: 'muted small' }, T('中間：', 'Center: ')), r.center.map((c) => h('span', { class: 'center-chip' }, L(c)))) : null,
       r.log?.length ? h('details', { class: 'night-log' }, h('summary', {}, '🌙 ', T('昨晚發生了什麼', 'What happened last night')), h('ol', {}, r.log.map((x) => h('li', {}, L(x))))) : null);
   }
@@ -622,12 +653,13 @@ class RoomScreen {
       h('button', { class: 'btn big', onclick: () => host.toLobby() }, '⚙️ ', T('返回大廳（改設定／人數）', 'Back to the lobby (change settings)')));
   }
 
-  renderControls(paused) {
+  renderControls(paused, endless, finishing) {
     const host = this.host;
-    return h('footer', { class: 'controls' },
+    return h('footer', { class: `controls ${endless ? 'five' : ''}` },
       h('button', { class: 'ctl', onclick: () => host.repeat() }, h('span', { class: 'ctl-ico' }, '↺'), h('span', {}, T('重複', 'Repeat'))),
       h('button', { class: 'ctl main', onclick: () => (paused ? host.resume() : host.pause()) }, h('span', { class: 'ctl-ico' }, paused ? '▶' : '⏸'), h('span', {}, paused ? T('繼續', 'Resume') : T('暫停', 'Pause'))),
       h('button', { class: 'ctl', onclick: () => host.skip() }, h('span', { class: 'ctl-ico' }, '⏭'), h('span', {}, T('跳過', 'Skip'))),
+      endless ? h('button', { class: `ctl ${finishing ? 'on' : ''}`, disabled: finishing, onclick: () => host.finish() }, h('span', { class: 'ctl-ico' }, '🏁'), h('span', {}, finishing ? T('結算中', 'Finishing') : T('結算', 'Finish'))) : null,
       h('button', { class: 'ctl', onclick: () => { if (confirm(T('結束這一局並返回大廳？', 'End this game and go back to the lobby?'))) host.toLobby(); } }, h('span', { class: 'ctl-ico' }, '⏹'), h('span', {}, T('結束', 'End'))));
   }
 }

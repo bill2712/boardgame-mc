@@ -19,12 +19,13 @@ import wavelength from './wavelength.js';
 import justOne from './just-one.js';
 import fishbowl from './fishbowl.js';
 import picker from './picker.js';
+import { ROOM_ONLY_GAMES } from './room-only.js';
 import { CONTENT } from '../content.js';
 
 const LIST = [
   cheeseThief, avalon, werewolf, oneNight, undercover, spyfall, codenames, werewords,
   mafia, resistance, wavelength, justOne, chameleon, deception, secretHitler, insider,
-  fakeArtist, fishbowl, charades, picker, timer,
+  fakeArtist, fishbowl, charades, ...ROOM_ONLY_GAMES, picker, timer,
 ];
 
 // Merge display content (category, colours, tips, FAQ) into each game.

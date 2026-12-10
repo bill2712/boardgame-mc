@@ -10,7 +10,10 @@ Runs entirely in the browser and works offline once added to your home screen.
 
 ---
 
-## 遊戲 Games (19 + 2 個工具 tools)
+## 遊戲 Games (30 + 2 個工具 tools)
+
+全部遊戲都可以**每人一部手機開房玩**（📱），大部分房間支援 **最多 20 人**；標 ♾️ 的可以一局接一局無限玩，自動計分。
+Every game can be played as a **phone room** (📱), most rooms take **up to 20 players**; ♾️ games keep going round after round with automatic scores.
 
 | 遊戲 Game | 人數 | App 做什麼 What the app does |
 |---|---|---|
@@ -33,6 +36,27 @@ Runs entirely in the browser and works offline once added to your home screen.
 | ☝️ [Just One](https://bill2712.github.io/boardgame-mc/games/just-one/) | 3–12 | 合作猜詞：出詞、寫提示計時、計分評級 · Co-op: word, clue timer, score and rating |
 | 🥗 [沙律碗 Fishbowl](https://bill2712.github.io/boardgame-mc/games/fishbowl/) | 4–30 | 三輪（形容／一個詞／做動作），跳過放回碗 · Three rounds, skipped words go back in the bowl |
 | 🎭 [比手畫腳 Charades](https://bill2712.github.io/boardgame-mc/games/charades/) | 2–30 | 做動作／形容／畫畫，分隊計分 · Act / describe / draw, team scores |
+
+### 📱 手機房間新遊戲 Phone-room games (♾️ 一直玩 endless)
+
+| 遊戲 Game | 人數 | 玩法 How it plays |
+|---|---|---|
+| 🖌️ 你畫我猜 Draw & Guess | 3–20 | 在手機上畫，其他人即時看到並搶答 · Draw on your phone; everyone watches live and races to guess |
+| 👉 誰最有可能 Most Likely To | 3–20 | 秘密投票，和大多數人一致得分 · Vote secretly, match the group |
+| 🐑 心有靈犀 Herd Mind | 3–20 | 寫出大多數人會寫的答案 · Write what everyone else writes |
+| ⚖️ 二選一 Would You Rather | 2–20 | 二選一，站在多數一邊得分 · Side with the majority |
+| 🤥 兩真一假 Two Truths and a Lie | 3–20 | 猜哪一句是假 · Spot the lie |
+| 🔥 真心話大冒險 Truth or Dare | 2–20 | 隨機抽人、內置題目 · Random player, built-in prompts |
+| ⚡ 快手反應王 Reaction Race | 2–20 | 變綠就按，毫秒計分 · Tap on green, scored in ms |
+| 🔢 最小唯一數字 Lowest Unique Number | 3–20 | 選最小而又沒有人重複的數字 · Lowest number nobody else picks |
+| ✊ 剪刀石頭布大逃殺 RPS Royale | 2–20 | 全員同時出拳，淘汰到最後一人 · Everyone throws at once until one is left |
+| 🎲 大話骰 Liar's Dice | 2–20 | 骰子只在自己手機，叫骰、開骰 · Secret dice on your phone; bid and call |
+| 💣 數字炸彈 Number Bomb | 2–20 | 輪流猜 1–100，踩中炸彈就爆 · Guess 1–100, hit the bomb and boom |
+
+### 🧰 工具 Tools
+
+| 遊戲 Game | 人數 | App 做什麼 What the app does |
+|---|---|---|
 | 🎲 [抽籤分組 Picker](https://bill2712.github.io/boardgame-mc/games/picker/) | 任何 | 抽第一位、分隊、排次序 · First player, teams, turn order |
 | ⏱️ 通用計時器 Table Timer | 任何 | 自由討論或輪流發言 · Free discussion or turns |
 
@@ -41,7 +65,7 @@ Runs entirely in the browser and works offline once added to your home screen.
 - 🔊 **語音旁白**：粵語、普通話、English（瀏覽器內建語音）· Cantonese, Mandarin or English narration
 - 🌐 **繁體 / 简体 / English 介面**，和語音語言分開設定 · Three interface languages, set separately from the voice
 - 🗣️ **玩家名字**：語音直接叫名（「阿明發言」）· Calls players by name
-- 📱 **每人一部手機（開房）**：芝士大盜、一夜終極狼人可以一部手機開房做主持，其他人輸入 4 位數 PIN 或掃 QR code 加入；身份只在自己手機出現，夜晚行動、投票都在手機完成，計時同步，最後自動公開結果。手機之間用 WebRTC（[PeerJS](https://peerjs.com/)）直接連線，不需要伺服器 · Phone rooms for Cheese Thief and One Night: one phone hosts, others join with a PIN or QR code; private roles, night actions and votes on each phone, synced timers, peer-to-peer via PeerJS
+- 📱 **每人一部手機（開房）**：全部遊戲都可以一部手機開房做主持，其他人輸入 4 位數 PIN 或掃 QR code 加入，最多 20 人；身份、夜晚行動、作答、畫畫、投票都在自己手機完成，計時同步，最後自動公開結果。♾️ 遊戲可以一局接一局玩，房間會記錄累積分數和勝場排行榜。手機之間用 WebRTC（[PeerJS](https://peerjs.com/)）直接連線，不需要伺服器 · Phone rooms for every game: one phone hosts, up to 20 join with a PIN or QR code; private roles, actions, answers, drawings and votes on each phone, synced timers, endless games with a running leaderboard; peer-to-peer via PeerJS
 - 🃏 **電子派牌**：翻牌動畫，沒有實體卡也能玩 · Digital dealing with card-flip animation
 - ⏱️ **計時器**：圓形倒數、剩一分鐘／三十秒／十秒語音提醒、震動 · Ring timer with voice reminders and vibration
 - 🪪 **再看身份**：忘記身份時按住按鈕再看一次 · See your role again, hold-to-view
@@ -106,6 +130,11 @@ export default {
 
 `ctx` 還有 `buttons()`、`choose()`、`deal()`、`widget()`、`board()`、`phase()`、`seat()`（會用玩家名字）等，詳見 `js/runner.js`。
 Then add it to `GAMES` in `js/games/index.js` and run `npm run build`.
+
+### 手機房間版本 Room version
+
+房間遊戲在 `js/room/games/`，由房主手機執行，每部手機只收到自己的資料。用 `js/room/games/common.js` 的 `engine()` 和 `collect()`、`vote()`、`takeTurns()`、`nextRound()` 等步驟組合，然後加入 `js/room/games/index.js`；`tests/room-all.test.mjs` 會用機械人把每個遊戲玩到完。
+Room games live in `js/room/games/` and run on the host phone; each phone only receives its own data. Build them from `engine()` and the steps in `js/room/games/common.js` (`collect()`, `vote()`, `takeTurns()`, `nextRound()` …), register them in `js/room/games/index.js`, and `tests/room-all.test.mjs` plays each one to the end with bots.
 
 ## 免責聲明 Disclaimer
 
