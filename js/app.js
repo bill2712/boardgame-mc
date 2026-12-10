@@ -9,6 +9,7 @@ import { Runner, renderRoleCard, seatLabel, playerName as playerNameOf } from '.
 import { supported as ttsSupported, voicesFor, currentVoice, onVoices, cancel, unlockWith, onStatus, status as ttsStatus, resetVoiceMemory } from './speech.js';
 import { unlockAudio } from './sound.js';
 import { confetti, sky } from './fx.js';
+import { mountRoom, leaveRoom, ROOM_GAMES } from './room/ui.js';
 
 const app = document.getElementById('app');
 let runner = null;
@@ -96,6 +97,11 @@ function route() {
   stopGame();
   applyTheme();
   const [, page, id] = location.hash.split('/');
+  if (page === 'room' || page === 'host' || page === 'join') {
+    document.title = `${t('roomTitle')} · ${t('appTitle')}`;
+    return mountRoom(app, { header, stepper, toggle, toast, unitLabel }, page, id);
+  }
+  leaveRoom();
   if (page === 'game' && gameById(id)) {
     const g = gameById(id);
     document.title = `${L(g.name)} · ${t('appTitle')}`;
@@ -238,6 +244,10 @@ function renderHome(keepScroll) {
           h('a', { class: 'btn primary big', href: '#games', onclick: (e) => { e.preventDefault(); document.getElementById('games').scrollIntoView({ behavior: 'smooth' }); } }, '🎲 ', t('heroCta')),
           h('button', { class: 'btn ghost big', onclick: () => { location.hash = `#/game/${pick(GAMES.filter((g) => g.category !== 'tool')).id}`; } }, '🔀 ', t('heroRandom')),
         ),
+        h('a', { class: 'room-cta', href: hashHref('#/room') },
+          h('span', { class: 'room-cta-icon', 'aria-hidden': 'true' }, '📱'),
+          h('span', {}, h('b', {}, t('roomCta')), h('small', {}, t('roomCtaText'))),
+          h('span', { 'aria-hidden': 'true' }, '→')),
         h('div', { class: 'stats' },
           h('div', {}, h('b', {}, String(GAMES.filter((g) => g.category !== 'tool').length)), h('span', {}, t('statGames'))),
           h('div', {}, h('b', {}, '3'), h('span', {}, t('statLangs'))),
@@ -348,6 +358,10 @@ function renderSetup(game) {
         h('summary', {}, '📖 ', t('rules')),
         h('ul', {}, rulesOf(game).map((line) => h('li', {}, line))),
         h('a', { class: 'guide-link', href: guideHref(game.id) }, t('guide'), ' →')),
+      ROOM_GAMES[game.id] ? h('a', { class: 'room-cta setup-room', href: hashHref(`#/host/${game.id}`) },
+        h('span', { class: 'room-cta-icon', 'aria-hidden': 'true' }, '📱'),
+        h('span', {}, h('b', {}, t('roomHostCta')), h('small', {}, t('roomHostText'))),
+        h('span', { 'aria-hidden': 'true' }, '→')) : null,
       tracksStats(game) ? statsLine(game) : null,
       body,
       h('div', { class: 'sticky-start' }, startBtn),

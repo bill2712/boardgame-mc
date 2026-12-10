@@ -1,0 +1,279 @@
+// Phone-to-phone connection for rooms, using PeerJS (WebRTC data channels).
+// The host phone registers the id "bgmc-r1-<PIN>" on the free PeerJS broker;
+// other phones connect to that id. Game data then flows directly between phones.
+// Add ?peer=localhost:9000 to the page URL to use a local PeerJS server (tests).
+
+const PREFIX = 'bgmc-r1-';
+const PING_MS = 3000;
+const STALE_MS = 10000;
+
+let loading = null;
+
+/** Load the PeerJS script once, only when a room is used. */
+export function loadPeer() {
+  if (window.Peer) return Promise.resolve(window.Peer);
+  loading ??= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'js/vendor/peerjs.min.js';
+    s.onload = () => resolve(window.Peer);
+    s.onerror = () => { loading = null; reject(new Error('peerjs-load')); };
+    document.head.append(s);
+  });
+  return loading;
+}
+
+function peerOptions() {
+  const ice = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+  const local = new URLSearchParams(location.search).get('peer');
+  if (!local) return { debug: 0, config: { iceServers: ice } };
+  const [host, port] = local.split(':');
+  return { debug: 0, host, port: Number(port) || 9000, path: '/', secure: false, config: { iceServers: [] } };
+}
+
+export const randomPin = () => String(Math.floor(1000 + Math.random() * 9000));
+export const validPin = (p) => /^\d{4}$/.test(String(p || ''));
+
+/**
+ * Host side. Each phone says hello with its player id (pid); messages are routed by pid.
+ * events: onMessage(pid, msg), onLeave(pid), onStatus(state, detail)
+ */
+export class HostNet {
+  constructor(pin, events) {
+    this.pin = pin;
+    this.ev = events;
+    this.conns = new Map(); // pid -> DataConnection
+    this.seen = new Map();  // pid -> last message time
+    this.peer = null;
+    this.closed = false;
+  }
+
+  /** Resolves once the PIN is registered; rejects with the PeerJS error type (e.g. 'unavailable-id'). */
+  async open() {
+    const Peer = await loadPeer();
+    await new Promise((resolve, reject) => {
+      let opened = false;
+      const peer = new Peer(PREFIX + this.pin, peerOptions());
+      this.peer = peer;
+      peer.on('open', () => { opened = true; this.ev.onStatus?.('online'); resolve(); });
+      peer.on('connection', (conn) => this.accept(conn));
+      peer.on('disconnected', () => {
+        // Lost the broker only; open phone connections keep working. Re-register so new phones can join.
+        this.ev.onStatus?.('broker-lost');
+        setTimeout(() => { if (!this.closed && peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch { /* retry later */ } } }, 1500);
+      });
+      peer.on('error', (e) => {
+        if (!opened) { try { peer.destroy(); } catch { /* ignore */ } reject(e.type || 'error'); return; }
+        this.ev.onStatus?.('error', e.type);
+      });
+    });
+    this.sweeper = setInterval(() => this.sweep(), 2000);
+  }
+
+  accept(conn) {
+    conn.on('data', (msg) => {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.t === 'hello' && typeof msg.pid === 'string') {
+        const old = this.conns.get(msg.pid);
+        if (old && old !== conn) { try { old.close(); } catch { /* ignore */ } }
+        conn.pid = msg.pid;
+        this.conns.set(msg.pid, conn);
+      }
+      if (!conn.pid) return;
+      this.seen.set(conn.pid, Date.now());
+      if (msg.t === 'ping') { this.sendTo(conn, { t: 'pong', c: msg.c, h: Date.now() }); return; }
+      this.ev.onMessage(conn.pid, msg);
+    });
+    const gone = () => {
+      if (conn.pid && this.conns.get(conn.pid) === conn) {
+        this.conns.delete(conn.pid);
+        this.ev.onLeave(conn.pid);
+      }
+    };
+    conn.on('close', gone);
+    conn.on('error', gone);
+  }
+
+  /** Phones that stopped pinging (screen locked, left the page) count as offline. */
+  sweep() {
+    const now = Date.now();
+    for (const [pid, conn] of this.conns) {
+      if (now - (this.seen.get(pid) || 0) > STALE_MS) {
+        this.conns.delete(pid);
+        try { conn.close(); } catch { /* ignore */ }
+        this.ev.onLeave(pid);
+      }
+    }
+  }
+
+  isOnline(pid) { return this.conns.has(pid); }
+
+  sendTo(conn, msg) {
+    if (!conn?.open) return false;
+    try { conn.send(msg); return true; } catch { return false; }
+  }
+
+  send(pid, msg) { return this.sendTo(this.conns.get(pid), msg); }
+
+  drop(pid) {
+    const c = this.conns.get(pid);
+    this.conns.delete(pid);
+    try { c?.close(); } catch { /* ignore */ }
+  }
+
+  close() {
+    this.closed = true;
+    clearInterval(this.sweeper);
+    for (const c of this.conns.values()) { try { c.close(); } catch { /* ignore */ } }
+    this.conns.clear();
+    try { this.peer?.destroy(); } catch { /* ignore */ }
+  }
+}
+
+/**
+ * Player side. Keeps reconnecting until closed: phones lock, Wi-Fi drops, the host reloads.
+ * events: onMessage(msg), onState('connecting' | 'online' | 'noroom' | 'offline' | 'failed', detail)
+ */
+export class ClientNet {
+  constructor(pin, pid, events) {
+    this.pin = pin;
+    this.pid = pid;
+    this.ev = events;
+    this.peer = null;
+    this.conn = null;
+    this.closed = false;
+    this.lastHeard = 0;
+    this.offset = 0;       // host clock minus our clock
+    this.bestRtt = Infinity;
+    this.hello = {};
+    this.retryTimer = null;
+    this.onVisible = () => { if (document.visibilityState === 'visible') this.checkNow(); };
+  }
+
+  async start(hello) {
+    this.hello = hello;
+    document.addEventListener('visibilitychange', this.onVisible);
+    window.addEventListener('online', this.onVisible);
+    this.pinger = setInterval(() => this.tick(), PING_MS);
+    try {
+      await loadPeer();
+    } catch {
+      this.ev.onState('failed', 'load');
+      return;
+    }
+    this.newPeer();
+  }
+
+  newPeer() {
+    if (this.closed) return;
+    try { this.peer?.destroy(); } catch { /* ignore */ }
+    this.ev.onState('connecting');
+    const peer = new window.Peer(peerOptions());
+    this.peer = peer;
+    peer.on('open', () => { if (this.peer === peer) this.dial(); });
+    peer.on('disconnected', () => {
+      if (this.closed || this.peer !== peer) return;
+      setTimeout(() => { if (this.peer === peer && peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch { this.newPeer(); } } }, 1000);
+    });
+    peer.on('error', (e) => {
+      if (this.closed || this.peer !== peer) return;
+      if (e.type === 'peer-unavailable') { this.ev.onState('noroom'); this.retry(3000); return; }
+      if (e.type === 'browser-incompatible') { this.ev.onState('failed', e.type); return; }
+      this.ev.onState('offline', e.type);
+      this.retry(3000, true);
+    });
+  }
+
+  dial() {
+    if (this.closed || !this.peer || this.peer.destroyed) return;
+    if (this.peer.disconnected) { try { this.peer.reconnect(); } catch { this.newPeer(); } return; }
+    const conn = this.peer.connect(PREFIX + this.pin, { reliable: true, serialization: 'json' });
+    this.pending = conn;
+    const timeout = setTimeout(() => {
+      if (this.pending !== conn) return; // a newer attempt took over
+      this.pending = null;
+      try { conn.close(); } catch { /* ignore */ }
+      this.retry(1000);
+    }, 12000);
+    conn.on('open', () => {
+      clearTimeout(timeout);
+      if (this.pending === conn) this.pending = null;
+      if (this.closed) { conn.close(); return; }
+      this.conn = conn;
+      this.lastHeard = Date.now();
+      conn.send({ t: 'hello', pid: this.pid, ...this.hello });
+      this.ping();
+      this.ev.onState('online');
+    });
+    conn.on('data', (msg) => {
+      if (this.conn !== conn || !msg || typeof msg !== 'object') return;
+      this.lastHeard = Date.now();
+      if (msg.t === 'pong') {
+        const now = Date.now();
+        const rtt = now - msg.c;
+        // Keep the estimate from the quickest round trip: it has the least error.
+        if (rtt <= this.bestRtt * 1.5 || rtt < 200) {
+          this.bestRtt = Math.min(this.bestRtt, rtt);
+          this.offset = msg.h - (msg.c + now) / 2;
+        }
+        return;
+      }
+      this.ev.onMessage(msg);
+    });
+    const lost = () => {
+      clearTimeout(timeout);
+      if (this.conn !== conn) return;
+      this.conn = null;
+      if (!this.closed) { this.ev.onState('offline'); this.retry(1500); }
+    };
+    conn.on('close', lost);
+    conn.on('error', lost);
+  }
+
+  retry(ms, fresh = false) {
+    if (this.closed) return;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => (fresh ? this.newPeer() : this.dial()), ms);
+  }
+
+  ping() { this.send({ t: 'ping', c: Date.now() }); }
+
+  tick() {
+    if (this.closed) return;
+    if (this.conn) {
+      if (Date.now() - this.lastHeard > STALE_MS) {
+        // Silent connection (common after the screen was locked): start over.
+        const c = this.conn;
+        this.conn = null;
+        try { c.close(); } catch { /* ignore */ }
+        this.ev.onState('offline');
+        this.retry(200, true);
+        return;
+      }
+      this.ping();
+    }
+  }
+
+  checkNow() {
+    if (this.closed) return;
+    if (this.conn && Date.now() - this.lastHeard < PING_MS * 2) { this.ping(); return; }
+    this.retry(0, !this.peer || this.peer.destroyed || this.peer.disconnected);
+  }
+
+  /** Our clock converted to the host's clock. */
+  hostNow() { return Date.now() + this.offset; }
+
+  send(msg) {
+    if (!this.conn?.open) return false;
+    try { this.conn.send(msg); return true; } catch { return false; }
+  }
+
+  close() {
+    this.closed = true;
+    clearInterval(this.pinger);
+    clearTimeout(this.retryTimer);
+    document.removeEventListener('visibilitychange', this.onVisible);
+    window.removeEventListener('online', this.onVisible);
+    try { this.conn?.close(); } catch { /* ignore */ }
+    try { this.peer?.destroy(); } catch { /* ignore */ }
+  }
+}

@@ -17,6 +17,7 @@ export const CONTENT = {
     faq: [
       q('沒有主持人可以玩芝士大盜嗎？', 'Can you play Cheese Thief without a moderator?', '可以。本 App 會用語音讀出 1 至 6 點的醒來流程，並按人數處理共犯環節，所有人都可以一起玩。', 'Yes. The app calls hours 1 to 6 with voice narration and runs the Follower step for your player count, so everyone can play.'),
       q('芝士大盜最少幾多人玩？', 'What is the minimum number of players?', '4 至 8 人。4 人時每人擲兩顆骰子，而且沒有共犯；最好玩是 6 至 8 人。', '4 to 8. With 4 players everyone rolls two dice and there are no Followers. It plays best with 6 to 8.'),
+      q('可以每人用自己的手機玩芝士大盜嗎？', "Can everyone play Cheese Thief on their own phone?", '可以。按「每人用自己的手機玩（開房）」，一部手機開房並讀出旁白，其他人輸入 4 位數 PIN 或者掃 QR code 加入。身份和骰子只在自己的手機出現；醒來時手機會顯示誰和你一起醒來、誰偷了芝士，獨自醒來可以在手機偷看骰子；最後在手機投票，自動公開結果。', 'Yes. Tap "Everyone uses their own phone (create a room)": one phone hosts and narrates, the others join with the 4-digit PIN or QR code. Your role and dice show only on your phone; when you wake it tells you who else is awake and who stole the cheese, lone wakers peek on the phone, and everyone votes on their phone for an automatic result.'),
       q('沒有骰子和卡牌怎麼辦？', 'What if I have no dice or cards?', '開啟「電子派牌＋電子骰」，手機會派發身份和骰子點數，獨自醒來時也可以在手機上偷看。', 'Turn on "Digital roles and dice". The phone deals roles and dice, and lone wakers can peek on the phone.'),
     ],
   },
@@ -55,6 +56,7 @@ export const CONTENT = {
     },
     faq: [
       q('沒有實體卡也可以玩一夜終極狼人嗎？', 'Can I play ONUW without the cards?', '可以。在設定開啟「電子卡牌」，手機會派卡並保管中間三張卡，晚上輪到的角色在手機上查看或交換卡，天亮投票後手機會自動判定勝負，並公開昨晚的所有交換。', 'Yes. Turn on "Digital cards": the phone deals the cards and keeps the three center cards, each role acts on the phone at night, and after the vote the phone decides who won and shows every swap from the night.'),
+      q('可以每人用自己的手機玩一夜終極狼人嗎？', 'Can everyone play ONUW on their own phone?', '可以。按「每人用自己的手機玩（開房）」，一部手機開房並讀出旁白，其他人輸入 4 位數 PIN 或者掃 QR code 加入。每人只會在自己的手機看到自己的卡，夜晚輪到你的角色時在手機上查看或交換卡，計時全部同步，最後在手機投票並自動判定勝負。', 'Yes. Tap "Everyone uses their own phone (create a room)": one phone hosts and narrates, the others join with the 4-digit PIN or QR code. Each player sees only their own card, acts on their phone when their role is called, every timer is in sync, and the phones vote and score the game automatically.'),
       q('一夜終極狼人需要多少張卡？', 'How many cards does ONUW need?', '玩家人數加三張：每人一張，中間放三張。App 會自動檢查卡數。', 'Players plus three: one each and three in the center. The app checks the total for you.'),
       q('夜晚的角色次序是什麼？', 'What is the night wake order?', '化身幽靈 → 狼人 → 爪牙 → 守夜人 → 預言家 → 強盜 → 搗蛋鬼 → 酒鬼 → 失眠者。', 'Doppelgänger → Werewolves → Minion → Masons → Seer → Robber → Troublemaker → Drunk → Insomniac.'),
     ],

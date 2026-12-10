@@ -12,6 +12,11 @@ export const UI_LANGS = [
 
 const S = {
   zh: {
+    roomTitle: '每人一部手機',
+    roomCta: '每人一部手機一起玩（開房／加入房間）',
+    roomCtaText: '輸入 PIN 加入，身份只在自己手機出現，計時同步',
+    roomHostCta: '每人用自己的手機玩（開房）',
+    roomHostText: '其他人輸入 PIN 加入；派身份、夜晚行動、投票都在自己的手機',
     appTitle: '桌遊主持人',
     appSub: '語音自動主持＋計時，不用再有人當主持，大家一起玩！',
     heroBadge: '免費 · 免安裝 · 離線可用',
@@ -145,6 +150,11 @@ const S = {
     moreGuides: '更多攻略',
   },
   en: {
+    roomTitle: 'Phone room',
+    roomCta: "Play on everyone's phones (create or join a room)",
+    roomCtaText: 'Join with a PIN; roles show only on your own phone; timers stay in sync',
+    roomHostCta: 'Everyone uses their own phone (create a room)',
+    roomHostText: 'Others join with the PIN; roles, night actions and votes on each phone',
     appTitle: 'Board Game MC',
     appSub: 'A voice narrator and timer for your table, so nobody has to sit out as the moderator.',
     heroBadge: 'Free · No install · Works offline',
