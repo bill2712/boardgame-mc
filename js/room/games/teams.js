@@ -284,7 +284,7 @@ export const secretHitler = engine({
       if (setup.opts.talk) await discuss(g, setup.opts.talk * 60, tx('提名前討論。', 'Discuss before the nomination.'));
       const eligible = living.filter((s) => s !== pres && s !== lastChan && !(living.length > 5 && s === lastPres));
       const [nominee] = await pickPlayers(g, pres, {
-        count: 1, among: eligible, title: tx('🎩 提名總理', '🎩 Nominate a Chancellor'), text: tx('上一屆的總理（5 人以上時包括總統）不能被提名。', 'The last Chancellor (and, with 6+ alive, the last President) cannot be nominated.'),
+        count: 1, among: eligible, title: tx('🎩 提名總理', '🎩 Nominate a Chancellor'), text: tx('上一屆的總理（存活玩家超過 5 人時也包括總統）不能被提名。', 'The last Chancellor (and, with 6+ alive, the last President) cannot be nominated.'),
         say: tx(`總統候選人 ${g.name(pres)}，請在手機提名總理。`, `Presidential candidate ${g.name(pres)}, nominate a Chancellor on your phone.`),
       });
       const votes = await teamVote(g, living, { title: tx('🗳️ 投票', '🗳️ Vote'), text: tx(`總統 ${g.name(pres)} · 總理 ${g.name(nominee)}`, `President ${g.name(pres)} · Chancellor ${g.name(nominee)}`), yes: tx('Ja! 贊成', 'Ja! (Yes)'), no: tx('Nein! 反對', 'Nein! (No)') });
@@ -376,7 +376,7 @@ export const secretHitler = engine({
         out.push(t);
         g.setOut(out);
         if (t === hitler) { winner = 'good'; why = 'killed'; }
-        await g.say(t === hitler ? tx(`${g.name(t)} 被處決……他就是希特勒！自由黨勝利！`, `${g.name(t)} is executed... and was Hitler! The Liberals win!`) : tx(`${g.name(t)} 被處決。`, `${g.name(t)} is executed.`));
+        await g.say(t === hitler ? tx(`${g.name(t)} 被處決……原來就是希特勒！自由黨勝利！`, `${g.name(t)} is executed... and was Hitler! The Liberals win!`) : tx(`${g.name(t)} 被處決。`, `${g.name(t)} is executed.`));
       }
       g.clearPanels();
     }

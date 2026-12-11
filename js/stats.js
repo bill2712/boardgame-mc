@@ -65,7 +65,7 @@ export function statsPage({ roomHref = '#/room' } = {}) {
     const recent = [...plays].sort((a, b) => b.t - a.t);
     const shown = showAll ? recent : recent.slice(0, RECENT);
     const fav = s.favRole;
-    main.replaceChildren(
+    main.replaceChildren(...[ // replaceChildren would print a null as the text "null"
       title,
       h('p', { class: 'muted small' }, T('紀錄只存在這部手機，不會上傳。勝率只計算有勝負的遊戲。', 'Records stay on this phone. The win rate counts only games with a winner.')),
       h('div', { class: 'stat-tiles' },
@@ -102,7 +102,7 @@ export function statsPage({ roomHref = '#/room' } = {}) {
           clearHistory();
           paint();
         } }, '🗑 ', T('清除紀錄', 'Clear records'))),
-    );
+    ].filter(Boolean));
   };
   paint();
   return main;

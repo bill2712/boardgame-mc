@@ -108,7 +108,10 @@ export default {
       },
       mason(me) {
         const mates = holders('mason').filter((x) => x !== me);
-        const line = mates.length ? tx(`另一位守夜人：${g.names(mates).zh}`, `The other Mason: ${g.names(mates).en}`) : tx('只有你一位守夜人，另一張在中間。', 'You are the only Mason; the other card is in the center.');
+        const inDeck = deck.filter((id) => id === 'mason').length;
+        const line = mates.length ? tx(`另一位守夜人：${g.names(mates).zh}`, `The other Mason: ${g.names(mates).en}`)
+          : inDeck > 1 ? tx('只有你一位守夜人，另一張在中間。', 'You are the only Mason; the other card is in the center.')
+          : tx('這局只有你一位守夜人。', 'You are the only Mason in this game.');
         g.note(me, line);
         return infoPanel(tx('🤝 守夜人', '🤝 Mason'), line);
       },

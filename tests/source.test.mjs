@@ -21,12 +21,24 @@ test('every browser script parses (also the DOM-only ones the unit tests never i
 });
 
 test('Chinese text is standard written Chinese', () => {
-  const CANTONESE = /[唔冇嘅咗揀睇嚟佢喺啲嘢俾畀晒攞]|而家|邊個|估中|估詞|估完|幾多|未有自訂|鬥快|粒骰/;
+  const CANTONESE = /[唔冇嘅咗揀睇嚟佢喺啲嘢俾畀晒攞]|而家|邊個|估中|估詞|估完|幾多|未有自訂|鬥快|粒骰|太細|最細|識穿/;
   for (const f of files) {
     if (f.endsWith('t2s-map.js')) continue;
     // Only the Chinese half of tx(zh, en) pairs and plain Chinese strings matter; English never matches.
     const m = readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '').match(CANTONESE);
     assert.equal(m, null, `${f}: "${m?.[0]}"`);
+  }
+});
+
+test('players are never "he" or "she"', () => {
+  // 他／她 for a player assumes a gender: use 對方, the role name or rephrase. Allowed: 其他, 他們, 他人,
+  // the guitar (結他／吉他) and the two named legends Mordred and Oberon, whose card text says 他.
+  const GENDERED = /(?<![其結吉])他(?![們人])|她/;
+  for (const f of files) {
+    if (f.endsWith('t2s-map.js')) continue;
+    const text = readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '').replace(/梅林看不到他|也不認識他/g, '');
+    const m = text.match(GENDERED);
+    assert.equal(m, null, `${f}: "${text.slice(Math.max(0, m?.index - 12), m?.index + 6)}"`);
   }
 });
 

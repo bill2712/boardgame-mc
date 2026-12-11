@@ -3,11 +3,23 @@
 
 import { h, tx } from '../util.js';
 import { L } from '../i18n.js';
-import { bidAbove } from './games/common.js';
+import { bidAbove, norm } from './games/common.js';
 
 const T = (zh, en) => L(tx(zh, en));
 const lines = (x) => [].concat(x ?? []).filter(Boolean);
 const txt = (x) => (x == null ? '' : typeof x === 'string' ? x : L(x));
+
+/**
+ * After sending, the host replaces the panel when it accepts the answer. If the panel is still
+ * here a few seconds later the answer was not taken: unlock it so the player can try again.
+ */
+function unlockIfIgnored(ctx, els, ms = 4000) {
+  setTimeout(() => {
+    if (!els[0]?.isConnected || !els[0].disabled) return;
+    for (const el of els) el.disabled = false;
+    ctx.kit?.toast(T('答案沒有被接受，請檢查後再試。', 'That answer was not accepted. Check it and try again.'));
+  }, ms);
+}
 export const DIE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 export const PEN = ['#222222', '#e74c3c', '#2980b9', '#27ae60', '#f39c12', '#8e44ad'];
 
@@ -175,9 +187,15 @@ export function renderExtraPanel(p, ctx) {
     const go = () => {
       const value = input.value.trim();
       if (!value) { input.focus(); return; }
+      if (p.numeric && p.minValue != null && p.maxValue != null && !(Number(value) >= p.minValue && Number(value) <= p.maxValue)) {
+        ctx.kit?.toast(T(`請輸入 ${p.minValue} 至 ${p.maxValue} 之間的數字。`, `Enter a number from ${p.minValue} to ${p.maxValue}.`));
+        input.focus();
+        return;
+      }
       send(p.id, { value: p.numeric ? Number(value) : value });
       if (p.again) { input.value = ''; input.focus(); return; }
       input.disabled = true; btn.disabled = true;
+      unlockIfIgnored(ctx, [input, btn]);
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
     if (p.numeric) input.addEventListener('input', () => { input.value = input.value.replace(/[^\d]/g, ''); });
@@ -209,9 +227,12 @@ export function renderExtraPanel(p, ctx) {
         const empty = values.findIndex((v) => !v);
         if (empty >= 0) { inputs[empty].focus(); return; }
         if (p.choice && !choice) { ctx.kit.toast(L(p.choice.label)); return; }
+        const bad = p.forbid ? inputs.findIndex((i) => p.forbid.includes(norm(i.value))) : -1;
+        if (bad >= 0) { ctx.kit.toast(L(p.forbidText || tx('不可以用這個詞。', 'You cannot use that word.'))); inputs[bad].focus(); return; }
         inputs.forEach((i) => { i.disabled = true; });
         btn.disabled = true;
         send(p.id, { values, choice });
+        unlockIfIgnored(ctx, [...inputs, btn]);
       },
     }, L(p.button || tx('提交', 'Send')));
     return h('div', { class: cls }, head(p.title), ...text(p.text),

@@ -153,7 +153,7 @@ export default {
       p.alive = false;
       strip();
       await ctx.say(s.opts.reveal
-        ? tx(`${ctx.seat(out).zh}出局，他是${R[p.role].name.zh}。`, `${ucfirst(ctx.seat(out).en)} is out. They were ${R[p.role].name.en === 'Undercover' ? 'an Undercover' : 'a ' + R[p.role].name.en}.`)
+        ? tx(`${ctx.seat(out).zh}出局，身份是${R[p.role].name.zh}。`, `${ucfirst(ctx.seat(out).en)} is out. They were ${R[p.role].name.en === 'Undercover' ? 'an Undercover' : 'a ' + R[p.role].name.en}.`)
         : tx(`${ctx.seat(out).zh}出局。`, `${ucfirst(ctx.seat(out).en)} is out.`));
       const w = undercoverWinner(P);
       if (w) {

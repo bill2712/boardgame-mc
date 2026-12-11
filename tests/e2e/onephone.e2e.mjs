@@ -2,7 +2,7 @@
 // taps, and Who's the Undercover's tie-break works as a person would use it.
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServers, launch, newPage } from './lib.mjs';
+import { startServers, launch, newPage, strayText, lowContrast } from './lib.mjs';
 import { GAMES } from '../../js/games/index.js';
 
 const ONLY = process.env.E2E_GAMES?.split(',');
@@ -15,9 +15,17 @@ const games = GAMES.filter((g) => !g.roomOnly && !SKIP.includes(g.id) && (!ONLY 
 async function playToEnd(p, { onStage = async () => false, limit = 200000 } = {}) {
   const t0 = Date.now();
   let idle = 0;
+  let k = 0;
+  const stray = new Set(); // "null", "undefined" … printed by mistake
+  const hard = new Map(); // text that is hard to read on the boards and panels, by text
   while (!(await p.$('.stage .panel.end'))) {
     assert.ok(Date.now() - t0 < limit, `not finished: ${(await p.evaluate(() => document.querySelector('.caption')?.textContent || '')).slice(0, 80)}`);
     await p.waitForTimeout(100);
+    if (k++ % 5 === 0) {
+      for (const x of await strayText(p).catch(() => [])) stray.add(x);
+      // The top bar is left out: its icons switch colour a moment before the sky fades between day and night.
+      for (const x of await lowContrast(p).catch(() => [])) if (!x.where.includes('play-top')) hard.set(`${x.text} ${x.where}`, x);
+    }
     try {
       if (await onStage()) { idle = 0; continue; }
       const stage = await p.$('.stage');
@@ -45,6 +53,11 @@ async function playToEnd(p, { onStage = async () => false, limit = 200000 } = {}
     }
     if (++idle > 10) { idle = 0; await p.click('.controls .ctl:nth-child(3)').catch(() => {}); } // skip a wait
   }
+  for (const x of await strayText(p)) stray.add(x);
+  assert.deepEqual([...stray], [], 'no stray null/undefined text');
+  await p.waitForTimeout(400); // the end panel slides in
+  for (const x of await lowContrast(p)) hard.set(`${x.text} ${x.where}`, x);
+  assert.deepEqual([...hard.values()], [], 'all text is readable');
 }
 
 async function start(p, url, n) {

@@ -242,11 +242,20 @@ export async function finalScores(g, { lowWins = false } = {}) {
   await g.say(tie ? tx('遊戲結束！大家平手！', 'Game over! It is a tie!') : tx(`遊戲結束！冠軍是 ${g.names(winners).zh}！`, `Game over! The winner is ${g.names(winners).en}!`));
 }
 
-/** Rotate through seats forever: 1, 2, …, n, 1, 2 … starting from a random seat. */
-export function rotation(seats) {
+/**
+ * Rotate through seats forever: 1, 2, …, n, 1, 2 … starting from a random seat.
+ * With the game handle g, players who left the game are skipped.
+ */
+export function rotation(seats, g = null) {
   const start = Math.floor(random() * seats.length);
   let i = start;
-  return () => seats[i++ % seats.length];
+  return () => {
+    for (let k = 0; k < seats.length; k++) {
+      const s = seats[i++ % seats.length];
+      if (!g?.isGone(s)) return s;
+    }
+    return seats[i++ % seats.length];
+  };
 }
 
 export const shuffled = (list) => shuffle(list);
