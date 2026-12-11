@@ -43,7 +43,8 @@ test('party night: TV, Hong Kong words, a phone drops out, host reload, result a
     await host.waitForFunction((n) => document.querySelectorAll('.player-list .pl:not(.off)').length >= n, names.length, { timeout: 60000 });
     await tv.waitForSelector('.tv-lobby .qr img', { timeout: 20000 });
     assert.equal(await tv.$$eval('.tv-player', (x) => x.length), names.length, 'the TV lists every player');
-    // The players see the theme the host picked.
+    // The players see the theme the host picked (folded away until they open it).
+    await players[0].click('.room-rules > summary');
     await players[0].waitForFunction(() => document.body.innerText.includes('香港主題'), null, { timeout: 10000 });
 
     // A player adds a pair to the room word pack.

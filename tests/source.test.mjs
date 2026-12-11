@@ -42,3 +42,18 @@ test('deception deals 4 means and 4 clues to everyone at the maximum player coun
   assert.ok(CLUES.length >= need, `CLUES ${CLUES.length} < ${need}`);
   assert.equal(new Set(MEANS.map((m) => m[0])).size, MEANS.length, 'duplicate means');
 });
+
+test('every button the text tells you to tap really exists', () => {
+  // 按「X」 must name a real label, or players hunt for a button that is not there.
+  const TAP = /按(?:一下)?「([^」]+)」/g;
+  const src = files.map((f) => readFileSync(f, 'utf8')).join('\n');
+  const labels = src.replace(TAP, '');
+  const missing = new Set();
+  for (const [, name] of src.matchAll(TAP)) {
+    for (const part of name.replace('（你的名字）', ' {n}').split(' › ')) {
+      const text = part.replace(/^[^\p{L}\p{N}]+/u, ''); // the icon is often a separate piece: '🏁', '結算'
+      if (!labels.includes(text)) missing.add(part);
+    }
+  }
+  assert.deepEqual([...missing], []);
+});
