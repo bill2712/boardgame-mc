@@ -113,6 +113,56 @@ test('room: cheese thief plays to the end with every player count', async () => 
   }
 });
 
+test('room: cheese thief tells every witness and every player whether they became a Follower', async () => {
+  const titles = (g) => {
+    const seen = new Map(g.range().map((s) => [s, []]));
+    const prev = g.onChange;
+    g.onChange = () => {
+      prev();
+      for (const s of g.range()) {
+        const t = g.priv.get(s).panel?.title?.en;
+        const list = seen.get(s);
+        if (t && list[list.length - 1] !== t) list.push(t);
+      }
+    };
+    return seen;
+  };
+  const followersOf = (g) => g.pub.reveal.rows.filter((r) => r.main.en.includes('(Follower)')).map((r) => r.seat);
+  // 5 players: play until several players see the steal, once with the thief picking and once timing out.
+  for (const idle of [0, 1]) {
+    let multi = 0;
+    for (let round = 0; round < 80 && multi < 2; round++) {
+      const p = play(cheese, 5, { roles: {}, opts: { hourSec: 12, talk: 3, fall: false } }, { idle });
+      const seen = titles(p.g);
+      await finish(p);
+      const fs = followersOf(p.g);
+      for (const f of fs) assert.ok(seen.get(f).includes('🤝 You are now a Follower!'), `the Follower is told: ${seen.get(f)}`);
+      const waited = p.g.range().filter((s) => seen.get(s).includes('⏳ The thief is picking a Follower'));
+      if (!waited.length) continue;
+      multi++;
+      assert.equal(fs.length, 1, 'one Follower is picked');
+      for (const s of waited) {
+        const last = seen.get(s).filter((t) => /Follower!|not picked/.test(t));
+        assert.equal(last.length, 1, `seat ${s} learns the result: ${seen.get(s)}`);
+        assert.equal(last[0], fs.includes(s) ? '🤝 You are now a Follower!' : '😴 You were not picked');
+      }
+    }
+    assert.ok(multi > 0, 'saw a steal with several witnesses');
+  }
+  // 6–8 players: every phone answers at the same time, so the Followers know they were picked.
+  for (let n = 6; n <= 8; n++) {
+    const p = play(cheese, n, { roles: {}, opts: { hourSec: 12, talk: 3, fall: false } });
+    const seen = titles(p.g);
+    await finish(p);
+    const fs = followersOf(p.g);
+    const thief = p.g.pub.reveal.rows.find((r) => r.main.en.includes('Cheese Thief')).seat;
+    for (const s of p.g.range()) {
+      const want = fs.includes(s) ? '🤝 You were picked as a Follower!' : s === thief ? '🤝 Your Followers' : '😴 You were not picked';
+      assert.ok(seen.get(s).includes(want), `n=${n} seat ${s} sees "${want}": ${seen.get(s)}`);
+    }
+  }
+});
+
 test('room: one night personal results follow the winner', () => {
   assert.equal(onuwPersonal('seer', 'wolfDied', false), true);
   assert.equal(onuwPersonal('werewolf', 'wolfDied', true), false);

@@ -229,7 +229,7 @@ export class RoomScreen {
       this.section('resumed', [v.resumed, this.isHost], () => v.resumed && (this.isHost
         ? h('div', { class: 'panel room-panel resumed-panel' },
           h('div', { class: 'panel-title' }, '♻️ ', T('遊戲已經恢復', 'The game is back')),
-          h('div', { class: 'panel-text' }, T('剛才的頁面重新載入了，遊戲已經回到剛才的位置。大家的手機會自動重新連線。準備好就按「繼續」。', 'The page reloaded and the game is back where it was. Phones reconnect by themselves. Tap Resume when everyone is ready.')),
+          h('div', { class: 'panel-text' }, T('剛才的頁面重新載入了，遊戲已經回到剛才的位置。大家的手機會自動重新連線。準備好就按「繼續遊戲」。', 'The page reloaded and the game is back where it was. Phones reconnect by themselves. Tap Resume when everyone is ready.')),
           h('button', { class: 'btn big primary', onclick: () => this.resumeTap() }, '▶ ', T('繼續遊戲', 'Resume the game')))
         : h('div', { class: 'room-banner' }, '♻️ ', T('主持手機剛重新載入，遊戲會從剛才的位置繼續，請稍等。', 'The host phone reloaded; the game will continue from where it was. Please wait.')))),
       this.section('coach', this.demo ? [priv?.panel?.kind, priv?.panel?.id, actionable(priv?.panel), night, !!pub.reveal, v.stage] : null, (c) => c && this.renderCoach(v)),
@@ -261,6 +261,12 @@ export class RoomScreen {
     const turnKey = isActionable(p) ? JSON.stringify([p.id, p.kind, p.title, p.text]) : null;
     if (turnKey && turnKey !== this.turnKey) this.yourTurn();
     this.turnKey = turnKey;
+    // News at night (you saw the thief, you were picked): bring it into view, but no buzz on the table.
+    const seeKey = !turnKey && night && p?.kind === 'info' && p.tone !== 'done' ? JSON.stringify([p.title, p.lines]) : null;
+    if (seeKey && seeKey !== this.seeKey) this.showPanel('.room-panel.night-act');
+    this.seeKey = seeKey;
+    // Something to read or do on this phone: shrink the narration and the countdown so it fits on screen.
+    this.body.classList.toggle('has-act', !!p && !this.isTv && !pub.reveal && v.stage === 'play');
     if (v.stage === 'end' && v.priv && v.gid && !this.demo && !this.isTv) {
       const c = v.priv.card;
       const named = ROOM_GAMES[v.game]?.roles.length || NAMED_ROLES.includes(v.game); // elsewhere the card shows a word, not a role
@@ -302,8 +308,13 @@ export class RoomScreen {
     // Browsers only allow vibration after the person has tapped the page once.
     if (navigator.userActivation?.hasBeenActive !== false) { try { navigator.vibrate?.([160, 80, 160]); } catch { /* not supported */ } }
     if (!this.isHost) sfx('chime'); // the host phone is already talking
+    this.showPanel('.room-panel.my-turn');
+  }
+
+  /** Scroll the action panel into view, clear of the sticky header. */
+  showPanel(sel) {
     requestAnimationFrame(() => {
-      const el = this.body.querySelector('.room-panel.my-turn');
+      const el = this.body.querySelector(sel);
       if (!el) return;
       const r = el.getBoundingClientRect();
       const head = Math.ceil(document.querySelector('.room-play .play-top')?.getBoundingClientRect().bottom || 0);

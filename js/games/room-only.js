@@ -15,7 +15,7 @@ function roomOnly({ id, emoji, name, tagline, min = 2, def = 8, time = '15+', ru
     deck() { return []; },
     check(s) { return { errors: [], warnings: [], summary: tx(`${s.n} 位玩家，每人一部手機`, `${s.n} players, one phone each`) }; },
     async run(ctx) {
-      await ctx.say(tx('這個遊戲要每人用自己的手機玩。請按「開房間」，其他人用 PIN 加入。', 'This game is played on everyone\'s phone. Tap "Open a room" and the others join with the PIN.'));
+      await ctx.say(tx('這個遊戲要每人用自己的手機玩。請按「每人用自己的手機玩（開房）」，其他人用 PIN 加入。', 'This game is played on everyone\'s phone. Tap "Everyone uses their own phone (create a room)" and the others join with the PIN.'));
     },
   };
 }
@@ -89,8 +89,8 @@ export const ROOM_ONLY_GAMES = [
   roomOnly({
     id: 'liars-dice', emoji: '🎲', min: 2, def: 6, name: tx('大話骰', "Liar's Dice"), tagline: tx('每人五顆骰子只有自己看到，叫骰、開骰，被揭穿就罰', 'Five secret dice each. Bid, bluff, call, and the loser takes a penalty'),
     rules: {
-      zh: ['每人有 5 顆骰子，只在自己手機看到。', '輪流叫「全場最少有多少顆某點數」，例如「7 個 4 點」。下一位要叫更多顆，或同樣顆數但更大點數（1 點最大）。', '覺得上一手是吹牛就按「開」。數一數全場的骰：夠數就是開的人輸，不夠就是叫的人輸。', '預設 1 點是萬能，可以當任何點數；叫 1 點時就不算萬能。', '輸的人罰 1 分並開始下一局。結算時罰分最少的人勝出。'],
-      en: ['Everyone has 5 dice, visible only on their own phone.', 'Take turns bidding how many of a face are on the whole table, e.g. "seven 4s". The next bid needs more dice, or the same number of a higher face (1 is highest).', 'Think it is a bluff? Call it. Count every die: if there are enough, the caller loses; otherwise the bidder loses.', 'By default 1s are wild and count as any face, except when 1s were bid.', 'The loser takes a penalty point and starts the next round. Fewest penalties at the end wins.'],
+      zh: ['每人有 5 顆骰子，只在自己手機看到。', '輪流叫「全場最少有多少顆某點數」，例如「7 個 4 點」。下一位要叫更多顆，或同樣顆數但更大點數（1 點最大）。', '覺得上一手是吹牛就按「開！」。數一數全場的骰：夠數就是開的人輸，不夠就是叫的人輸。', '預設 1 點是萬能，可以當任何點數；叫 1 點時就不算萬能。', '輸的人罰 1 分並開始下一局。結算時罰分最少的人勝出。'],
+      en: ['Everyone has 5 dice, visible only on their own phone.', 'Take turns bidding how many of a face are on the whole table, e.g. "seven 4s". The next bid needs more dice, or the same number of a higher face (1 is highest).', 'Think it is a bluff? Tap "Call! (Liar)". Count every die: if there are enough, the caller loses; otherwise the bidder loses.', 'By default 1s are wild and count as any face, except when 1s were bid.', 'The loser takes a penalty point and starts the next round. Fewest penalties at the end wins.'],
     },
   }),
   roomOnly({

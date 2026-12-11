@@ -116,6 +116,7 @@ export default {
       const awake = seats.filter((s) => wake[s].includes(hour));
       const peeked = new Set();
       let choosing = null; // 5 players: witnesses the thief picks a Follower from
+      let pickedBy = null; // 5 players with several witnesses: 'thief' or 'phone' once the Follower is picked
       g.phase(tx(`夜晚 · ${hour} 點`, `Night · ${hour} o'clock`), { night: true });
       g.track(steps, hour);
 
@@ -149,13 +150,38 @@ export default {
           ? tx(`${hour} 點：和你一起醒來的是 ${g.names(mates).zh}。`, `${hour} o'clock: awake with you: ${g.names(mates).en}.`)
           : tx(`${hour} 點：只有你一個人醒來。`, `${hour} o'clock: you were awake alone.`);
       }
+      const closeEyes = tx('記住後閉上眼睛。', 'Remember it and close your eyes.');
+      const saw = tx(`🧀 你看到 ${who(thief)} 偷走了芝士！`, `🧀 You saw ${who(thief)} steal the cheese!`);
       const panelFor = (s) => {
         const mates = awake.filter((x) => x !== s);
         const lines = [awakeLine(s)];
-        if (stolen?.hour === hour) {
-          lines.push(s === thief ? tx('🧀 你偷走了芝士。', '🧀 You stole the cheese.') : tx(`🧀 你看到 ${who(thief)} 偷走了芝士！`, `🧀 You saw ${who(thief)} steal the cheese!`));
+        const witness5 = n === 5 && stolen?.hour === hour && stolen.witnesses.includes(s);
+        // 5 players: the witnesses must know at once whether they changed sides, so that comes first and big.
+        if (witness5 && followers.includes(s)) {
+          return infoPanel(tx('🤝 你成為了共犯！', '🤝 You are now a Follower!'), [
+            stolen.witnesses.length === 1
+              ? tx(`只有你看到 ${who(thief)} 偷芝士，所以你成為了芝士大盜的共犯。`, `Only you saw ${who(thief)} steal the cheese, so you are now the Cheese Thief's Follower.`)
+              : pickedBy === 'phone'
+                ? tx(`時間到，手機替芝士大盜 ${who(thief)} 選了你做共犯。`, `Time ran out, so the phone picked you as the Follower of the Cheese Thief, ${who(thief)}.`)
+                : tx(`芝士大盜 ${who(thief)} 選了你做共犯。`, `The Cheese Thief, ${who(thief)}, picked you as the Follower.`),
+            tx('你現在和芝士大盜同一隊：大盜沒有被投中，你就勝利。', 'You are now on the thief\'s side: you win if the thief is not caught.'),
+            awakeLine(s), closeEyes]);
         }
-        if (followers.includes(s) && stolen?.hour === hour) lines.push(tx('🤝 你成為了芝士大盜的共犯！', '🤝 You are now the Follower of the Cheese Thief!'));
+        if (witness5 && choosing) {
+          return infoPanel(tx('⏳ 芝士大盜正在選共犯', '⏳ The thief is picking a Follower'), [
+            tx(`大盜會在 ${g.names(choosing).zh} 之中選一位做共犯。請看著手機，結果很快會出現。`, `The thief picks one of ${g.names(choosing).en} as the Follower. Keep watching your phone for the result.`),
+            saw, awakeLine(s)]);
+        }
+        if (witness5 && followers.length) {
+          const f = followers[followers.length - 1];
+          return infoPanel(tx('😴 你沒有被選中', '😴 You were not picked'), [
+            tx(`共犯是 ${who(f)}。你仍然是貪睡鼠，和其他貪睡鼠同一隊。`, `The Follower is ${who(f)}. You are still a Sleepyhead, on the Sleepyheads' side.`),
+            saw, awakeLine(s), closeEyes]);
+        }
+        if (stolen?.hour === hour) {
+          lines.push(s === thief ? tx('🧀 你偷走了芝士。', '🧀 You stole the cheese.') : saw);
+          if (s === thief && n === 5 && followers.length) lines.unshift(tx(`🤝 你的共犯是 ${who(followers[followers.length - 1])}。`, `🤝 Your Follower is ${who(followers[followers.length - 1])}.`));
+        }
         const title = tx(`⏰ ${hour} 點，你醒來了`, `⏰ ${hour} o'clock, you are awake`);
         if (s === thief && choosing) {
           return pickPanel({ id: 'follower', title, text: [...lines, tx('選一位看到你的玩家成為共犯。', 'Pick one of the players who saw you to be your Follower.')], items: playerItems(g, choosing), rules: [{ group: 'p', count: 1 }], confirm: tx('確認', 'Confirm') });
@@ -167,7 +193,7 @@ export default {
         if (!mates.length && !four && !peeked.has(s)) {
           return pickPanel({ id: 'peek', title, text: [...lines, tx('你可以偷看一位玩家的骰子（只可以看一次）。', "You may peek at one player's die (once).")], items: playerItems(g, seats.filter((x) => x !== s)), rules: [{ group: 'p', count: 1 }] });
         }
-        return infoPanel(title, [...lines, tx('記住後閉上眼睛。', 'Remember it and close your eyes.')]);
+        return infoPanel(title, [...lines, closeEyes]);
       };
       const paint = () => { for (const s of awake) g.panel(s, panelFor(s)); };
       paint();
@@ -189,6 +215,7 @@ export default {
         } else if (a === 'follower' && s === thief && choosing && checkPick(panelFor(s), data.picked)) {
           const f = seatOf(data.picked[0]);
           choosing = null;
+          pickedBy = 'thief';
           makeFollower5(f);
           paint();
         }
@@ -197,10 +224,16 @@ export default {
       await g.say(tx(`${hour} 點。擲出 ${hour} 點的玩家請睜開眼睛，看你的手機。`, `${hour} o'clock. Players who rolled ${hour}, open your eyes and look at your phone.`));
       await g.timer(sec, { label: tx(`${hour} 點`, `${hour} o'clock`) });
       g.handle(null);
-      if (choosing) { // time ran out: the phone picks for the thief
+      if (choosing) { // time ran out: the phone picks for the thief, and everyone awake gets a moment to read it
         const f = choosing[randInt(0, choosing.length - 1)];
         choosing = null;
+        pickedBy = 'phone';
         makeFollower5(f);
+        paint();
+      }
+      if (pickedBy) { // the pick may land in the last second: keep the result up long enough to read
+        if (pickedBy === 'phone') await g.say(tx('時間到，手機已經替芝士大盜選了共犯。醒著的玩家請看手機。', 'Time is up: the phone picked the Follower for the thief. If you are awake, look at your phone.'));
+        await g.timer(6, { label: tx('看結果', 'Read it') });
       }
       for (const s of awake) g.panel(s, null);
       await g.say(tx(`${hour} 點的玩家請閉上眼睛。`, `${hour} o'clock players, close your eyes.`), { after: 0.8 });
@@ -240,11 +273,23 @@ export default {
             : tx(`你是共犯！芝士大盜是 ${who(thief)}，另一位共犯是 ${g.names(mate).zh}。`, `You are a Follower! The Cheese Thief is ${who(thief)} and the other Follower is ${g.names(mate).en}.`);
         g.note(f, line);
         g.card(f, cardFor(f));
-        g.panel(f, infoPanel(tx('🤝 你是共犯', '🤝 You are a Follower'), [line, tx('記住後閉上眼睛。', 'Remember it and close your eyes.')]));
       }
-      if (n !== 7) g.panel(thief, infoPanel(tx('🤝 你的共犯', '🤝 Your Followers'), tx(`你的共犯：${g.names(picked).zh}`, `Your Followers: ${g.names(picked).en}`)));
-      else g.panel(thief, null);
-      await g.say(tx('芝士大盜請閉上眼睛。被選中的共犯請睜開眼睛，看你的手機。', 'Cheese Thief, close your eyes. The chosen Followers, open your eyes and look at your phone.'));
+      // Nobody can know they were picked with their eyes closed, so every phone gets an answer at the
+      // same moment and everyone looks: the table cannot tell the Followers from the rest.
+      const close = tx('記住後閉上眼睛。', 'Remember it and close your eyes.');
+      g.panels((s) => {
+        if (picked.includes(s)) {
+          const mate = picked.filter((x) => x !== s);
+          return infoPanel(tx('🤝 你被選中做共犯！', '🤝 You were picked as a Follower!'), [
+            n === 6 ? tx(`芝士大盜是 ${who(thief)}。`, `The Cheese Thief is ${who(thief)}.`)
+              : n === 7 ? tx(`另一位共犯是 ${g.names(mate).zh}。你不知道誰是芝士大盜。`, `The other Follower is ${g.names(mate).en}. You do not know who the thief is.`)
+                : tx(`芝士大盜是 ${who(thief)}，另一位共犯是 ${g.names(mate).zh}。`, `The Cheese Thief is ${who(thief)} and the other Follower is ${g.names(mate).en}.`),
+            tx('你現在和芝士大盜同一隊：大盜沒有被投中，你就勝利。', 'You are now on the thief\'s side: you win if the thief is not caught.'), close]);
+        }
+        if (s === thief) return infoPanel(tx('🤝 你的共犯', '🤝 Your Followers'), [tx(`你的共犯：${g.names(picked).zh}`, `Your Followers: ${g.names(picked).en}`), close]);
+        return infoPanel(tx('😴 你沒有被選中', '😴 You were not picked'), [tx('你不是共犯，身份沒有改變。', 'You are not a Follower; your role has not changed.'), close]);
+      });
+      await g.say(tx('芝士大盜請閉上眼睛。所有人請睜開眼睛，用手遮住手機，看看自己有沒有被選中做共犯。', 'Cheese Thief, close your eyes. Now everyone open your eyes, shield your phone and see whether you were picked as a Follower.'));
       await g.timer(8, { label: tx('共犯', 'Followers') });
       g.clearPanels();
       await g.say(tx('所有人請閉上眼睛。', 'Everyone, close your eyes.'), { after: 0.8 });

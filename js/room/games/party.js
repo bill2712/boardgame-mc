@@ -216,7 +216,7 @@ export const picker = engine({
       g.board({ kind: 'list', title: tx('隨機分隊', 'Random teams'), rows: teams.map((t, i) => ({ name: `${icons[i]} ${i + 1}`, text: g.names(t) })) });
       await g.say(tx(teams.map((t, i) => `第 ${i + 1} 隊：${g.names(t).zh}`).join('。'), teams.map((t, i) => `Team ${i + 1}: ${g.names(t).en}`).join('. ')));
     }
-    g.reveal({ rows: [], winner: tx('🎲 抽好了！再抽一次可以按「再玩一局」。', '🎲 Done! Tap "Play again" to pick again.'), team: 'none' });
+    g.reveal({ rows: [], winner: tx('🎲 抽好了！再抽一次可以按「同一班人再玩一局」。', '🎲 Done! Tap "Play again" to pick again.'), team: 'none' });
   },
 });
 

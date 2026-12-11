@@ -164,3 +164,56 @@ export async function playStep(p, { panelSel = '.room-panel.my-turn' } = {}) {
 
 /** Host controls: [pause, repeat, skip, finish…] in the bottom bar. */
 export const skip = (p) => p.click('.controls .ctl:nth-child(3)').catch(() => {});
+
+/**
+ * Text on the screen that is hard to read: the contrast of each visible bit of text against the
+ * background behind it (solid and see-through colours stacked up; text over pictures or gradients
+ * is not judged). Returns [{ text, ratio }] below `min`.
+ */
+export function lowContrast(p, min = 3) {
+  return p.evaluate((min) => {
+    const parse = (c) => {
+      let m = /^rgba?\(([^)]+)\)/.exec(c);
+      if (m) { const v = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return [v[0], v[1], v[2], v[3] ?? 1]; }
+      m = /^color\(srgb ([^)]+)\)/.exec(c);
+      if (m) { const v = m[1].split(/[\s/]+/).filter(Boolean).map(Number); return [v[0] * 255, v[1] * 255, v[2] * 255, v[3] ?? 1]; }
+      return null;
+    };
+    const over = (top, bot) => [0, 1, 2].map((i) => top[i] * top[3] + bot[i] * (1 - top[3])).concat(1);
+    const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+    const dark = document.body.classList.contains('night') || document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+    const base = dark ? [10, 11, 30, 1] : [255, 255, 255, 1];
+    const bgOf = (el) => {
+      const chain = [];
+      for (let e = el; e && e !== document.body; e = e.parentElement) chain.unshift(e); // the page itself shows the sky: base
+      let bg = base;
+      for (const e of chain) {
+        const cs = getComputedStyle(e);
+        const c = parse(cs.backgroundColor);
+        if (c && c[3] >= 1) bg = c; // a solid colour hides whatever is behind it
+        else if (cs.backgroundImage !== 'none' && !/^url/.test(cs.backgroundImage)) bg = null; // a gradient: unknown, unless something solid covers it
+        else if (c && c[3] > 0 && bg) bg = over(c, bg);
+      }
+      return bg;
+    };
+    const out = [];
+    const seen = new Set();
+    for (const el of document.querySelectorAll('body *')) {
+      if (!el.childNodes.length || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) continue;
+      const cs = getComputedStyle(el);
+      if (cs.position === 'absolute' || cs.position === 'fixed') continue; // placed over something else (a label on a dial)
+      if (cs.visibility === 'hidden' || +cs.opacity === 0 || el.closest('[aria-hidden="true"], .sky, dialog:not([open])')) continue;
+      if (cs.webkitTextFillColor && /^rgba?\(0, 0, 0, 0\)/.test(cs.webkitTextFillColor)) continue; // gradient text
+      const bg = bgOf(el);
+      const fg = parse(cs.color);
+      if (!bg || !fg) continue;
+      const q = ratio(over(fg, bg), bg);
+      const text = el.textContent.trim().slice(0, 40);
+      if (q < min && !seen.has(text)) { seen.add(text); out.push({ text, ratio: Math.round(q * 100) / 100, where: [el, el.parentElement, el.parentElement?.parentElement].map((e) => e?.className || e?.tagName).join(' < ') }); }
+    }
+    return out;
+  }, min);
+}

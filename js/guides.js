@@ -23,14 +23,14 @@ export const GUIDES = [
           tx('按人數選遊戲：首頁可以篩選人數，每款遊戲都有建議人數。新手第一局建議選規則簡單、時間短的遊戲，例如芝士大盜或一夜終極狼人。', 'Pick a game for your group size. The home page filters by player count, and every game lists its best count. For a first game, choose something short and simple such as Cheese Thief or One Night Ultimate Werewolf.'),
           tx('圍成一圈，由手機旁邊的玩家開始順時針編號。遊戲中所有「幾號玩家」都是指這個座位號碼。', 'Sit in a circle and number yourselves clockwise, starting next to the phone. Every "player 3" in the narration means this seat number.'),
           tx('在設定頁輸入玩家名字，語音就會直接叫名，新手更容易跟上。', 'Type player names on the setup page so the narration calls people by name. Beginners follow much more easily.'),
-          tx('先按「⚙ 設定 › 測試語音」確認聽到聲音。iPhone 請關掉側邊的靜音開關，音量調大。', 'Tap ⚙ Settings › Test voice to make sure you can hear it. On iPhone, switch off the silent switch and turn the volume up.'),
+          tx('先按「⚙ 設定 › 🔊 試聽」確認聽到聲音。iPhone 請關掉側邊的靜音開關，音量調大。', 'Tap ⚙ Settings › 🔊 Test to make sure you can hear it. On iPhone, switch off the silent switch and turn the volume up.'),
           tx('把手機放在桌子中間，或者接上藍牙喇叭，讓每個人都聽得清楚。', 'Put the phone in the middle of the table, or connect a Bluetooth speaker, so everyone can hear.'),
         ],
       },
       {
         h: tx('派身份：沒有卡牌也可以玩', 'Dealing roles without cards'),
         p: [
-          tx('選擇「電子派牌」後，手機會逐一傳給每位玩家。輪到你時按「查看身份」，記住後按「隱藏」，再傳給下一位。其他人請轉身或者閉上眼睛。', 'With digital dealing on, the phone is passed around. When it is your turn, tap to view your role, memorise it, tap Hide and pass it on. Everyone else turns away or closes their eyes.'),
+          tx('選擇「電子派牌」後，手機會逐一傳給每位玩家。輪到你時按「我是（你的名字），查看身份」，記住後按「記住了，隱藏」，再傳給下一位。其他人請轉身或者閉上眼睛。', 'With digital dealing on, the phone is passed around. When it is your turn, tap "I\'m (your name), show my role", memorise it, tap "Got it, hide" and pass it on. Everyone else turns away or closes their eyes.'),
           tx('有人忘記自己的身份？遊戲中按右上角的 🪪，選擇自己的座位，按住按鈕就可以再看一次，放手就會收起。旁白會自動暫停。', 'Someone forgot their role? Tap 🪪 at the top right during the game, pick the seat and hold the button to see the card again; it hides when you let go. The narration pauses automatically.'),
         ],
       },
@@ -47,7 +47,7 @@ export const GUIDES = [
         h: tx('遊戲結束後：記錄戰績、再來一局', 'After the game: stats and another round'),
         list: [
           tx('遊戲結束時會自動記錄勝方；如果手機不知道誰贏，會請你按一下。每款遊戲的設定頁會顯示戰績。', 'The winner is recorded automatically at the end; if the phone cannot tell, it asks you to tap who won. Each game\'s stats appear on its setup page.'),
-          tx('按「再玩一局」會重新洗牌，人數和設定不變。', 'Play again reshuffles the roles and keeps the same players and settings.'),
+          tx('按「再玩一次」會重新洗牌，人數和設定不變。', 'Play again reshuffles the roles and keeps the same players and settings.'),
           tx('遊戲結束後請大家公開身份、分享心路歷程，這往往是最好玩的部分。', 'Afterwards, reveal everyone\'s roles and talk through what happened. This is often the best part.'),
         ],
       },

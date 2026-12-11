@@ -54,16 +54,17 @@ export const lobbyMethods = {
         h('div', { class: 'row-label' }, h('b', {}, T('我也一起玩', 'I play too')), h('div', { class: 'row-desc' }, T('關掉的話，這部手機只做主持（例如放在桌子中間的平板）。', 'Turn off to use this device only as the narrator (e.g. a tablet in the middle).'))),
         kit.toggle(v.hostPlays, (x) => host.setHostPlays(x))) : null);
 
-    const pinCard = h('section', { class: 'card-sec pin-card' },
+    // Players already see the PIN in the header; only the host needs the big one to invite people.
+    const pinCard = !host ? null : h('section', { class: 'card-sec pin-card' },
       h('div', { class: 'muted small' }, T('房間 PIN', 'Room PIN')),
       h('div', { class: 'pin-big' }, v.pin || '····'),
-      host ? [
+      [
         this.qr ??= h('div', { class: 'qr' }),
         h('div', { class: 'muted small' }, T('朋友用手機相機掃描這個 QR code，或者打開網站輸入 PIN。最簡單：按下面把連結傳到 WhatsApp 群組。', 'Friends scan this with their phone camera or enter the PIN. Easiest: send the link to your WhatsApp group below.')),
         h('div', { class: 'btn-col share-col' },
           h('button', { class: 'btn big share-btn', onclick: () => this.shareInvite() }, '📤 ', navigator.share ? T('分享邀請連結給朋友', 'Send the invite link') : T('用 WhatsApp 傳邀請', 'Invite on WhatsApp')),
           h('button', { class: 'btn small', onclick: () => this.copyLink() }, '🔗 ', T('複製連結', 'Copy link'))),
-      ] : null);
+      ]);
     if (host && v.pin && this.qr.dataset.pin !== v.pin) this.paintQr(v.pin);
 
     let settingsSec;
@@ -89,7 +90,9 @@ export const lobbyMethods = {
               : kit.stepper(v.setup.opts[o.id], o.min, o.max, o.step || 1, (x) => host.setOption(o.id, x), kit.unitLabel(o.unit)))));
     } else {
       const inPlay = engine.roles.filter((r) => v.setup.roles[r.id] > 0);
-      settingsSec = h('section', { class: 'card-sec' },
+      // Players cannot change anything here, so the details stay folded away.
+      settingsSec = h('details', { class: 'card-sec room-rules' },
+        h('summary', {}, '📋 ', T('這局的角色和設定', 'Cards and settings for this game')),
         inPlay.length ? [h('h3', {}, T('角色卡', 'Cards')), h('div', { class: 'chips wrap' }, inPlay.map((r) => h('span', { class: 'chip' }, `${r.emoji} ${L(r.name)} ×${v.setup.roles[r.id]}`)))] : null,
         h('h3', {}, T('設定', 'Settings')),
         engine.options.filter((o) => !o.showIf || o.showIf(v.setup)).map((o) => h('div', { class: 'row small' }, h('div', { class: 'row-label' }, L(o.label)),
@@ -121,7 +124,7 @@ export const lobbyMethods = {
     const joined = host ? null : h('section', { class: 'card-sec joined-card' },
       h('div', { class: 'joined-tick' }, '✅'),
       h('h2', {}, T(`${me?.name || ''}，你已經加入了！`, `You're in, ${me?.name || ''}!`)),
-      h('p', {}, T('現在不用做任何事，等房主按「開始」。', 'Nothing to do yet: wait for the host to tap Start.')),
+      h('p', {}, T('現在不用做任何事，等房主按「開始遊戲」。', 'Nothing to do yet: wait for the host to tap Start game.')),
       h('ul', { class: 'joined-steps' },
         h('li', {}, '📱 ', T('請不要關掉這個頁面。', 'Keep this page open.')),
         h('li', {}, '👂 ', T('遊戲開始後，聽主持手機的旁白。', 'Once it starts, listen to the host phone.')),
