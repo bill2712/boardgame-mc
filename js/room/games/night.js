@@ -123,19 +123,34 @@ async function nightGame(g, setup, cfg) {
     }
     let saved = false;
     let poisoned = null;
-    if (witch && isAlive(witch) && (antidote || poison)) {
-      if (antidote && target != null && (setup.opts.selfSave || target !== witch)) {
-        const a = await collect(g, { seats: [witch], action: 'save', sec: setup.opts.nightSec, say: tx('女巫請看手機。', 'Witch, check your phone.'),
-          panel: () => buttonsPanel('save', tx('🧪 解藥', '🧪 Healing potion'), tx(`今晚 ${g.name(target)} 被殺。要用解藥救嗎？`, `${g.name(target)} was attacked tonight. Use the healing potion?`), [{ id: 'yes', label: tx('💚 救', '💚 Save'), style: 'primary' }, { id: 'no', label: tx('不救', 'No') }]),
-          validate: (s, d) => d.choice || null });
-        if (a.get(witch) === 'yes') { saved = true; antidote = false; }
+    if (witch) {
+      // The witch step always runs while the witch is in the game, so its length does not reveal
+      // whether the witch is alive or has potions left.
+      await g.say(tx('女巫請看手機。', 'Witch, check your phone.'), { after: 0.3 });
+      let asked = false;
+      if (isAlive(witch) && (antidote || poison)) {
+        const canSave = antidote && target != null && (setup.opts.selfSave || target !== witch);
+        const news = target == null ? tx('今晚沒有人被殺。', 'Nobody was attacked tonight.')
+          : target === witch ? tx('今晚你被殺。', 'You were attacked tonight.')
+            : tx(`今晚 ${g.name(target)} 被殺。`, `${g.name(target)} was attacked tonight.`);
+        if (canSave) {
+          asked = true;
+          const a = await collect(g, { seats: [witch], action: 'save', sec: setup.opts.nightSec,
+            panel: () => buttonsPanel('save', tx('🧪 解藥', '🧪 Healing potion'), tx(`${news.zh}要用解藥救嗎？`, `${news.en} Use the healing potion?`), [{ id: 'yes', label: tx('💚 救', '💚 Save'), style: 'primary' }, { id: 'no', label: tx('不救', 'No') }]),
+            validate: (s, d) => d.choice || null });
+          if (a.get(witch) === 'yes') { saved = true; antidote = false; }
+        }
+        if (poison && !saved) {
+          asked = true;
+          const why = antidote && target === witch && !setup.opts.selfSave ? tx(`${news.zh}女巫不可以救自己。`, `${news.en} The witch cannot save themselves.`) : news;
+          const p = pickPanel({ id: 'poison', title: tx('☠️ 毒藥：毒誰？', '☠️ Poison: whom?'), text: canSave ? null : why, items: playerItems(g, alive().filter((x) => x !== witch)), rules: [{ group: 'p', count: 1 }], confirm: tx('下毒', 'Poison'), none: tx('不用毒藥', 'Do not poison') });
+          const a = await collect(g, { seats: [witch], action: 'poison', sec: setup.opts.nightSec, panel: () => p, validate: (s, d) => { const grp = checkPick(p, d.picked); return grp === 'none' ? 'none' : grp ? seatOf(d.picked[0]) : null; } });
+          const t = a.get(witch);
+          if (t && t !== 'none') { poisoned = t; poison = false; }
+        }
+        if (!asked) g.panel(witch, infoPanel(tx('🧪 女巫', '🧪 Witch'), [news, tx('你今晚沒有可用的藥。', 'You have no potion to use tonight.')]));
       }
-      if (poison && !saved) {
-        const p = pickPanel({ id: 'poison', title: tx('☠️ 毒藥：毒誰？', '☠️ Poison: whom?'), text: target != null && !antidote ? tx(`今晚 ${g.name(target)} 被殺。`, `${g.name(target)} was attacked tonight.`) : null, items: playerItems(g, alive().filter((x) => x !== witch)), rules: [{ group: 'p', count: 1 }], confirm: tx('下毒', 'Poison'), none: tx('不用毒藥', 'Do not poison') });
-        const a = await collect(g, { seats: [witch], action: 'poison', sec: setup.opts.nightSec, panel: () => p, validate: (s, d) => { const grp = checkPick(p, d.picked); return grp === 'none' ? 'none' : grp ? seatOf(d.picked[0]) : null; } });
-        const t = a.get(witch);
-        if (t && t !== 'none') { poisoned = t; poison = false; }
-      }
+      if (!asked) { await g.wait(7); g.clearPanels(); }
     }
     if (cfg.guard === 'guard') lastGuard = guarded;
     const dead = resolveNight({ wolfTarget: target, guardTarget: guarded, saved, poisonTarget: poisoned });

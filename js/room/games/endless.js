@@ -149,7 +149,7 @@ export const drawGuess = engine({
   summary: (s, n) => tx(`${n} 位玩家輪流畫 · 越快猜中越高分`, `${n} players take turns drawing · faster guesses score more`),
   async run(g, setup) {
     const seats = g.range();
-    const next = rotation(seats);
+    const next = rotation(seats, g);
     const words = deck(withPack(wordPool(setup.opts.theme), packWords(setup), setup.opts.pack, 5));
     const mode = setup.opts.wordLang;
     await endlessLoop(g, async (round) => {
@@ -354,7 +354,7 @@ export const twoTruths = engine({
   summary: (s, n) => tx(`${n} 位玩家輪流說 · 猜中謊話得 1 分`, `${n} players take turns · spot the lie for 1 point`),
   async run(g, setup) {
     const seats = g.range();
-    const next = rotation(seats);
+    const next = rotation(seats, g);
     await endlessLoop(g, async (round) => {
       const teller = next();
       const others = seats.filter((s) => s !== teller);
@@ -425,7 +425,7 @@ export const numberBomb = engine({
   summary: (s, n) => tx(`${n} 位玩家 · 1 至 ${s.opts.top} · 踩中炸彈罰 1 分`, `${n} players · 1 to ${s.opts.top} · hit the bomb for a penalty`),
   async run(g, setup) {
     const seats = g.range();
-    const next = rotation(seats);
+    const next = rotation(seats, g);
     await endlessLoop(g, async (round) => {
       const bomb = randInt(2, setup.opts.top - 1);
       let lo = 1;
@@ -438,7 +438,7 @@ export const numberBomb = engine({
         g.spotlight([who]);
         g.board({ kind: 'text', emoji: '💣', title: tx(`輪到 ${g.name(who)}`, `${g.name(who)}'s turn`), big: `${lo} ～ ${hi}`, sub: tx('炸彈在這個範圍內（不包括兩端）', 'The bomb is strictly between these') });
         const ans = await collect(g, { seats: [who], action: 'n', sec: setup.opts.turnSec, label: tx('猜數字', 'Guessing'),
-          panel: () => inputPanel({ id: 'n', title: tx(`💣 ${lo} 到 ${hi} 之間`, `💣 Between ${lo} and ${hi}`), text: tx('輸入一個數字（不包括兩端）。', 'Type a number strictly between them.'), numeric: true, placeholder: `${lo + 1}–${hi - 1}`, max: 4, button: tx('就是這個！', 'This one!'), focus: true }),
+          panel: () => inputPanel({ id: 'n', title: tx(`💣 ${lo} 到 ${hi} 之間`, `💣 Between ${lo} and ${hi}`), text: tx('輸入一個數字（不包括兩端）。', 'Type a number strictly between them.'), numeric: true, minValue: lo + 1, maxValue: hi - 1, max: 4, placeholder: `${lo + 1}–${hi - 1}`, button: tx('就是這個！', 'This one!'), focus: true }),
           validate: (s, d) => { const v = Math.round(Number(d.value)); return v > lo && v < hi ? v : null; } });
         const v = ans.get(who) ?? randInt(lo + 1, hi - 1);
         if (v === bomb) { boom = who; break; }

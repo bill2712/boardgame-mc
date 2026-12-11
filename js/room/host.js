@@ -11,7 +11,8 @@ const SAVE_KEY = 'bgmc-room-host';
 const SAVE_HOURS = 6;
 const MAX_SAVE = 2_000_000; // characters; a game log bigger than this is not kept for resuming
 const MAX_WORDS = 300;
-const MAX_BACKUP = 200_000; // characters sent to the backup phone (a data channel message must stay small)
+const MAX_BACKUP = 200_000; // characters sent to the backup phone (it goes out in parts, see net.js)
+const BACKUP_GAP = 1000;    // ms between two mid-game copies to the backup phone, so a busy game does not flood it
 
 export function loadSavedRoom(gameId) {
   try {
@@ -190,6 +191,7 @@ export class RoomHost {
     this.rt?.abort();
     clearTimeout(this.flushTimer);
     clearTimeout(this.saveTimer);
+    clearTimeout(this.backupTimer);
     clearInterval(this.monitor);
     for (const pid of [...this.players.map((p) => p.pid), ...this.tvs]) if (pid !== this.hostPid) this.net?.send(pid, { t: 'view', v: { stage: 'closed' } });
     setTimeout(() => this.net?.close(), 300);
@@ -239,13 +241,21 @@ export class RoomHost {
   }
 
   /** Send the room to the backup phone when it changed (or the backup is someone new). */
-  shipBackup(snap = this.snapshot()) {
+  shipBackup(snap) {
     const pid = this.backupPid();
-    if (!pid) return;
+    if (!pid || this.closed) return;
+    const wait = (this.backupAt || 0) + BACKUP_GAP - Date.now();
+    // A new stage (lobby, game start, game over) goes out at once; moves within a game may wait.
+    if (wait > 0 && this.backupSent.pid === pid && this.backupSent.stage === this.stage && this.stage === 'play') {
+      // Sent one a moment ago: send the latest one a little later instead.
+      this.backupTimer ??= setTimeout(() => { this.backupTimer = null; this.shipBackup(); }, wait);
+      return;
+    }
+    snap ??= this.snapshot();
     let json = JSON.stringify(snap);
     if (json.length > MAX_BACKUP) json = JSON.stringify({ ...snap, game: null }); // too big: the backup can still reopen the lobby
     if (this.backupSent.pid === pid && this.backupSent.json === json) return;
-    if (this.net.send(pid, { t: 'backup', room: json })) this.backupSent = { pid, json };
+    if (this.net.send(pid, { t: 'backup', room: json })) { this.backupSent = { pid, json, stage: this.stage }; this.backupAt = Date.now(); }
   }
 
   /** Save soon (many small changes in a row become one write). */

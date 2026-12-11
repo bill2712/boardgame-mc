@@ -84,7 +84,7 @@ export const charades = engine({
     const mode = setup.opts.mode;
     const theme = setup.opts.theme;
     const pool = shuffle(withPack(mode === 'act' ? [...themed(theme).actions, ...wordPool(theme)] : wordPool(theme), packWords(setup), setup.opts.pack, 5));
-    const next = rotation(seats);
+    const next = rotation(seats, g);
     const verb = { act: tx('做動作', 'act out'), describe: tx('講解', 'describe'), draw: tx('畫出', 'draw') }[mode];
     g.showScores();
     for (let round = 1; ; round++) {
@@ -143,7 +143,7 @@ export const fishbowl = engine({
       tx('第二輪：只可以說一個詞', 'Round 2: say just one word'),
       tx('第三輪：只可以做動作', 'Round 3: act it out, no talking'),
     ];
-    const order = [members(0), members(1)].map((m) => rotation(m));
+    const order = [members(0), members(1)].map((m) => rotation(m, g));
     let turnTeam = 0;
     for (let round = 1; round <= 3; round++) {
       g.setRound(round);

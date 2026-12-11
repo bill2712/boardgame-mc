@@ -7,6 +7,63 @@ const PREFIX = 'bgmc-r1-';
 const PING_MS = 3000;
 const STALE_MS = 10000;
 
+// PeerJS refuses a JSON message of 16300 bytes or more ("message-too-big") and the
+// connection is left half dead. Bigger messages (a long game's backup, a big view) go
+// out in parts and are joined again on arrival. A Chinese character takes 3 bytes.
+const PART_BYTES = 15000;
+const PART_CHARS = 2400; // even 6-byte escapes stay under the limit
+const MAX_PARTS = 400;   // about 1 MB
+const enc = new TextEncoder();
+
+/** The message itself, or its parts when it is too big for one data channel message. */
+export function toParts(msg) {
+  const s = JSON.stringify(msg);
+  if (s.length * 3 < PART_BYTES || enc.encode(s).length < PART_BYTES) return [msg];
+  const id = Math.random().toString(36).slice(2, 10);
+  const cuts = [];
+  for (let i = 0; i < s.length;) {
+    let j = Math.min(s.length, i + PART_CHARS);
+    const c = s.charCodeAt(j - 1);
+    if (j < s.length && c >= 0xd800 && c <= 0xdbff) j--; // never split an emoji in two
+    cuts.push(s.slice(i, j));
+    i = j;
+  }
+  return cuts.map((part, i) => ({ t: 'part', id, i, n: cuts.length, s: part }));
+}
+
+/** Joins parts back into the message. take() returns a whole message, or null while parts are missing. */
+export class Joiner {
+  constructor() { this.open = new Map(); }
+  take(msg) {
+    if (msg.t !== 'part') return msg;
+    const { id, i, n, s } = msg;
+    if (typeof id !== 'string' || typeof s !== 'string' || !Number.isInteger(n) || n < 1 || n > MAX_PARTS || !Number.isInteger(i) || i < 0 || i >= n) return null;
+    let b = this.open.get(id);
+    if (!b) {
+      if (this.open.size >= 8) this.open.delete(this.open.keys().next().value); // forget the oldest unfinished one
+      b = { n, got: new Array(n), count: 0 };
+      this.open.set(id, b);
+    }
+    if (b.n !== n || b.got[i] !== undefined) return null;
+    b.got[i] = s;
+    if (++b.count < n) return null;
+    this.open.delete(id);
+    try {
+      const whole = JSON.parse(b.got.join(''));
+      return whole && typeof whole === 'object' && whole.t !== 'part' ? whole : null;
+    } catch { return null; }
+  }
+}
+
+/** Send through a PeerJS connection, in parts when needed. */
+function sendOn(conn, msg) {
+  if (!conn?.open) return false;
+  try {
+    for (const m of toParts(msg)) conn.send(m);
+    return true;
+  } catch { return false; }
+}
+
 let loading = null;
 
 /** Load the PeerJS script once, only when a room is used. */
@@ -113,8 +170,12 @@ export class HostNet {
   }
 
   accept(conn) {
-    conn.on('data', (msg) => {
-      if (!msg || typeof msg !== 'object') return;
+    const joiner = new Joiner();
+    conn.on('data', (raw) => {
+      if (!raw || typeof raw !== 'object') return;
+      if (conn.pid) this.seen.set(conn.pid, Date.now());
+      const msg = joiner.take(raw);
+      if (!msg) return;
       if (msg.t === 'hello' && typeof msg.pid === 'string') {
         const old = this.conns.get(msg.pid);
         if (old && old !== conn) { try { old.close(); } catch { /* ignore */ } }
@@ -133,7 +194,8 @@ export class HostNet {
       }
     };
     conn.on('close', gone);
-    conn.on('error', gone);
+    // An error can leave the channel open but useless: close it so the phone reconnects.
+    conn.on('error', () => { gone(); try { conn.close(); } catch { /* ignore */ } });
   }
 
   /** Phones that stopped pinging (screen locked, left the page) count as offline. */
@@ -150,10 +212,7 @@ export class HostNet {
 
   isOnline(pid) { return this.conns.has(pid); }
 
-  sendTo(conn, msg) {
-    if (!conn?.open) return false;
-    try { conn.send(msg); return true; } catch { return false; }
-  }
+  sendTo(conn, msg) { return sendOn(conn, msg); }
 
   send(pid, msg) { return this.sendTo(this.conns.get(pid), msg); }
 
@@ -239,6 +298,7 @@ export class ClientNet {
     if (this.peer.disconnected) { try { this.peer.reconnect(); } catch { this.newPeer(); } return; }
     const target = this.useAlt && this.altPin ? this.altPin : this.pin;
     const conn = this.peer.connect(PREFIX + target, { reliable: true, serialization: 'json' });
+    const joiner = new Joiner();
     this.pending = conn;
     const timeout = setTimeout(() => {
       if (this.pending !== conn) return; // a newer attempt took over
@@ -260,13 +320,15 @@ export class ClientNet {
       }
       this.conn = conn;
       this.lastHeard = Date.now();
-      conn.send({ t: 'hello', pid: this.pid, ...this.hello });
+      sendOn(conn, { t: 'hello', pid: this.pid, ...this.hello });
       this.ping();
       this.ev.onState('online');
     });
-    conn.on('data', (msg) => {
-      if (this.conn !== conn || !msg || typeof msg !== 'object') return;
+    conn.on('data', (raw) => {
+      if (this.conn !== conn || !raw || typeof raw !== 'object') return;
       this.lastHeard = Date.now();
+      const msg = joiner.take(raw);
+      if (!msg) return;
       if (msg.t === 'pong') {
         const now = Date.now();
         const rtt = now - msg.c;
@@ -286,7 +348,7 @@ export class ClientNet {
       if (!this.closed) { this.ev.onState('offline'); this.retry(1500); }
     };
     conn.on('close', lost);
-    conn.on('error', lost);
+    conn.on('error', () => { lost(); try { conn.close(); } catch { /* ignore */ } });
   }
 
   /** Try the other PIN next time (when there is a backup PIN). */
@@ -325,10 +387,7 @@ export class ClientNet {
   /** Our clock converted to the host's clock. */
   hostNow() { return Date.now() + this.offset; }
 
-  send(msg) {
-    if (!this.conn?.open) return false;
-    try { this.conn.send(msg); return true; } catch { return false; }
-  }
+  send(msg) { return sendOn(this.conn, msg); }
 
   close() {
     this.closed = true;

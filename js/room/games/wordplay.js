@@ -30,7 +30,7 @@ export const justOne = engine({
     const deck = shuffle(withPack(wordPool(setup.opts.theme), packWords(setup), setup.opts.words));
     let cards = setup.opts.cards;
     let score = 0;
-    const next = rotation(seats);
+    const next = rotation(seats, g);
     const track = () => g.board({ kind: 'tracks', title: tx('團隊成績', 'Team score'), tracks: [{ label: tx(`答對 ${score} · 剩餘 ${cards} 題`, `${score} correct · ${cards} cards left`), slots: Array.from({ length: Math.min(20, setup.opts.cards) }, (_, i) => ({ text: '', state: i < score ? 'good' : null })) }] });
     for (let round = 1; cards > 0; round++) {
       cards--;
@@ -220,6 +220,7 @@ export const codenames = engine({
       items: words.map((w, i) => ({ label: wordText(w, mode), tone: open.has(i) || spy ? TONE[key[i]] : null, strike: spy && open.has(i) })),
     });
     const left = (t) => key.filter((c, i) => c === t && !open.has(i)).length;
+    const onBoard = () => words.filter((w, i) => !open.has(i)).flatMap((w) => [norm(w[0]), norm(w[1])]);
     const status = () => tx(`🔴 剩 ${left('red')} · 🔵 剩 ${left('blue')}`, `🔴 ${left('red')} left · 🔵 ${left('blue')} left`);
     const showBoards = () => {
       g.board(grid(false));
@@ -240,10 +241,12 @@ export const codenames = engine({
       // Clue
       const clueP = { kind: 'form', id: 'clue', title: tx('🕵️ 給線索', '🕵️ Give a clue'), text: [status(), tx('一個詞 + 一個數字（相關詞語的數量）。', 'One word + a number (how many words it links).')],
         fields: [{ id: 'w', label: tx('線索詞', 'Clue word'), placeholder: tx('一個詞', 'One word'), max: 20 }],
-        choice: { label: tx('數字', 'Number'), options: [1, 2, 3, 4, 5, 0].map((x) => ({ id: String(x), label: x ? String(x) : '∞' })) }, button: tx('送出線索', 'Send clue') };
+        choice: { label: tx('數字', 'Number'), options: [1, 2, 3, 4, 5, 0].map((x) => ({ id: String(x), label: x ? String(x) : '∞' })) }, button: tx('送出線索', 'Send clue'),
+        // A word still showing on the board cannot be the clue (in either language).
+        forbid: onBoard(), forbidText: tx('線索不可以是板上的詞語。', 'The clue cannot be a word on the board.') };
       const ans = await collect(g, { seats: [master[turn]], action: 'clue', sec: Math.round(setup.opts.turnSec / 2), panel: () => clueP,
         say: tx(`${T.name.zh}，隊長 ${g.name(master[turn])} 請在手機輸入線索。`, `${T.name.en}: spymaster ${g.name(master[turn])}, type your clue.`),
-        validate: (s, d) => (d.values?.[0] ? { w: String(d.values[0]).slice(0, 20), n: Math.max(0, Math.min(9, Number(d.choice) || 0)) } : null), label: tx('線索', 'Clue') });
+        validate: (s, d) => (d.values?.[0] && !onBoard().includes(norm(d.values[0])) ? { w: String(d.values[0]).slice(0, 20), n: Math.max(0, Math.min(9, Number(d.choice) || 0)) } : null), label: tx('線索', 'Clue') });
       const clue = ans.get(master[turn]) || { w: '—', n: 0 };
       let guesses = clue.n ? clue.n + 1 : 99;
       const clueText = `${clue.w} · ${clue.n || '∞'}`;
@@ -314,7 +317,7 @@ export const wavelength = engine({
   summary: (s, n) => tx(`${n} 位玩家 · 輪流做通靈者 · 無限回合`, `${n} players · take turns as the Psychic · endless`),
   async run(g, setup) {
     const seats = g.range();
-    const next = rotation(seats);
+    const next = rotation(seats, g);
     const spectra = shuffle(SPECTRA);
     g.showScores();
     for (let round = 1; ; round++) {

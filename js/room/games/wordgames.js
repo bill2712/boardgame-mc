@@ -394,12 +394,14 @@ export const werewords = engine({
       seer: { emoji: '🔮', title: tx('預言家', 'Seer'), team: 'good', body: [tx('秘密詞語：', 'Magic word: '), wordText(word, mode), tx('暗中幫大家猜中，但不要被狼人發現。', 'Help the village find the word without the werewolves spotting you.')] },
       villager: { emoji: '🙂', title: tx('村民', 'Villager'), team: 'good', body: [tx('問村長是非題，在限時內猜出秘密詞語。', 'Ask the Mayor yes/no questions and find the word in time.')] },
     };
+    const others = (s) => wolves.filter((w) => w !== s);
+    // Night info lives on the card itself: notes are hidden while the night screen is up.
+    const mates = (s) => (wolves.includes(s) && others(s).length ? [tx(`其他狼人：${g.names(others(s)).zh}`, `Other werewolves: ${g.names(others(s)).en}`)] : []);
     for (const s of seats) {
       const c = R[role(s)];
-      g.card(s, s === mayor ? { ...c, body: [tx('你是村長，也有自己的身份：', 'You are the Mayor and also have a role:'), c.title, tx('秘密詞語：', 'Magic word: '), wordText(word, mode), tx('用手機按鈕回答大家的問題。', 'Answer questions with the buttons on your phone.')] } : c);
+      g.card(s, s === mayor ? { ...c, body: [tx('你是村長，也有自己的身份：', 'You are the Mayor and also have a role:'), c.title, tx('秘密詞語：', 'Magic word: '), wordText(word, mode), ...mates(s), tx('用手機按鈕回答大家的問題。', 'Answer questions with the buttons on your phone.')] } : { ...c, body: [...c.body, ...mates(s)] });
     }
-    const others = (s) => wolves.filter((w) => w !== s);
-    for (const w of wolves) if (others(w).length) g.note(w, tx(`其他狼人：${g.names(others(w)).zh}`, `Other werewolves: ${g.names(others(w)).en}`));
+    for (const w of wolves) for (const line of mates(w)) g.note(w, line);
     await lookAtCards(g, tx('每人查看自己的身份，然後按「我記住了」。', 'Check your card and tap "Got it".'));
 
     g.phase(tx('猜詞', 'Questions'));
@@ -415,10 +417,14 @@ export const werewords = engine({
     const mayorPanel = () => buttonsPanel('tok', tx('🎩 回答問題', '🎩 Answer'), [tx('詞語：', 'Word: '), wordText(word, mode), tx(`已回答 ${log.length} 次`, `${log.length} answers so far`)],
       [...Object.keys(TOKENS).map((k) => ({ id: k, label: TOKENS[k].label })), { id: 'correct', label: tx('🎯 猜中了！', '🎯 Correct!'), style: 'primary' }]);
     showLog();
+    const surePanel = () => buttonsPanel('tok', tx('🎯 確定有人猜中？', '🎯 Did someone say the word?'), [tx('詞語：', 'Word: '), wordText(word, mode), tx('確定後猜詞會立即結束。', 'Guessing ends as soon as you confirm.')],
+      [{ id: 'sure', label: tx('✅ 確定猜中', '✅ Yes, they got it'), style: 'primary' }, { id: 'back', label: tx('↩️ 返回', '↩️ Back') }]);
     g.panels((s) => (s === mayor ? mayorPanel() : null));
     g.handle((s, a, d) => {
       if (s !== mayor || a !== 'tok') return;
-      if (d.choice === 'correct') { found = true; return; }
+      if (d.choice === 'correct') { g.panel(mayor, surePanel()); return; }
+      if (d.choice === 'sure') { found = true; return; }
+      if (d.choice === 'back') { g.panel(mayor, mayorPanel()); return; }
       if (!TOKENS[d.choice]) return;
       count[d.choice]++;
       if (d.choice === 'yes' || d.choice === 'no') left--;
@@ -436,7 +442,7 @@ export const werewords = engine({
     let winner;
     let votes = new Map();
     if (found) {
-      await g.say(tx('猜中了！狼人請在手機上找出預言家。', 'Found it! Werewolves, find the Seer on your phones.'));
+      await g.say(seer ? tx('猜中了！狼人請在手機上找出預言家。', 'Found it! Werewolves, find the Seer on your phones.') : tx('猜中了！村民勝利！', 'Found it! The village wins!'));
       if (seer) {
         g.phase(tx('狼人找預言家', 'Werewolves hunt the Seer'));
         votes = await vote(g, { voters: wolves, candidates: seats.filter((s) => !wolves.includes(s)), sec: 40, title: tx('🐺 誰是預言家？', '🐺 Who is the Seer?') });

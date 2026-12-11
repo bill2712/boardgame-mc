@@ -152,14 +152,14 @@ export default {
         return h('div', { class: 'panel night-act' },
           h('div', { class: 'panel-title' }, L(tx('🧀 芝士大盜：選共犯', '🧀 Cheese Thief: Followers'))),
           h('div', { class: 'panel-text' }, L(k === 1
-            ? tx('觸碰共犯的手之後，也在這裡點一下他的座位（完場公開身份時會顯示）。', 'After touching your Follower\'s hand, also tap their seat here (it shows in the final reveal).')
+            ? tx('觸碰共犯的手之後，也在這裡點一下對方的座位（完場公開身份時會顯示）。', 'After touching your Follower\'s hand, also tap their seat here (it shows in the final reveal).')
             : tx('觸碰兩位共犯的手之後，也在這裡點一下他們的座位（完場公開身份時會顯示）。', 'After touching your Followers\' hands, also tap their seats here (they show in the final reveal).'))),
           h('div', { class: 'grid' }, cells));
       };
       await ctx.say(tx('所有人請閉著眼，把一隻手伸向桌子中間。', 'Everyone, keep your eyes closed and stretch one hand toward the middle of the table.'));
       await ctx.act(2);
       if (n === 6) {
-        await ctx.say(tx('芝士大盜請睜開眼睛，輕輕觸碰一位玩家的手，他會成為你的共犯。', 'Cheese Thief, open your eyes and gently touch one player\'s hand. They become your Follower.'));
+        await ctx.say(tx('芝士大盜請睜開眼睛，輕輕觸碰一位玩家的手，對方會成為你的共犯。', 'Cheese Thief, open your eyes and gently touch one player\'s hand. They become your Follower.'));
         await ctx.act(roles ? 9 : 5, { widget: followerPanel() });
         await ctx.say(tx('被觸碰的玩家請睜開眼睛，和芝士大盜互相確認。', 'The touched player, open your eyes and look at the Cheese Thief.'));
         await ctx.act(5);

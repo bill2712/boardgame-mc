@@ -25,7 +25,7 @@ export default {
       '桌上公開一張有 16 個詞的主題卡。手機秘密告訴大家其中一個是答案，只有變色龍不知道。',
       '由一位玩家開始，每人輪流說一個和答案有關的詞：太明顯會被變色龍猜到，太含糊會被懷疑。',
       '討論後所有人同時指向一位玩家。',
-      '如果指中變色龍，他還有一次機會猜答案：猜中就逃脫成功！指錯人則變色龍勝。',
+      '如果指中變色龍，變色龍還有一次機會猜答案：猜中就逃脫成功！指錯人則變色龍勝。',
     ],
     en: [
       'A topic card with 16 words is shown to everyone. The phone secretly tells everyone which word is the answer, except the Chameleon.',

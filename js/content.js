@@ -11,7 +11,7 @@ export const CONTENT = {
     category: 'deduction', colors: ['#ffb347', '#ff6a3d'], best: '6–8',
     aka: ['奶酪大盜', '奶酪大盗', '乳酪大盜', 'Cheese Thief', 'Käsedieb'],
     tips: {
-      zh: ['獨自醒來時，偷看你最懷疑的人的骰子，可以驗證他說的時間是否屬實。', '和你同時醒來的人是你最可靠的證人，白天可以互相作證。', '芝士大盜可以假裝自己是獨自醒來並偷看了某人的骰子，製造混亂。', '共犯不知道大盜的骰子點數，說謊前要先聽清楚大家的時間表。'],
+      zh: ['獨自醒來時，偷看你最懷疑的人的骰子，可以驗證對方說的時間是否屬實。', '和你同時醒來的人是你最可靠的證人，白天可以互相作證。', '芝士大盜可以假裝自己是獨自醒來並偷看了某人的骰子，製造混亂。', '共犯不知道大盜的骰子點數，說謊前要先聽清楚大家的時間表。'],
       en: ['When you wake alone, peek at the die of the player you trust least to check their story.', 'Whoever woke with you is your best witness; vouch for each other in the morning.', 'As the thief, claim you woke alone and peeked at someone to cause confusion.', "Followers don't know the thief's number, so listen to everyone's timeline before you lie."],
     },
     faq: [
@@ -100,7 +100,7 @@ export const CONTENT = {
     category: 'party', colors: ['#283c86', '#45a247'], best: '5–8',
     aka: ['間諜危機', '间谍危机', '誰是間諜', 'Spyfall'],
     tips: {
-      zh: ['問題要令知道地點的人容易回答，但間諜聽不出地點。', '間諜可以模仿別人的答案方向，或者回答得很含糊。', '如果你懷疑某人，問他一個只有知道地點才答得出的問題。'],
+      zh: ['問題要令知道地點的人容易回答，但間諜聽不出地點。', '間諜可以模仿別人的答案方向，或者回答得很含糊。', '如果你懷疑某人，問對方一個只有知道地點才答得出的問題。'],
       en: ['Ask questions insiders can answer easily but that reveal little to the spy.', 'The spy can echo other answers or stay vague.', 'If you suspect someone, ask something only an insider could answer.'],
     },
     faq: [
@@ -397,7 +397,7 @@ export const ROLE_TIPS = {
     minion: tx2(['和隊友配合投票，不要每次都一起反對。', '盡量進入任務隊伍出失敗卡。'], ['Coordinate votes, but do not always reject together.', 'Get onto teams so you can play Fail.']),
   },
   'cheese-thief': {
-    thief: tx2(['可以聲稱自己在另一個時間獨自醒來並偷看了骰子。', '偷芝士時如果有人看見，白天要先發制人質疑他。'], ['Claim you woke alone at another hour and peeked at a die.', 'If someone saw you steal, accuse them first in the morning.']),
+    thief: tx2(['可以聲稱自己在另一個時間獨自醒來並偷看了骰子。', '偷芝士時如果有人看見，白天要先發制人質疑對方。'], ['Claim you woke alone at another hour and peeked at a die.', 'If someone saw you steal, accuse them first in the morning.']),
     sleepy: tx2(['獨自醒來時偷看最可疑的人的骰子。', '和同時醒來的人互相作證。'], ['When alone, peek at the most suspicious player\'s die.', 'Vouch for whoever woke with you.']),
     fall: tx2(['故意說一些前後矛盾的話，吸引大家投你。', '但不要太明顯，否則大家會猜到你是背鍋鼠。'], ['Say slightly contradictory things to attract votes.', 'Do not overdo it, or everyone will guess you are the Fall Mouse.']),
   },
@@ -410,7 +410,7 @@ export const ROLE_TIPS = {
   },
   'secret-hitler': {
     liberal: tx2(['留意總統和總理對法案的說法是否一致。', '三張法西斯法案後，選總理要非常小心。'], ['Check whether the President\'s and Chancellor\'s stories match.', 'After three Fascist policies, choose Chancellors very carefully.']),
-    fascist: tx2(['幫希特勒建立可信度，令他被選為總理。', '可以故意頒布一兩張自由黨法案博取信任。'], ['Build trust for Hitler so he can be elected Chancellor.', 'Enacting a Liberal policy or two buys trust.']),
+    fascist: tx2(['幫希特勒建立可信度，讓希特勒順利當選總理。', '可以故意頒布一兩張自由黨法案博取信任。'], ['Build trust for Hitler so Hitler can be elected Chancellor.', 'Enacting a Liberal policy or two buys trust.']),
     hitler: tx2(['表現得像最可靠的自由黨員，不要主動出擊。', '7 人以上你不知道隊友是誰，要觀察誰在幫你。'], ['Act like the most reliable Liberal; do not go on the attack.', 'With 7+ players you do not know your team; watch who helps you.']),
   },
   undercover: {
@@ -441,7 +441,7 @@ export const ROLE_TIPS = {
   deception: {
     fs: tx2(['子彈標記先選較寬的提示，再逐步收窄。', '留意調查員的推理方向，用更換場景卡糾正。'], ['Start with broad markers, then narrow down.', 'Use tile swaps to correct the investigators\' direction.']),
     murderer: tx2(['推理時支持一個合理但錯誤的組合。', '不要太積極否定正確答案。'], ['Champion a plausible but wrong combination.', 'Do not push back too hard on the right answer.']),
-    accomplice: tx2(['幫兇手轉移視線，但不要和他站同一陣線太明顯。', '留意誰可能是目擊者。'], ['Divert attention without siding with the murderer too obviously.', 'Watch for the Witness.']),
+    accomplice: tx2(['幫兇手轉移視線，但不要和兇手站同一陣線太明顯。', '留意誰可能是目擊者。'], ['Divert attention without siding with the murderer too obviously.', 'Watch for the Witness.']),
     witness: tx2(['暗示調查員但不要太明顯，否則破案後會被找出。', '可以假裝不肯定，引導大家自己推理。'], ['Hint without being obvious, or you will be found after the solve.', 'Pretend to be unsure and let others reason it out.']),
     investigator: tx2(['用徽章前先和大家討論，避免浪費。', '留意法醫的子彈標記組合。'], ['Discuss before using your badge so it is not wasted.', 'Read the Forensic Scientist\'s markers as a set.']),
   },

@@ -2,7 +2,7 @@
 // The Forensic Scientist marks scene tiles on their phone; everyone sees every player's cards.
 
 import { tx, shuffle, random } from '../../util.js';
-import { pickPanel, buttonsPanel, checkPick } from '../runtime.js';
+import { pickPanel, buttonsPanel, infoPanel, checkPick } from '../runtime.js';
 import { engine, lookAtCards, takeTurns, collect, vote, tally, playerItems, seatOf, randomStart, teamOutcomes } from './common.js';
 
 export const MEANS = [
@@ -84,8 +84,8 @@ export const deception = engine({
     for (const s of seats) {
       const r = R[role(s)];
       const body = [r.desc];
-      if (s === acc || s === wit) body.push(tx(`兇手：${g.name(murderer)}${acc ? `；幫兇：${g.name(acc)}` : ''}`, `Murderer: ${g.name(murderer)}${acc ? `; Accomplice: ${g.name(acc)}` : ''}`));
-      if (s === wit) body[1] = tx(`壞人是 ${g.names([murderer, acc]).zh}（你不知道誰是兇手）`, `The bad guys are ${g.names([murderer, acc]).en} (you do not know which is which)`);
+      if (s === acc) body.push(tx(`兇手：${g.name(murderer)}`, `Murderer: ${g.name(murderer)}`));
+      if (s === wit) body.push(tx(`壞人是 ${g.names([murderer, acc]).zh}（你不知道誰是兇手）`, `The bad guys are ${g.names([murderer, acc]).en} (you do not know which is which)`));
       if (s === murderer && acc) body.push(tx(`你的幫兇：${g.name(acc)}`, `Your accomplice: ${g.name(acc)}`));
       g.card(s, { emoji: r.emoji, title: r.name, team: r.team, body });
       if (body[1]) g.note(s, body[1]);
@@ -104,6 +104,16 @@ export const deception = engine({
     const sol = { m: hand[murderer].m[a1.get(murderer) ?? 0], c: hand[murderer].c[a2.get(murderer) ?? 0] };
     g.note(murderer, tx(`你選了：${sol.m[0]} + ${sol.c[0]}`, `You chose: ${sol.m[1]} + ${sol.c[1]}`));
     g.privBoard(fs, [{ kind: 'text', emoji: '🔪', title: tx('真相（只有你看到）', 'The truth (only you see it)'), big: tx(`${g.name(murderer)}：${sol.m[0]} + ${sol.c[0]}`, `${g.name(murderer)}: ${sol.m[1]} + ${sol.c[1]}`), small: true }, handBoard(sol)]);
+    if (acc) {
+      // The accomplice opens their eyes with the murderer and sees the choice too.
+      const line = tx(`兇手選了：${sol.m[0]} + ${sol.c[0]}`, `The murderer chose: ${sol.m[1]} + ${sol.c[1]}`);
+      g.card(acc, { emoji: R.accomplice.emoji, title: R.accomplice.name, team: 'evil', body: [R.accomplice.desc, tx(`兇手：${g.name(murderer)}`, `Murderer: ${g.name(murderer)}`), line] });
+      g.note(acc, line);
+      g.panel(acc, infoPanel(tx('🦹 兇手的選擇', "🦹 The murderer's choice"), [tx(`兇手：${g.name(murderer)}`, `Murderer: ${g.name(murderer)}`), line]));
+      await g.say(tx('幫兇請看手機，記住兇手的選擇。', "Accomplice, check your phone and remember the murderer's choice."));
+      await g.wait(6);
+      g.clearPanels();
+    }
 
     // ---------- scene tiles ----------
     const tiles = [CAUSE, PLACE, ...shuffle(SCENES).slice(0, 4)];

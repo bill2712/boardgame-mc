@@ -224,7 +224,7 @@ export default {
             const r = await ctx.buttons({
               title: tx(`今晚被殺的是 ${ctx.seat(wolfTarget).zh}`, `Tonight's victim: ${ctx.seat(wolfTarget).en}`),
               buttons: [
-                { id: 'heal', label: tx('🧪 用解藥救他', '🧪 Heal them'), style: 'good' },
+                { id: 'heal', label: tx('🧪 用解藥救這位玩家', '🧪 Heal them'), style: 'good' },
                 { id: 'no', label: tx('不救', "Don't heal") },
               ],
             });
@@ -316,7 +316,7 @@ export default {
         const p = P[out - 1];
         if (p.role === 'idiot' && p.canVote) {
           p.canVote = false;
-          await ctx.say(tx(`${ctx.seat(out).zh}翻牌：他是白痴！可以留在場上，但之後失去投票權。`, `${ucfirst(ctx.seat(out).en)} reveals: the Idiot! They stay in the game but can no longer vote.`));
+          await ctx.say(tx(`${ctx.seat(out).zh}翻牌：原來是白痴！可以留在場上，但之後失去投票權。`, `${ucfirst(ctx.seat(out).en)} reveals: the Idiot! They stay in the game but can no longer vote.`));
         } else {
           await ctx.say(tx(`${ctx.seat(out).zh}被放逐，請發表遺言。`, `${ucfirst(ctx.seat(out).en)} is exiled. Last words, please.`));
           if (s.opts.speak > 0) await ctx.timer(s.opts.speak, { title: tx('遺言', 'Last words'), silentEnd: true, warnings: [10] });

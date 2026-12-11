@@ -267,7 +267,7 @@ export class RoomScreen {
     this.seeKey = seeKey;
     // Something to read or do on this phone: shrink the narration and the countdown so it fits on screen.
     this.body.classList.toggle('has-act', !!p && !this.isTv && !pub.reveal && v.stage === 'play');
-    if (v.stage === 'end' && v.priv && v.gid && !this.demo && !this.isTv) {
+    if (v.stage === 'end' && v.priv && v.gid && !this.demo && !this.isTv && gameById(v.game)?.category !== 'tool') { // tools (picker, timer) are not games played
       const c = v.priv.card;
       const named = ROOM_GAMES[v.game]?.roles.length || NAMED_ROLES.includes(v.game); // elsewhere the card shows a word, not a role
       addPlay({ id: v.gid, game: v.game, outcome: v.priv.outcome, team: c?.team, role: named && c?.title ? { title: c.title, emoji: c.emoji } : null, pts: v.pts, n: v.n });

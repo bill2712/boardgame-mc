@@ -344,7 +344,7 @@ function renderSetup(game) {
     for (const id of game.deck(setup)) counts[id] = (counts[id] || 0) + 1;
     startBtn.disabled = res.errors.length > 0;
 
-    body.replaceChildren(
+    body.replaceChildren(...[ // replaceChildren would print a null as the text "null"
       presets,
       h('section', { class: 'card-sec players-sec' },
         h('div', { class: 'row' },
@@ -387,7 +387,7 @@ function renderSetup(game) {
         res.errors.map((e) => h('div', { class: 'msg error' }, '⛔ ', L(e))),
         res.warnings.map((w) => h('div', { class: 'msg warn' }, '⚠️ ', L(w))),
       ),
-    );
+    ].filter(Boolean));
   };
 
   app.replaceChildren(
@@ -531,7 +531,7 @@ async function startGame(game, setup) {
       const pct = total ? Math.max(0, Math.min(1, rem / total)) : 0;
       els.countdown.replaceChildren(
         h('div', { class: 'cd-ring', style: { '--p': pct } }, h('span', {}, String(Math.ceil(rem)))),
-        label ? h('div', { class: 'cd-label' }, label) : null,
+        ...(label ? [h('div', { class: 'cd-label' }, label)] : []),
       );
     },
     stage(node) { els.stage.replaceChildren(...(node ? [node] : [])); },
@@ -568,6 +568,7 @@ async function startGame(game, setup) {
   offStatus = onStatus(paintVoice);
   paintVoice(ttsStatus);
   const pauseBtn = h('button', { class: 'ctl main', onclick: () => r.togglePause() }, h('span', { class: 'ctl-ico' }, '⏸'), h('span', {}, t('pause')));
+  const skipBtn = h('button', { class: 'ctl', onclick: () => r.skip() }, h('span', { class: 'ctl-ico' }, '⏭'), h('span', {}, t('skip')));
   document.body.classList.add('playing', 'day');
 
   app.replaceChildren(sky(h), h('div', { class: 'play', style: { '--c1': game.colors[0], '--c2': game.colors[1] } },
@@ -588,7 +589,7 @@ async function startGame(game, setup) {
     h('footer', { class: 'controls' },
       h('button', { class: 'ctl', onclick: () => r.repeat() }, h('span', { class: 'ctl-ico' }, '↺'), h('span', {}, t('repeat'))),
       pauseBtn,
-      h('button', { class: 'ctl', onclick: () => r.skip() }, h('span', { class: 'ctl-ico' }, '⏭'), h('span', {}, t('skip'))),
+      skipBtn,
     ),
   ));
   window.scrollTo(0, 0);
@@ -614,6 +615,9 @@ async function startGame(game, setup) {
   document.body.classList.remove('night');
   releaseWakeLock();
   if (finished) {
+    // Nothing left to pause or skip: keep only "Repeat" for the last line.
+    pauseBtn.remove();
+    skipBtn.remove();
     els.phase.textContent = t('gameOver');
     view.countdown(null);
     confetti();

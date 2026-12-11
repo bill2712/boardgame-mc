@@ -349,7 +349,8 @@ export function pickPanel({ id, title, text = null, items, rules, confirm = null
 
 export const infoPanel = (title, lines, tone = null) => ({ kind: 'info', title, lines: [].concat(lines), tone });
 /** A text box. Sends { value }. */
-export const inputPanel = ({ id, title, text = null, placeholder = null, max = 30, button, numeric = false }) => ({ kind: 'input', id, title, text, placeholder, max, button, numeric });
+/** Extra fields pass through: focus, again (stay open), skip (a button label), minValue/maxValue (numeric range). */
+export const inputPanel = ({ id, title, text = null, placeholder = null, max = 30, button, numeric = false, ...more }) => ({ kind: 'input', id, title, text, placeholder, max, button, numeric, ...more });
 /** A slider. Sends { value }. */
 export const sliderPanel = ({ id, title, text = null, min = 0, max = 100, step = 1, value = null, left = null, right = null, button }) => ({ kind: 'slider', id, title, text, min, max, step, value, left, right, button });
 export const buttonsPanel = (id, title, text, buttons) => ({ kind: 'buttons', id, title, text, buttons });

@@ -237,7 +237,7 @@ export async function questTracker(ctx, s) {
 
     if (wins() >= 3 || fails() >= 3) break;
     if (s.opts.lady && q >= 1 && q <= 3) {
-      await ctx.say(tx('湖中仙女的持有者，請選擇一位玩家，秘密查看他的陣營，然後將湖中仙女交給他。', 'Holder of the Lady of the Lake, choose a player and secretly look at their loyalty. Then pass the Lady to them.'));
+      await ctx.say(tx('湖中仙女的持有者，請選擇一位玩家，秘密查看對方的陣營，然後將湖中仙女交給對方。', 'Holder of the Lady of the Lake, choose a player and secretly look at their loyalty. Then pass the Lady to them.'));
       await ctx.ready();
     }
     await ctx.say(tx('隊長交給左手邊的下一位玩家。', 'Leadership passes to the left.'));

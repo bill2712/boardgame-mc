@@ -1,8 +1,8 @@
 // Every page on a small phone (320px), light and dark, Chinese and English:
-// nothing sticks out sideways, all text is readable and nothing logs an error.
+// nothing sticks out sideways, all text is readable, no stray "null" shows and nothing logs an error.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServers, launch, newPage, lowContrast } from './lib.mjs';
+import { startServers, launch, newPage, lowContrast, strayText } from './lib.mjs';
 import { ROOM_GAMES } from '../../js/room/games/index.js';
 import { GAMES } from '../../js/games/index.js';
 
@@ -34,6 +34,7 @@ test('pages fit a 320px phone with no errors', { timeout: 600000 }, async () => 
             return { sw, W, off: off.slice(0, 4) };
           });
           for (const x of await lowContrast(p)) problems.push(`${colorScheme} ${lang} ${r || 'home'}: hard to read "${x.text}" (${x.ratio}:1, ${x.where})`);
+          for (const x of await strayText(p)) problems.push(`${colorScheme} ${lang} ${r || 'home'}: stray text "${x}"`);
           if (o.sw > o.W + 1) problems.push(`${colorScheme} ${lang} ${r || 'home'}: ${o.sw}px wide > ${o.W}px (${o.off.join(' | ')})`);
         }
         problems.push(...[...new Set(errors)].map((e) => `${colorScheme} ${lang}: ${e}`));

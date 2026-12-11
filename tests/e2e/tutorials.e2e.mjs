@@ -1,7 +1,7 @@
 // Every game's tutorial in a real browser: one person plus computer players, all the way to the end screen.
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServers, launch, newPage, playStep, skip, lowContrast } from './lib.mjs';
+import { startServers, launch, newPage, playStep, skip, lowContrast, strayText } from './lib.mjs';
 import { ROOM_GAMES } from '../../js/room/games/index.js';
 
 const ONLY = process.env.E2E_GAMES?.split(',');
@@ -26,12 +26,16 @@ describe('tutorials', { concurrency: 4 }, () => {
         let last = '';
         let still = 0;
         const hard = new Map(); // text that is hard to read, by text
+        const stray = new Set(); // "null", "undefined" … printed by mistake
         let k = 0;
         let looked = false;
         while (!(await p.$('.room-end'))) {
           assert.ok(Date.now() - t0 < 170000, `${id} did not reach the end screen`);
           // Now and then, check that everything on screen is readable (cards at night included).
-          if (k++ % 4 === 0) for (const x of await lowContrast(p).catch(() => [])) hard.set(x.text, x);
+          if (k++ % 4 === 0) {
+            for (const x of await lowContrast(p).catch(() => [])) hard.set(x.text, x);
+            for (const x of await strayText(p).catch(() => [])) stray.add(x);
+          }
           // Turn the card over the first time it is offered, and again later on (it can change).
           const card = (!looked || k % 7 === 0) && (await p.$('.hold-card'));
           if (card) {
@@ -57,6 +61,7 @@ describe('tutorials', { concurrency: 4 }, () => {
         assert.ok(await p.$('.room-reveal, .room-end'), 'shows the result');
         assert.deepEqual(errors, []);
         assert.deepEqual([...hard.values()], [], 'all text is readable');
+        assert.deepEqual([...stray], [], 'no stray null/undefined text');
       } finally {
         await p.context().close();
       }

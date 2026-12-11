@@ -166,6 +166,22 @@ export async function playStep(p, { panelSel = '.room-panel.my-turn' } = {}) {
 export const skip = (p) => p.click('.controls .ctl:nth-child(3)').catch(() => {});
 
 /**
+ * Leftovers of a template bug: a text node reading "null", "undefined", "NaN" or "[object …]".
+ * (Native replaceChildren/append print a null child as the word "null".)
+ */
+export function strayText(p) {
+  return p.evaluate(() => {
+    const out = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const t = n.textContent;
+      if (/(^|[^\w-])(null|undefined|NaN)([^\w-]|$)|\[object \w+\]/.test(t) && !n.parentElement?.closest('script, style, textarea, code')) out.push(`${t.trim().slice(0, 60)} < ${n.parentElement?.className || n.parentElement?.tagName}`);
+    }
+    return out;
+  });
+}
+
+/**
  * Text on the screen that is hard to read: the contrast of each visible bit of text against the
  * background behind it (solid and see-through colours stacked up; text over pictures or gradients
  * is not judged). Returns [{ text, ratio }] below `min`.
