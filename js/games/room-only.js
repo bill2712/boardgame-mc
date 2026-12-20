@@ -100,4 +100,32 @@ export const ROOM_ONLY_GAMES = [
       en: ['The host phone secretly picks a bomb number.', 'Take turns typing a number inside the range; if it is safe, the range shrinks to it.', 'Whoever hits the bomb takes a penalty, then a new bomb is set.', 'Fewest penalties at the end wins.'],
     },
   }),
+  roomOnly({
+    id: 'blanks', emoji: '✏️', min: 3, def: 5, name: tx('爆笑填充', 'Fill in the Blank'), tagline: tx('題目留了空格，寫出最好笑的答案，大家不記名投票', 'Fill the blank with the funniest answer; everyone votes without names'),
+    rules: {
+      zh: ['每回合出現一條有空格的題目，例如「最差的生日禮物：＿＿」。', '每人在手機寫一個答案，越好笑越好。', '所有答案不記名顯示，每人投一票給最好笑的答案（不可以投自己）。', '每得一票得 1 分，然後公開誰寫了甚麼。', ENDLESS.zh],
+      en: ['Each round shows a prompt with a blank, such as "The worst birthday present: ___".', 'Everyone writes an answer on their phone. Funnier is better.', 'Answers are shown without names and everyone votes for the funniest (not their own).', 'Each vote is 1 point, then everyone sees who wrote what.', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'mind-meld', emoji: '🧠', min: 3, def: 5, name: tx('默契拍檔', 'Mind Meld'), tagline: tx('兩人同時寫一個詞，一直試到寫出同一個詞為止', 'Two players write a word at once and keep going until they match'),
+    rules: {
+      zh: ['每回合輪到兩位玩家合作。兩人同時在手機寫任何一個詞。', '如果不一樣，兩個詞會公開；兩人再同時寫一個能連繫這兩個詞的詞，例如「海灘」和「雪糕」→「夏天」。', '一直試到寫出同一個詞（最多 6 次）。越早成功分數越高：第 1 次 6 分，第 6 次 1 分。', '其他人每次猜兩人會不會成功，猜對得 1 分。', ENDLESS.zh],
+      en: ['Each round two players team up. Both write any word on their phone at the same time.', 'If the words differ, both are shown; then both write a word that links them, e.g. "beach" and "ice cream" → "summer".', 'Keep going until you write the same word (up to 6 tries). Sooner scores more: 6 points on try 1, down to 1 on try 6.', 'Everyone else bets each time on whether the pair will match; a right bet scores 1.', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'estimate', emoji: '🎯', min: 2, def: 5, name: tx('估算王', 'Estimation'), tagline: tx('「珠穆朗瑪峰有多高？」估計一個數字，最接近的人得分', '"How tall is Everest?" Guess a number; the closest scores'),
+    rules: {
+      zh: ['每回合有一條答案是數字的問題，例如「鋼琴有多少個琴鍵？」。', '每人在手機輸入估計的數字。', '最接近的得 3 分、第二 2 分、第三 1 分（一樣接近的人名次相同）；完全正確再加 2 分。', ENDLESS.zh],
+      en: ['Each round asks a question with a number for an answer, such as "How many keys does a piano have?".', 'Everyone types a guess on their phone.', 'Closest scores 3, then 2, then 1 (equally close guesses share a place); an exact answer adds 2.', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'story-chain', emoji: '📜', min: 3, def: 5, name: tx('故事接龍', 'Story Chain'), tagline: tx('輪流寫一句，但只看到上一句，最後讀出整個故事', 'Take turns writing a line, seeing only the one before; then hear the whole story'),
+    rules: {
+      zh: ['手機給出故事的第一句。', '每人輪流寫下一句，但只會看到上一句，看不到整個故事。', '大家都寫完後，整個故事會顯示出來並讀出。', '每人選出最喜歡的一句（不可以選自己的），每得一票得 1 分。', ENDLESS.zh],
+      en: ['The phone gives the first line of a story.', 'Take turns writing the next line, seeing only the line before, never the whole story.', 'When everyone has written, the whole story is shown and read aloud.', 'Everyone votes for their favourite line (not their own); each vote is 1 point.', ENDLESS.en],
+    },
+  }),
 ];

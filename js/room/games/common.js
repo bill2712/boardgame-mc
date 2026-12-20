@@ -1,6 +1,7 @@
 // Steps shared by the room games: look at your card, take turns speaking,
 // answer on your phone, vote, keep score over many rounds.
 
+import { T2S_FROM, T2S_TO } from '../../t2s-map.js';
 import { tx, shuffle, random } from '../../util.js';
 import { pickPanel, infoPanel, buttonsPanel, checkPick } from '../runtime.js';
 
@@ -262,6 +263,11 @@ export const shuffled = (list) => shuffle(list);
 
 /** Loose match for typed answers: case, spaces and punctuation do not matter. */
 export const norm = (s) => String(s || '').toLowerCase().normalize('NFKC').replace(/[\s\p{P}\p{S}]/gu, '');
+const T2S = new Map([...T2S_FROM].map((c, i) => [c, [...T2S_TO][i]]));
+/** norm() that also treats common 繁體 and 简体 forms as the same, for comparing typed words. */
+export const wordKey = (s) => [...norm(s)].map((c) => T2S.get(c) || c).join('');
+/** Two typed words match (case, spaces, punctuation and 繁/简 do not matter). */
+export const sameWord = (a, b) => !!wordKey(a) && wordKey(a) === wordKey(b);
 
 /** Liar's dice: a bid beats the last one with more dice, or the same number of a higher face (1 is the highest). */
 export const faceRank = (f) => (f === 1 ? 7 : f);
