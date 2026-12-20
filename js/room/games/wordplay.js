@@ -8,10 +8,10 @@ import { justOneRating } from '../../games/just-one.js';
 import { pickPanel, infoPanel, buttonsPanel, inputPanel, sliderPanel, checkPick } from '../runtime.js';
 import {
   engine, wordText, wordLangOption, lookAtCards, discuss, takeTurns, vote, tally, voteRows, collect,
-  randomStart, teamOutcomes, nextRound, finalScores, rotation, norm, seatColor, wordsOption, packOption, themeOption, withPack, packWords,
+  randomStart, teamOutcomes, nextRound, finalScores, rotation, wordKey, seatColor, wordsOption, packOption, themeOption, withPack, packWords,
 } from './common.js';
 
-const sameWord = (a, w) => norm(a) && (norm(a) === norm(w[0]) || norm(a) === norm(w[1]));
+const sameWord = (a, w) => !!wordKey(a) && (wordKey(a) === wordKey(w[0]) || wordKey(a) === wordKey(w[1]));
 
 // ------------------------------------------------------------------ Just One
 export const justOne = engine({
@@ -51,8 +51,8 @@ export const justOne = engine({
         validate: (s, d) => String(d.value || '').trim().slice(0, 20) || null,
       });
       const counts = new Map();
-      for (const c of clues.values()) counts.set(norm(c), (counts.get(norm(c)) || 0) + 1);
-      const bad = (c) => counts.get(norm(c)) > 1 || sameWord(c, word) || norm(word[0]).includes(norm(c)) || norm(c).includes(norm(word[1]));
+      for (const c of clues.values()) counts.set(wordKey(c), (counts.get(wordKey(c)) || 0) + 1);
+      const bad = (c) => counts.get(wordKey(c)) > 1 || sameWord(c, word) || wordKey(word[0]).includes(wordKey(c)) || wordKey(c).includes(wordKey(word[1]));
       const rows = givers.filter((s) => clues.has(s)).map((s) => ({ name: g.name(s), text: clues.get(s), bad: bad(clues.get(s)) }));
       g.board([
         { kind: 'list', title: tx('有效線索', 'Valid clues'), rows: rows.filter((r) => !r.bad).map((r) => ({ name: r.name, text: r.text })), empty: tx('所有線索都抵消了！', 'Every clue was cancelled!') },
@@ -220,7 +220,7 @@ export const codenames = engine({
       items: words.map((w, i) => ({ label: wordText(w, mode), tone: open.has(i) || spy ? TONE[key[i]] : null, strike: spy && open.has(i) })),
     });
     const left = (t) => key.filter((c, i) => c === t && !open.has(i)).length;
-    const onBoard = () => words.filter((w, i) => !open.has(i)).flatMap((w) => [norm(w[0]), norm(w[1])]);
+    const onBoard = () => words.filter((w, i) => !open.has(i)).flatMap((w) => [wordKey(w[0]), wordKey(w[1])]);
     const status = () => tx(`🔴 剩 ${left('red')} · 🔵 剩 ${left('blue')}`, `🔴 ${left('red')} left · 🔵 ${left('blue')} left`);
     const showBoards = () => {
       g.board(grid(false));
@@ -246,7 +246,7 @@ export const codenames = engine({
         forbid: onBoard(), forbidText: tx('線索不可以是板上的詞語。', 'The clue cannot be a word on the board.') };
       const ans = await collect(g, { seats: [master[turn]], action: 'clue', sec: Math.round(setup.opts.turnSec / 2), panel: () => clueP,
         say: tx(`${T.name.zh}，隊長 ${g.name(master[turn])} 請在手機輸入線索。`, `${T.name.en}: spymaster ${g.name(master[turn])}, type your clue.`),
-        validate: (s, d) => (d.values?.[0] && !onBoard().includes(norm(d.values[0])) ? { w: String(d.values[0]).slice(0, 20), n: Math.max(0, Math.min(9, Number(d.choice) || 0)) } : null), label: tx('線索', 'Clue') });
+        validate: (s, d) => (d.values?.[0] && !onBoard().includes(wordKey(d.values[0])) ? { w: String(d.values[0]).slice(0, 20), n: Math.max(0, Math.min(9, Number(d.choice) || 0)) } : null), label: tx('線索', 'Clue') });
       const clue = ans.get(master[turn]) || { w: '—', n: 0 };
       let guesses = clue.n ? clue.n + 1 : 99;
       const clueText = `${clue.w} · ${clue.n || '∞'}`;

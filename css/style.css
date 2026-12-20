@@ -209,6 +209,7 @@ a { color: inherit; }
 .gc-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 12.5px; }
 .gc-meta span { background: var(--surface-2); padding: 3px 9px; border-radius: 999px; color: var(--muted); font-weight: 600; }
 .gc-meta .gc-cat { color: color-mix(in srgb, var(--c1) 70%, var(--text)); }
+.gc-meta .gc-best { background: color-mix(in srgb, var(--gold) 28%, var(--surface-2)); color: var(--text); }
 .gc-meta .gc-room { background: color-mix(in srgb, var(--c1) 18%, var(--surface-2)); color: var(--text); }
 .room-only-note { margin: 4px 4px 24px; text-align: center; }
 .gc-meta.light span { background: rgba(255, 255, 255, .2); color: #fff; }
@@ -812,8 +813,8 @@ body.night .room-main .caption-card { background: rgba(10, 11, 30, .72); }
 .bw small { font-weight: 600; color: var(--muted); font-size: 11px; }
 .bw.mark { outline: 3px solid var(--gold); outline-offset: -3px; }
 .bw.strike span { text-decoration: line-through; opacity: .55; }
-.tone-red { background: #e74c3c !important; color: #fff !important; border-color: #c0392b !important; }
-.tone-blue { background: #2f80ed !important; color: #fff !important; border-color: #1f5fbf !important; }
+.tone-red { background: #c0392b !important; color: #fff !important; border-color: #962d22 !important; }
+.tone-blue { background: #1c68c9 !important; color: #fff !important; border-color: #154f9a !important; }
 .tone-neutral { background: #d9c9a3 !important; color: #3d3320 !important; border-color: #b8a678 !important; }
 .tone-black { background: #1d1d1f !important; color: #fff !important; border-color: #000 !important; }
 .tone-good { background: var(--good-soft) !important; border-color: var(--good) !important; }
@@ -821,7 +822,7 @@ body.night .room-main .caption-card { background: rgba(10, 11, 30, .72); }
 .tone-gold { background: color-mix(in srgb, var(--gold) 30%, var(--surface-2)) !important; border-color: var(--gold) !important; }
 .tone-me { border-color: var(--gold) !important; }
 .tone-dim { opacity: .45; }
-.tone-red small, .tone-blue small, .tone-black small { color: rgba(255,255,255,.8); }
+.tone-red small, .tone-blue small, .tone-black small { color: #fff; opacity: .92; }
 .cell.tone-red, .cell.tone-blue, .cell.tone-black, .cell.tone-neutral { opacity: .9; }
 .grid.words { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); }
 .grid.words .cell { aspect-ratio: auto; min-height: 52px; padding: 6px 2px; }

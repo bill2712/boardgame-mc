@@ -21,6 +21,13 @@ import { SPEEDS, speedLabel, setSpeed, speedButton } from './speed.js';
 
 // Largest group a game supports, counting its phone-room version.
 const maxPlayers = (g) => Math.max(g.players.max, ROOM_GAMES[g.id]?.max || 0);
+/** Is n inside the game's best player range ("6–8", "6+")? */
+const bestFor = (g, n) => {
+  const r = /^(\d+)\s*[–-]\s*(\d+)$/.exec(g.best || '');
+  if (r) return n >= +r[1] && n <= +r[2];
+  const up = /^(\d+)\+$/.exec(g.best || '');
+  return up ? n >= +up[1] : false;
+};
 const minPlayers = (g) => (g.roomOnly && ROOM_GAMES[g.id] ? ROOM_GAMES[g.id].min : g.players.min);
 const playersText = (g) => `👥 ${minPlayers(g)}–${maxPlayers(g)}`;
 
@@ -208,6 +215,7 @@ function gameCard(g) {
         h('div', { class: 'gc-name' }, L(g.name)),
         h('div', { class: 'gc-tag' }, L(g.tagline)),
         h('div', { class: 'gc-meta' },
+          ui.players && bestFor(g, ui.players) ? h('span', { class: 'gc-best' }, `⭐ ${t('best')}`) : null,
           h('span', {}, playersText(g)),
           ROOM_GAMES[g.id] ? h('span', { class: 'gc-room', title: t('roomTitle') }, ROOM_GAMES[g.id].endless ? '📱♾️' : '📱') : null,
           g.time !== '—' ? h('span', {}, `⏳ ${g.time}′`) : null,
@@ -238,13 +246,15 @@ function quickJoin() {
 
 function filtered() {
   const q = ui.query.trim().toLowerCase();
-  return GAMES.filter((g) => {
+  const list = GAMES.filter((g) => {
     if (ui.cat !== 'all' && g.category !== ui.cat) return false;
     if (ui.players && (ui.players < minPlayers(g) || ui.players > maxPlayers(g))) return false;
     if (!q) return true;
     const hay = [g.name.zh, g.name.en, L(g.name), L(g.tagline), ...(g.aka || [])].join(' ').toLowerCase();
     return hay.includes(q);
   });
+  // With a player count chosen, the games that play best at that count come first.
+  return ui.players ? [...list.filter((g) => bestFor(g, ui.players)), ...list.filter((g) => !bestFor(g, ui.players))] : list;
 }
 
 function renderHome(keepScroll) {

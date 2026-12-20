@@ -373,6 +373,52 @@ export const CONTENT = {
       q('炸彈數字由誰決定？', 'Who chooses the bomb?', '房主手機隨機選，所有人包括房主都不知道。', 'The host phone picks it at random; nobody, not even the host, knows it.'),
     ],
   },
+  blanks: {
+    category: 'party', colors: ['#f7971e', '#ffd200'], best: '4–10',
+    aka: ['爆笑填充', '填充題', '搞笑填字', 'Fill in the blank', 'Fill-in-the-blank party game'],
+    tips: {
+      zh: ['想想大家的共同回憶，私人笑話往往最多票。', '短而出人意表的答案比長篇大論更好笑。', '投票時不記名，所以大膽寫吧！'],
+      en: ['Inside jokes from your group usually win the most votes.', 'Short and surprising beats long and clever.', 'Voting has no names, so be bold!'],
+    },
+    faq: [
+      q('答案會顯示名字嗎？', 'Are answers shown with names?', '投票時不顯示名字，投票後才公開誰寫了甚麼。', 'Not while voting. Names are shown after the vote.'),
+      q('可以投自己的答案嗎？', 'Can I vote for my own answer?', '不可以，手機會把你自己的答案鎖住。', 'No. Your own answer is locked on your phone.'),
+    ],
+  },
+  'mind-meld': {
+    category: 'party', colors: ['#7f00ff', '#e100ff'], best: '3–10',
+    aka: ['默契拍檔', '默契考驗', '心有靈犀一點通', 'Mind meld', 'Convergence word game'],
+    tips: {
+      zh: ['連繫兩個詞時，先想最明顯的答案，對方多數也會這樣想。', '留意拍檔前幾次寫的詞，了解對方的思路。', '旁觀時如果兩個詞已經很接近，可以猜「會成功」。'],
+      en: ['When linking two words, go for the most obvious answer: your partner probably will too.', "Look at your partner's earlier words to follow their thinking.", 'When watching, bet "they will" once the two words are close.'],
+    },
+    faq: [
+      q('繁體和簡體寫法算一樣嗎？', 'Do traditional and simplified characters count as the same?', '算。大小寫、空格、標點和常見的繁簡寫法都不影響比較。', 'Yes. Case, spaces, punctuation and common traditional/simplified forms are ignored.'),
+      q('沒有輪到的人做甚麼？', 'What do the others do?', '每次猜兩人會不會成功，猜對得 1 分。', 'They bet each time on whether the pair will match, for 1 point.'),
+    ],
+  },
+  estimate: {
+    category: 'party', colors: ['#11998e', '#38ef7d'], best: '2–12',
+    aka: ['估算王', '估數字', '數字估算', 'Estimation game', 'Closest guess wins'],
+    tips: {
+      zh: ['先想一個你肯定的參考數字，再估計大概幾倍。', '不肯定的時候，選一個中間的數字比較穩妥。', '留意單位：米、公里、年份都不同。'],
+      en: ['Start from a number you know for sure and scale it.', 'When unsure, a middle-of-the-road guess is safer.', 'Watch the unit: metres, kilometres and years are very different.'],
+    },
+    faq: [
+      q('兩個人一樣接近怎樣計分？', 'What if two guesses are equally close?', '名次相同，得一樣的分數。', 'They share the place and score the same.'),
+    ],
+  },
+  'story-chain': {
+    category: 'party', colors: ['#c79081', '#dfa579'], best: '3–8',
+    aka: ['故事接龍', '接龍故事', '一人一句', 'Story chain', 'Exquisite corpse story'],
+    tips: {
+      zh: ['你只看到上一句，所以要接得自然，同時加一點意外。', '加入新角色或新地點，令故事更好笑。', '最後一兩句可以嘗試為故事收尾。'],
+      en: ['You only see the line before, so follow it but add a twist.', 'Bring in a new character or place to make it funnier.', 'Near the end, try to wrap the story up.'],
+    },
+    faq: [
+      q('可以看到整個故事嗎？', 'Can I see the whole story while writing?', '不可以，你只會看到上一句。全部人寫完後才公開並讀出整個故事。', 'No, only the line before. The whole story is revealed and read aloud at the end.'),
+    ],
+  },
 };
 
 // Strategy tips per role, shown in the guide pages ("Role strategy").

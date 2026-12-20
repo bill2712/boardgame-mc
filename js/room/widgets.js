@@ -3,7 +3,7 @@
 
 import { h, tx } from '../util.js';
 import { L } from '../i18n.js';
-import { bidAbove, norm } from './games/common.js';
+import { bidAbove, wordKey } from './games/common.js';
 
 const T = (zh, en) => L(tx(zh, en));
 const lines = (x) => [].concat(x ?? []).filter(Boolean);
@@ -227,7 +227,7 @@ export function renderExtraPanel(p, ctx) {
         const empty = values.findIndex((v) => !v);
         if (empty >= 0) { inputs[empty].focus(); return; }
         if (p.choice && !choice) { ctx.kit.toast(L(p.choice.label)); return; }
-        const bad = p.forbid ? inputs.findIndex((i) => p.forbid.includes(norm(i.value))) : -1;
+        const bad = p.forbid ? inputs.findIndex((i) => p.forbid.includes(wordKey(i.value))) : -1;
         if (bad >= 0) { ctx.kit.toast(L(p.forbidText || tx('不可以用這個詞。', 'You cannot use that word.'))); inputs[bad].focus(); return; }
         inputs.forEach((i) => { i.disabled = true; });
         btn.disabled = true;

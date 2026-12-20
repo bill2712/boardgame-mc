@@ -5,7 +5,7 @@ import { tx, shuffle, pick, randInt } from '../../util.js';
 import { wordPool } from '../../games/words.js';
 import { pickPanel, infoPanel, buttonsPanel, inputPanel, checkPick } from '../runtime.js';
 import {
-  engine, wordText, wordLangOption, collect, playerItems, seatOf, rotation, nextRound, finalScores, norm, tally, bidAbove, packOption, themeOption, withPack, packWords,
+  engine, wordText, wordLangOption, collect, playerItems, seatOf, rotation, nextRound, finalScores, wordKey, sameWord, tally, bidAbove, packOption, themeOption, withPack, packWords,
 } from './common.js';
 import { cleanStroke } from './party.js';
 import { MOST_LIKELY, HERD, WYR, TRUTHS, DARES } from './prompts.js';
@@ -71,7 +71,7 @@ export const herd = engine({
         validate: (s, d) => String(d.value || '').trim().slice(0, 24) || null,
       });
       const groups = new Map();
-      for (const [s, a] of ans) { const k = norm(a) || a; if (!groups.has(k)) groups.set(k, { text: a, seats: [] }); groups.get(k).seats.push(s); }
+      for (const [s, a] of ans) { const k = wordKey(a) || a; if (!groups.has(k)) groups.set(k, { text: a, seats: [] }); groups.get(k).seats.push(s); }
       const list = [...groups.values()].sort((a, b) => b.seats.length - a.seats.length);
       const top = list[0];
       const win = top && top.seats.length > 1 && (list.length === 1 || list[1].seats.length < top.seats.length) ? top : null;
@@ -183,7 +183,7 @@ export const drawGuess = engine({
         if (act !== 'g' || !guessers.includes(s) || got.includes(s)) return;
         const v = String(d.value || '').trim().slice(0, 24);
         if (!v) return;
-        if (norm(v) && (norm(v) === norm(word[0]) || norm(v) === norm(word[1]))) {
+        if (sameWord(v, word[0]) || sameWord(v, word[1])) {
           got.push(s);
           g.addPoints(s, Math.max(1, 5 - got.length + 1));
           g.addPoints(artist, 1);
