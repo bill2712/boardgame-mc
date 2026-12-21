@@ -137,6 +137,11 @@ export class RoomRuntime {
     const w = this.waitingOn();
     return w.length > 0 && w.every((s) => this.absent(s));
   }
+  /** True when every seat we wait for has left the game for good. */
+  onlyGoneLeft() {
+    const w = this.waitingOn();
+    return w.length > 0 && w.every((s) => this.gone.has(s));
+  }
 
   // ---------- helpers for game scripts ----------
   range() { return this.seats.map((s) => s.seat); }
@@ -286,7 +291,13 @@ export class RoomRuntime {
    * A countdown every phone shows in sync (by the host clock).
    * Ends when time is up, the host skips, or until() becomes true after an action.
    */
-  async timer(sec, { label = null, until = null, warn = false } = {}) {
+  /**
+   * A countdown. It ends early when until() is true, or when everyone it waits for has left.
+   * skipAbsent: also end early when they are only offline (a question that nobody here can
+   * answer). Talking timers leave it off: a phone that locks while people talk must not cut
+   * the time short.
+   */
+  async timer(sec, { label = null, until = null, warn = false, skipAbsent = false } = {}) {
     const st = this.step();
     if (st.fast || st.skipped) return;
     const total = sec * 1000 * this.scale;
@@ -300,7 +311,7 @@ export class RoomRuntime {
     try {
       for (;;) {
         const remaining = endsAt - Date.now();
-        if (remaining <= 0 || until?.() || this.onlyAbsentLeft()) break;
+        if (remaining <= 0 || until?.() || (skipAbsent ? this.onlyAbsentLeft() : this.onlyGoneLeft())) break;
         if (this.paused) {
           this.pub.timer = { paused: true, remaining, total, label };
           this.changed();

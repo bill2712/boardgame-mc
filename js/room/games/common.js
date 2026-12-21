@@ -107,7 +107,7 @@ export async function collect(g, { seats = g.alive(), panel, action, sec = null,
   });
   if (say) await g.say(say);
   const all = () => answers.size >= seats.length;
-  if (sec) await g.timer(sec, { label: timerLabel || label, until: all });
+  if (sec) await g.timer(sec, { label: timerLabel || label, until: all, skipAbsent: true });
   else await g.waitFor(all);
   g.handle(null);
   g.progress(null);
