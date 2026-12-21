@@ -152,7 +152,7 @@ export const fakeArtist = engine({
           canvas();
         });
         await g.say(tx(`${g.name(s)}，畫一筆。`, `${g.name(s)}, draw.`), { after: 0 });
-        await g.timer(setup.opts.strokeSec, { label: tx('畫一筆', 'Stroke'), until: () => drew });
+        await g.timer(setup.opts.strokeSec, { label: tx('畫一筆', 'Stroke'), until: () => drew, skipAbsent: true });
         g.handle(null);
         g.clearPanels();
       }
