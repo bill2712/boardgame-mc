@@ -316,6 +316,8 @@ export class ClientNet {
         this.pin = target;
         this.altPin = null;
         this.useAlt = false;
+        this.bestRtt = Infinity; // another phone's clock: measure the offset again
+        this.offset = 0;
         this.ev.onPin?.(target);
       }
       this.conn = conn;

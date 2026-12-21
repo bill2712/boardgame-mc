@@ -198,14 +198,16 @@ export class RoomScreen {
   showPlay(v) {
     const pub = v.pub;
     const priv = v.priv;
-    const night = !!pub.phase?.night;
+    const ended = v.stage === 'end';
+    const night = !ended && !!pub.phase?.night;
     if (night !== this.lastPhaseNight) {
       document.body.classList.toggle('night', night);
       document.body.classList.toggle('day', !night);
       if (this.lastPhaseNight !== null && this.isHost) sfx(night ? 'night' : 'day');
       this.lastPhaseNight = night;
     }
-    this.phaseEl.textContent = pub.phase ? L(pub.phase.title) : '';
+    // At the end the last step's title ("Round 4: vote") would be stale.
+    this.phaseEl.textContent = ended ? T('遊戲結束', 'Game over') : pub.phase ? L(pub.phase.title) : '';
     this.cardBtn.classList.toggle('hidden', !priv?.card);
     this.timer = pub.timer;
     const first = !this.sections.size;
@@ -335,7 +337,7 @@ export class RoomScreen {
     }
     if (!p) {
       if (!v.seat && v.stage === 'play' && !v.pub.reveal) {
-        return h('div', { class: 'panel room-panel' }, h('div', { class: 'panel-text' }, this.isHost ? T('這部裝置只做主持，沒有身份。', 'This device only narrates and has no role.') : T('這一局你沒有參加，可以在旁邊觀看。下一局會自動加入。', 'You are not in this game; you can watch. You will join the next one.')));
+        return h('div', { class: 'panel room-panel' }, h('div', { class: 'panel-text' }, this.isHost ? T('這部裝置只做主持，沒有身份。', 'This device only narrates and has no role.') : T('這一局你沒有參加，可以在旁邊觀看。下一局會自動加入。如果你本來在這一局，只是換了手機或者瀏覽器，請房主在玩家列按你原來的名字，把位置交給這部手機。', 'You are not in this game; you can watch. You will join the next one. If you were playing and switched phone or browser, ask the host to tap your old name in the player strip and hand your seat to this phone.')));
       }
       if (night) {
         return h('div', { class: 'panel room-panel night-idle' },
@@ -490,7 +492,14 @@ export class RoomScreen {
     dlg.append(h('div', { class: 'dialog-body' },
       h('div', { class: 'dialog-head' }, h('h2', {}, p.online ? '👤 ' : '📵 ', p.name), h('button', { class: 'icon-btn', 'aria-label': T('關閉', 'Close'), onclick: () => dlg.close() }, '✕')),
       h('p', { class: 'muted' }, p.online ? T('這位玩家在線。', 'This player is online.') : T(`這位玩家斷線了${p.off ? `（${p.off} 秒）` : ''}。手機重新打開網頁就會自動連線回來。`, `This player is offline${p.off ? ` (${p.off}s)` : ''}. They reconnect by reopening the page.`)),
+      p.online || !host.unseated().some((x) => host.online(x.pid)) ? null
+        : h('p', { class: 'muted small' }, T('如果這位玩家換了手機或者瀏覽器重新加入，按下面的名字，讓新手機接手這個位置。', 'If this player rejoined on another phone or browser, tap their new name below to give that phone this seat.')),
       h('div', { class: 'btn-col' },
+        // Came back on another phone or browser: hand this seat to that phone.
+        p.online ? null : host.unseated().filter((x) => host.online(x.pid)).map((x) => h('button', { class: 'btn big primary', onclick: () => {
+          if (host.giveSeat(pid, x.pid)) kit.toast(T(`${x.name} 的手機已接手 ${p.name} 的位置`, `${x.name}'s phone now plays as ${p.name}`));
+          dlg.close();
+        } }, '📲 ', T(`交給「${x.name}」的手機接手`, `Hand this seat to ${x.name}'s phone`))),
         h('button', { class: 'btn big', onclick: () => { host.skipSeat(pid); dlg.close(); kit.toast(T(`已跳過 ${p.name} 這一步`, `Skipped ${p.name} for this step`)); } }, '⏭ ', T('這一步跳過這位玩家', 'Skip them for this step')),
         h('button', { class: 'btn big danger', onclick: () => { if (confirm(T(`把 ${p.name} 移出這局遊戲？之後輪到這位玩家的步驟都會跳過。`, `Remove ${p.name} from the game? Their turns will be skipped from now on.`))) { host.kick(pid); dlg.close(); } } }, '🚪 ', T('移出遊戲', 'Remove from the game')),
         h('button', { class: 'btn', onclick: () => dlg.close() }, T('取消', 'Cancel')))));
