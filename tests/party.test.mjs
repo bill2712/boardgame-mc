@@ -211,6 +211,35 @@ test('host: offline players are skipped automatically after a grace period', asy
   host.close();
 });
 
+test('host: a player who comes back on another phone gets their seat back', async () => {
+  const { host, net } = makeHost('undercover');
+  await host.open(null);
+  try {
+    await join(host, net(), ['p1', 'p2', 'p3', 'p4']);
+    host.startGame();
+    await sleep(40);
+    const seat = host.seatOf.get('p2');
+    const card = host.rt.priv.get(seat).card;
+    net().online.delete('p2');
+    // Same person, new browser: a new player id that joins mid-game without a seat.
+    await join(host, net(), ['p2-new']);
+    assert.equal(net().last('p2-new').v.seat, null);
+    assert.deepEqual(host.unseated().map((p) => p.pid), ['p2-new']);
+    assert.equal(host.giveSeat('p1', 'p2-new'), false, 'not the seat of a player who is still online');
+    assert.equal(host.giveSeat('p2', 'p3'), false, 'only to a player without a seat');
+    assert.ok(host.giveSeat('p2', 'p2-new'));
+    await sleep(50);
+    const v = net().last('p2-new').v;
+    assert.equal(v.seat, seat);
+    assert.deepEqual(v.priv.card, card, 'the new phone sees the old phone\'s card');
+    assert.equal(host.players.filter((p) => p.name === 'p2').length, 1, 'keeps the old name, no extra player');
+    assert.ok(!host.players.some((p) => p.pid === 'p2'));
+    assert.equal(host.seatOf.has('p2'), false);
+    assert.equal(host.snapshot().game.seats.find(([, s]) => s === seat)[0], 'p2-new', 'saved for a reload');
+    assert.equal(host.giveSeat('p2', 'p2-new'), false);
+  } finally { host.close(); }
+});
+
 test('host: the big screen gets the public view and reads the narration', async () => {
   const { host, net, spoken } = makeHost('undercover');
   await host.open(null);

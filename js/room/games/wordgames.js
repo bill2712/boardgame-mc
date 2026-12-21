@@ -442,10 +442,10 @@ export const werewords = engine({
     let winner;
     let votes = new Map();
     if (found) {
-      await g.say(seer ? tx('猜中了！狼人請在手機上找出預言家。', 'Found it! Werewolves, find the Seer on your phones.') : tx('猜中了！村民勝利！', 'Found it! The village wins!'));
+      await g.say(seer ? tx('猜中了！狼人請公開身份，一起商量誰是預言家，然後每位狼人都在手機投同一個人。', 'Found it! Werewolves, reveal yourselves, agree out loud on who the Seer is, then all vote for that player on your phones.') : tx('猜中了！村民勝利！', 'Found it! The village wins!'));
       if (seer) {
         g.phase(tx('狼人找預言家', 'Werewolves hunt the Seer'));
-        votes = await vote(g, { voters: wolves, candidates: seats.filter((s) => !wolves.includes(s)), sec: 40, title: tx('🐺 誰是預言家？', '🐺 Who is the Seer?') });
+        votes = await vote(g, { voters: wolves, candidates: seats.filter((s) => !wolves.includes(s)), sec: 60, title: tx('🐺 誰是預言家？', '🐺 Who is the Seer?'), text: null });
         const { top } = tally(votes, seats);
         winner = top.length === 1 && top[0] === seer ? 'evil' : 'good';
         await g.say(winner === 'evil' ? tx(`狼人找到了預言家 ${g.name(seer)}，狼人勝利！`, `The werewolves found the Seer, ${g.name(seer)}. Werewolves win!`) : tx('狼人找錯了，村民勝利！', 'The werewolves missed. The village wins!'));

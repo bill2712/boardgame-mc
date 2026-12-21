@@ -336,6 +336,35 @@ export class RoomHost {
   /** Older name, used by the lobby. */
   removePlayer(pid) { this.kick(pid); }
 
+  /** Players with no seat in the game on screen (joined late, or came back on another phone). */
+  unseated() {
+    if (this.stage === 'lobby') return [];
+    return this.players.filter((p) => p.pid !== this.hostPid && !this.seatOf.has(p.pid) && !this.tvs.has(p.pid));
+  }
+
+  /**
+   * A player came back on another phone or browser, which counts as a new player: give that phone
+   * the old phone's seat. It takes over the old player's name, seat, place in the list and room record.
+   * Only for an offline seat (the host phone is always online).
+   */
+  giveSeat(fromPid, toPid) {
+    const seat = this.seatOf.get(fromPid);
+    const from = this.players.find((p) => p.pid === fromPid);
+    const to = this.players.find((p) => p.pid === toPid);
+    if (!seat || !from || !to || fromPid === toPid || this.online(fromPid) || this.seatOf.has(toPid) || toPid === this.hostPid || this.rt?.isGone(seat)) return false;
+    this.seatOf.delete(fromPid);
+    this.seatOf.set(toPid, seat);
+    from.pid = toPid;
+    this.players = this.players.filter((p) => p !== to);
+    if (this.totals[fromPid]) { this.totals[toPid] = this.totals[fromPid]; delete this.totals[fromPid]; }
+    for (const pid of [fromPid, toPid]) { this.offlineSince.delete(pid); this.sent.delete(pid); }
+    if (this.backupSent.pid === fromPid || this.backupSent.pid === toPid) this.backupSent = { pid: null, json: null };
+    this.net?.drop(fromPid); // if the old phone comes back, it joins as a new player
+    this.save();
+    this.push();
+    return true;
+  }
+
   /** Skip a seat for the question it is on now (the host tapped an offline player). */
   skipSeat(pid) {
     const seat = this.seatOf.get(pid);

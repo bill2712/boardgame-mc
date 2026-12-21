@@ -273,7 +273,8 @@ export const secretHitler = engine({
     while (!winner) {
       let nextPres = special;
       special = null;
-      while (!nextPres) { const s = presOrder[pi++ % n]; if (!out.includes(s)) nextPres = s; }
+      for (let k = 0; !nextPres && k < n; k++) { const s = presOrder[pi++ % n]; if (!out.includes(s) && !g.isGone(s)) nextPres = s; }
+      nextPres ??= presOrder[pi++ % n]; // everyone left: keep going, the host can end the game
       pres = nextPres;
       chan = null;
       const living = alive();
@@ -333,7 +334,16 @@ export const secretHitler = engine({
           discard.push(...two);
           tracker++;
           await g.say(tx(`否決成功，兩張法案都棄掉。選舉失敗 ${tracker} 次。`, `Vetoed. Both policies are discarded. Failed elections: ${tracker}.`));
-          if (tracker >= 3) { const [top] = draw(1); enact(top); tracker = 0; lastPres = null; lastChan = null; checkWin(); }
+          if (tracker >= 3) {
+            const [top] = draw(1);
+            enact(top);
+            tracker = 0;
+            lastPres = null;
+            lastChan = null;
+            board();
+            await g.say(tx(`連續三次選舉失敗，自動通過最頂的法案：${POL[top].name.zh}。`, `Three failed elections: the top policy is enacted automatically: ${POL[top].name.en}.`));
+            checkWin();
+          }
           continue;
         }
         await g.say(tx('總統不同意，總理必須通過一張法案。', 'The President refuses; the Chancellor must enact one.'));
