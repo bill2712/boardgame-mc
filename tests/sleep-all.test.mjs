@@ -40,12 +40,12 @@ RoomRuntime.prototype.timer = async function (sec, o = {}) {
   timers.push({ label: o.label?.zh, sec, took: (now - t0) / 1000, answered, talk: !!o.talk, dark: dark - d0 });
 };
 
-/** Play one game with 5 people (or as near as it allows). locks(i) → [[off, on], …] in seconds. */
-async function playRoom(engine, { locks = () => [], hostDark = [] }) {
+/** Play one game with n people (or as near as it allows). locks(i) → [[off, on], …] in seconds. */
+async function playRoom(engine, { n: want = 5, locks = () => [], hostDark = [] }) {
   due.clear();
   timers = [];
   dark = 0;
-  const n = Math.max(engine.min, Math.min(engine.max, 5));
+  const n = Math.max(engine.min, Math.min(engine.max, want));
   const online = new Set();
   const asleep = new Set();
   const bots = new Map();
@@ -106,5 +106,8 @@ for (const engine of Object.values(ROOM_GAMES)) {
     await playRoom(engine, { locks: (i) => (i === 1 ? every(12, 25, 20) : []) });      // one player keeps locking their phone
     await playRoom(engine, { locks: (i) => every(10 + i, 40, 15) });                    // everybody does
     await playRoom(engine, { hostDark: [[25, 60], [150, 60], [320, 60], [500, 45]] });  // the host's own phone
+  });
+  test(`${engine.id}: ten players, half of them with dark phones`, async () => {
+    await playRoom(engine, { n: 10, locks: (i) => (i % 2 ? every(8 + 3 * i, 30, 25) : []) });
   });
 }

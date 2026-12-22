@@ -23,6 +23,8 @@ import { resultMethods } from './results.js';
 
 /** Games whose cards are named roles though the setup has no role list. */
 const NAMED_ROLES = ['resistance', 'secret-hitler', 'insider'];
+/** Rough width of a name: a Chinese character or an emoji counts as two letters. */
+const nameWidth = (name) => [...String(name)].reduce((w, c) => w + (c.codePointAt(0) > 0x2e7f ? 2 : 1), 0);
 const HANDOFF_WAIT = 12000; // ms without the host before the backup phone is offered to take over
 
 export class RoomScreen {
@@ -309,13 +311,22 @@ export class RoomScreen {
     this.paintTimer();
     const p = priv?.panel;
     const turnKey = isActionable(p) ? JSON.stringify([p.id, p.kind, p.title, p.text]) : null;
-    if (turnKey && turnKey !== this.turnKey) this.yourTurn();
+    if (turnKey && turnKey !== this.turnKey) { this.yourTurn(); this.answered = true; }
     this.turnKey = turnKey;
+    // With a full table the name strip and the panels are tall, so this phone may be scrolled down when the
+    // result comes up above. Bring it back into view, once per result.
+    const news = v.stage === 'end' ? 'end' : pub.board ? JSON.stringify([pub.board].flat().map((b) => [b?.kind, b?.title, b?.big])) : null;
+    if (news !== this.news && !turnKey && (v.stage === 'end' || (this.answered && news))) { // a TV only moves at the end: it has no turns
+      this.answered = false;
+      this.showResult(v.stage === 'end' ? ['.outcome', '.winner-line', '.board'] : ['.board']);
+    }
+    this.news = news;
     // News at night (you saw the thief, you were picked): bring it into view, but no buzz on the table.
     const seeKey = !turnKey && night && p?.kind === 'info' && p.tone !== 'done' ? JSON.stringify([p.title, p.lines]) : null;
     if (seeKey && seeKey !== this.seeKey) this.showPanel('.room-panel.night-act');
     this.seeKey = seeKey;
     // Something to read or do on this phone: shrink the narration and the countdown so it fits on screen.
+    this.body.classList.toggle('has-board', !!(priv?.board || pub.board));
     this.body.classList.toggle('has-act', !!p && !this.isTv && !pub.reveal && v.stage === 'play');
     if (v.stage === 'end' && v.priv && v.gid && !this.demo && !this.isTv && gameById(v.game)?.category !== 'tool') { // tools (picker, timer) are not games played
       const c = v.priv.card;
@@ -362,6 +373,18 @@ export class RoomScreen {
     if (navigator.userActivation?.hasBeenActive !== false) { try { navigator.vibrate?.([160, 80, 160]); } catch { /* not supported */ } }
     if (!this.isHost) sfx('chime'); // the host phone is already talking
     this.showPanel('.room-panel.my-turn');
+  }
+
+  /** Scroll back up to a result that is hidden behind the header, or down to one below the screen. */
+  showResult(sels) {
+    requestAnimationFrame(() => {
+      const el = sels.map((s) => this.body.querySelector(s)).find(Boolean); // the first that is there, wherever it is on the page
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const head = Math.ceil(document.querySelector('.room-play .play-top')?.getBoundingClientRect().bottom || 0);
+      el.style.scrollMarginTop = `${head + 12}px`;
+      if (r.top < head || r.top > window.innerHeight - 80) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }
 
   /** Scroll the action panel into view, clear of the sticky header. */
@@ -454,7 +477,7 @@ export class RoomScreen {
           const cols = p.cols?.[gid] || (gid === 'c' ? 3 : null);
           return h('div', { class: `grid ${cols === 3 ? 'three' : ''} ${p.layout === 'words' ? 'words' : ''}`, style: cols && cols !== 3 ? { gridTemplateColumns: `repeat(${cols}, 1fr)` } : null }, items.map((it) => {
             const c = h('button', { class: `cell ${gid === 'c' ? 'center-card' : ''} ${it.tone ? `tone-${it.tone}` : ''}`, disabled: !!it.disabled, onclick: () => toggleItem(it) },
-              gid === 'p' ? [h('span', { class: 'cell-main small-name' }, it.label), h('span', { class: 'cell-name' }, `#${it.sub}`)]
+              gid === 'p' ? [h('span', { class: `cell-main small-name ${nameWidth(it.label) > 6 ? 'long' : ''}` }, it.label), h('span', { class: 'cell-name' }, `#${it.sub}`)]
                 : [h('span', { class: 'cell-main' }, L(it.label)), it.sub ? h('span', { class: 'cell-sub' }, L(it.sub)) : null]);
             cells.set(it.id, c);
             return c;

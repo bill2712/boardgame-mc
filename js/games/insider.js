@@ -7,7 +7,7 @@ export default {
   emoji: '🤫',
   name: tx('內鬼 Insider', 'Insider'),
   tagline: tx('五分鐘問是非題猜詞，再揪出暗中帶路的內鬼', 'Guess the word with yes/no questions, then catch the Insider'),
-  players: { min: 4, max: 8, default: 6 },
+  players: { min: 4, max: 10, default: 6 },
   time: '15',
   rules: {
     zh: [

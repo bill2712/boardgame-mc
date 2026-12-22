@@ -82,7 +82,8 @@ describe('one phone', { concurrency: 4 }, () => {
       const errors = [];
       const p = await newPage(browser, errors);
       try {
-        await start(p, servers.url(`#/game/${game.id}`), game.players.min);
+        const n = Math.min(game.players.max, Math.max(game.players.min, Number(process.env.E2E_PLAYERS) || 0)); // E2E_PLAYERS=10: a full table
+        await start(p, servers.url(`#/game/${game.id}`), n);
         await playToEnd(p);
         assert.deepEqual(errors, []);
       } finally {
