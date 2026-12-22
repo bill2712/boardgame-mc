@@ -1,5 +1,5 @@
 // Offline support: network first, cache as fallback, so updates show up right away.
-const CACHE = 'bgmc-v22';
+const CACHE = 'bgmc-v23';
 const FILES = [
   './',
   'index.html',
@@ -10,6 +10,8 @@ const FILES = [
   'icons/icon-512.png',
   'js/app.js',
   'js/util.js',
+  'js/version.js',
+  'js/report.js',
   'js/recent.js',
   'js/settings.js',
   'js/history.js',
@@ -85,7 +87,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -94,12 +96,16 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 
+// Ask the server whether each file changed, instead of trusting the browser's own 10-minute copy:
+// a phone must not mix old and new files. (Some browsers refuse options on page loads.)
+const fresh = (req) => (req.cache === 'no-store' ? fetch(req) : fetch(req, { cache: 'no-cache' }).catch(() => fetch(req)));
+
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fresh(e.request)
       .then((res) => {
-        if (res.ok) {
+        if (res.ok && e.request.cache !== 'no-store') {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(e.request, copy));
         }

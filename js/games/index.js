@@ -33,6 +33,14 @@ export const GAMES = LIST.map((g) => Object.assign(g, CONTENT[g.id] || {}, { cat
 export const gameById = (id) => GAMES.find((g) => g.id === id);
 
 /** Build a fresh setup for a game and player count, keeping option values when given. */
+/** Is n inside the game's best player range ("6–8", "6+")? */
+export function bestFor(g, n) {
+  const r = /^(\d+)\s*[–-]\s*(\d+)$/.exec(g.best || '');
+  if (r) return n >= +r[1] && n <= +r[2];
+  const up = /^(\d+)\+$/.exec(g.best || '');
+  return up ? n >= +up[1] : false;
+}
+
 export function makeSetup(game, n, prevOpts) {
   const opts = {};
   for (const o of game.options) opts[o.id] = validOption(o, prevOpts?.[o.id]) ? prevOpts[o.id] : o.default;

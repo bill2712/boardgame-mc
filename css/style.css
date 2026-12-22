@@ -1045,3 +1045,27 @@ body.tv-mode .night-idle .panel-title { font-size: 40px; }
 }
 /* The small countdown sits where the moon is: fade the moon while this phone has something to do. */
 body.night:has(.room-body.has-act) .moon { opacity: .18; }
+
+/* ---------- changing games in a room, old versions, problem reports ---------- */
+.game-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.game-now .row-label { flex: 1 1 110px; min-width: 0; }
+.game-now .row-label b { font-size: 17px; }
+.game-now .btn { flex: none; }
+.pick-game { width: min(680px, calc(100% - 24px)); }
+.pick-game .room-game { border: 0; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.pick-game .room-game:disabled { opacity: .5; cursor: default; }
+.pick-game .room-game:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.pick-game .rg-emoji { font-size: 26px; }
+.pick-game details .room-games { margin-top: 10px; }
+.pl-tag.old { background: var(--neutral-soft); }
+.version-box { justify-content: space-between; gap: 10px; }
+.version-box .btn { flex: none; }
+.report-row { text-align: center; padding: 4px 0; }
+.report-row .report-link { padding: 6px 14px; border-radius: 999px; text-decoration: none; color: var(--text); background: color-mix(in srgb, var(--surface-solid) 85%, transparent); border: 1px solid var(--line); }
+.report-text { font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre; overflow: auto; }
+.update-bar {
+  position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 60; max-width: 520px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 16px; font-weight: 700; font-size: 14px;
+  background: var(--surface-solid); color: var(--text); border: 1px solid var(--line); box-shadow: 0 14px 40px rgba(0, 0, 0, .35);
+}
+body.playing .update-bar { display: none; } /* never over a game; rooms have their own notice */

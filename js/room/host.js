@@ -6,6 +6,8 @@ import { tx, setRandom, seededRandom } from '../util.js';
 import { HostNet, randomPin } from './net.js';
 import { RoomRuntime, ABORT, STOP, actionable } from './runtime.js';
 import { loadRecent, saveRecent } from '../recent.js';
+import { VERSION, compareVersion } from '../version.js';
+import { note, noteError } from '../report.js';
 import { addGame, computeAwards, awardLine } from './awards.js';
 
 const SAVE_KEY = 'bgmc-room-host';
@@ -133,6 +135,9 @@ export class RoomHost {
     this.tookOverFrom = null; // name of the host this phone replaced
     this.night = newId();     // this room's night, for the long-term records
     this.presetRoles = null;  // cards from a saved setup, used once they fit the players
+    this.packChosen = false;  // the host picked a word list by hand
+    this.setups = {};         // game id → its settings, for coming back to a game played earlier tonight
+    this.played = {};         // game id → how many times it was finished in this room
   }
 
   // ---------- room lifecycle ----------
@@ -150,6 +155,9 @@ export class RoomHost {
       if (saved.totals && typeof saved.totals === 'object') this.totals = saved.totals;
       if (typeof saved.night === 'string') this.night = saved.night;
       if (saved.presetRoles && typeof saved.presetRoles === 'object') this.presetRoles = saved.presetRoles;
+      this.packChosen = !!saved.packChosen;
+      if (saved.setups && typeof saved.setups === 'object') this.setups = saved.setups;
+      if (saved.played && typeof saved.played === 'object') this.played = saved.played;
       if (Array.isArray(saved.words)) this.words = cleanWords(saved.words);
     }
     if (takeover) {
@@ -226,7 +234,7 @@ export class RoomHost {
       gameId: this.engine.id, pin: this.pin, backupPin: this.backupPin, hostPid: this.hostPid,
       hostPlays: this.hostPlays, autoSkip: this.autoSkip, rotate: this.rotate, tvVoice: this.tvVoice,
       players: this.players.map(({ pid, name }) => ({ pid, name })), setup: this.setup, customRoles: this.customRoles, totals: this.totals, words: this.words,
-      night: this.night, presetRoles: this.presetRoles, game: this.gameState(),
+      night: this.night, presetRoles: this.presetRoles, packChosen: this.packChosen, setups: this.setups, played: this.played, game: this.gameState(),
     };
   }
 
@@ -309,6 +317,7 @@ export class RoomHost {
       } else if (this.stage === 'lobby' && msg.name) {
         p.name = this.uniqueName(msg.name, pid);
       }
+      p.app = Number(msg.app) || 0; // its version; versions before 23 did not say
       this.sent.delete(pid); // always send a full view after (re)connecting
       if (this.seatOf.has(pid)) this.rt?.unpassSeat(this.seatOf.get(pid));
       if (this.backupSent.pid === pid) this.backupSent = { pid: null, json: null }; // it may have lost its copy
@@ -368,6 +377,7 @@ export class RoomHost {
     this.seatOf.delete(fromPid);
     this.seatOf.set(toPid, seat);
     from.pid = toPid;
+    from.app = to.app;
     this.players = this.players.filter((p) => p !== to);
     if (this.totals[fromPid]) { this.totals[toPid] = this.totals[fromPid]; delete this.totals[fromPid]; }
     for (const pid of [fromPid, toPid]) { this.offlineSince.delete(pid); this.sent.delete(pid); }
@@ -527,10 +537,11 @@ export class RoomHost {
   }
 
   newRuntime(names, replay = null) {
+    const gameId = this.engine.id; // a game that was just ended must not write into the next one
     return new RoomRuntime({
       seats: names.map((name, i) => ({ seat: i + 1, name })),
       speak: (text) => this.say(text), cancelSpeech: () => this.hush(), narrate: this.speech.narrate, gap: this.speech.gap,
-      onChange: () => this.push(), onLog: () => this.saveSoon(), scale: this.scale, replay, used: this.game.used, onUse: (ids) => { this.recent = ids; if (this.persist) saveRecent(this.engine.id, ids); },
+      onChange: () => this.push(), onLog: () => this.saveSoon(), scale: this.scale, replay, used: this.game.used, onUse: (ids) => { if (gameId === this.engine.id) this.recent = ids; if (this.persist) saveRecent(gameId, ids); },
     });
   }
 
@@ -595,6 +606,7 @@ export class RoomHost {
     } catch (e) {
       if (e === ABORT) return false;
       console.error(e);
+      noteError(e, this.engine.id);
       if (resumed && rt.replay) { this.toLobby(); return false; } // could not rebuild it: back to the lobby
       rt.pub.caption = tx(`出錯了：${e.message || e}`, `Something went wrong: ${e.message || e}`);
     } finally {
@@ -604,6 +616,7 @@ export class RoomHost {
     this.stage = 'end';
     this.resumed = false;
     this.addTotals(rt);
+    this.played[this.engine.id] = (this.played[this.engine.id] || 0) + 1;
     this.save();
     this.onRecord(rt.result, { id: this.night, game: this.engine.id, board: this.leaderboard() });
     this.push();
@@ -622,6 +635,32 @@ export class RoomHost {
     this.fitRoles();
     this.save();
     this.push();
+  }
+
+  /**
+   * Play another game in this room: the PIN, the players, the scores, the words and the room settings
+   * stay; only the game and its own settings change. Not while a game is running. Returns true if it switched.
+   */
+  switchGame(engine) {
+    if (!engine || this.closed || this.starting || this.stage === 'play' || engine.id === this.engine.id) return false;
+    const { roles, opts } = this.setup;
+    this.setups[this.engine.id] = { roles, opts, customRoles: this.customRoles, presetRoles: this.presetRoles, packChosen: this.packChosen };
+    const was = this.setups[engine.id];
+    this.engine = engine;
+    this.setup = {
+      roles: { ...engine.defaults(1), ...was?.roles },
+      opts: { ...Object.fromEntries(engine.options.map((o) => [o.id, o.default])), ...was?.opts },
+    };
+    this.customRoles = !!was?.customRoles;
+    this.presetRoles = was?.presetRoles || null;
+    this.packChosen = !!was?.packChosen;
+    this.recent = null; // each game remembers its own words
+    this.rotated = false;
+    this.awards = null;
+    this.usePack();
+    note(`switch to ${engine.id}`);
+    this.toLobby(); // clears the old game, fits the cards, saves, sends the backup and the views
+    return true;
   }
 
   /** Endless games: finish after the current round and show the final scores. */
@@ -729,17 +768,21 @@ export class RoomHost {
       game: this.engine.id,
       pin: this.pin,
       host: isHost,
+      app: VERSION,
       tv,
       tvs: this.tvOnline().length,
       players: this.players.map((p) => ({
         name: p.name, online: this.online(p.pid), isHost: p.pid === this.hostPid, me: p.pid === pid,
         seat: this.seatOf.get(p.pid) || null, out: this.stage === 'lobby' && !this.hostPlays && p.pid === this.hostPid,
         off: playing && isHost ? this.offlineFor(p.pid) : 0,
+        old: isHost && p.app != null && compareVersion(p.app) === 'theirs', // tell the host whose phone needs a reload
       })),
       endless: !!this.engine.endless,
       totals: this.stage === 'play' ? null : this.leaderboard(),
       awards: this.stage === 'play' ? null : this.awards,
       flags: { autoSkip: this.autoSkip, rotate: this.rotate, tvVoice: this.tvVoice },
+      played: isHost && !tv ? { ...this.played } : null,
+      behind: isHost && this.players.some((p) => compareVersion(p.app ?? VERSION) === 'old'), // this host phone is the old one
       handoff: this.handoffFor(pid),
       tookOverFrom: isHost ? this.tookOverFrom : null,
       music: tv && this.tvVoice ? this.speech.voice?.() || null : null, // the big screen plays the music when it narrates

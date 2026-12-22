@@ -8,7 +8,7 @@ import { unlockAudio } from '../sound.js';
 import { ROOM_GAMES } from './games/index.js';
 import { T, kit, askName, inviteText } from './shared.js';
 import { presetCard } from '../presets.js';
-import { gameById } from '../games/index.js';
+import { gameById, bestFor } from '../games/index.js';
 
 /** Mixed into RoomScreen (see screen.js). */
 export const lobbyMethods = {
@@ -43,10 +43,13 @@ export const lobbyMethods = {
       h('div', { class: 'player-list' }, v.players.map((p, i) => h('div', { class: `pl ${p.online ? '' : 'off'} ${p.out ? 'out' : ''}` },
         h('span', { class: 'pl-dot', title: p.online ? T('在線', 'Online') : T('離線', 'Offline') }),
         h('span', { class: 'pl-name' }, p.name),
+        p.old ? h('span', { class: 'pl-tag old' }, T('舊版本', 'Old version')) : null,
         p.isHost ? h('span', { class: 'pl-tag' }, p.out ? T('主持', 'Narrator') : T('房主', 'Host')) : null,
         p.me ? h('span', { class: 'pl-tag me' }, T('你', 'You')) : null,
         p.me ? h('button', { class: 'link-btn small', onclick: () => this.rename() }, '✏️') : null,
         host && !p.isHost ? h('button', { class: 'link-btn small', 'aria-label': T('移除', 'Remove'), onclick: () => { if (confirm(T(`把 ${p.name} 移出房間？`, `Remove ${p.name}?`))) host.removePlayer(host.players[i].pid); } }, '✕') : null))),
+      v.players.some((p) => p.old && p.online) ? h('div', { class: 'msg warn old-phones' }, '🆕 ', T(`${v.players.filter((p) => p.old && p.online).map((p) => p.name).join('、')} 的手機用的是舊版本，可能會出錯。請關掉頁面，再打開一次連結。`,
+        `Old version on: ${v.players.filter((p) => p.old && p.online).map((p) => p.name).join(', ')}. Close the page there and open the link again.`)) : null,
       v.handoff ? h('p', { class: 'muted small handoff-note' }, '🛟 ', v.handoff.me
         ? T('你是後備主持：如果主持的手機出事，你可以接手，遊戲會繼續。', 'You are the backup host: if the host\'s phone fails, you can take over and the game goes on.')
         : T(`後備主持：${v.handoff.name}（主持的手機出事時可以接手）`, `Backup host: ${v.handoff.name} (can take over if the host's phone fails)`)) : null,
@@ -143,8 +146,40 @@ export const lobbyMethods = {
         kit.toggle(v.flags.rotate, (x) => host.setFlag('rotate', x))) : null,
       kit.moodBox()) : null;
 
-    this.body.replaceChildren(h('div', { class: 'room-lobby' }, joined, pinCard, players, this.renderAwards(v), this.renderTotals(v.totals), this.renderAwardsButton(v),
-      host ? this.renderPresets(v, n) : null, settingsSec, this.renderWords(v), roomSec, host ? this.renderTvCard(v) : null, summary, start));
+    const gameCard = !host ? null : h('section', { class: 'card-sec game-now' },
+      h('span', { class: 'rg-emoji' }, this.meta.emoji),
+      h('div', { class: 'row-label' }, h('div', { class: 'muted small' }, T('這局玩', 'Playing')), h('b', {}, L(this.meta.name))),
+      h('button', { class: 'btn switch-game', onclick: () => this.pickGame() }, '🔀 ', T('換遊戲', 'Change game')));
+
+    this.body.replaceChildren(h('div', { class: 'room-lobby' }, joined, gameCard, pinCard, players, this.renderAwards(v), this.renderTotals(v.totals), this.renderAwardsButton(v),
+      host ? this.renderPresets(v, n) : null, settingsSec, this.renderWords(v), roomSec, host ? this.renderTvCard(v) : null, summary, this.reportLink(), start));
+  },
+
+  /** The host picks the next game for the same room: the ones that suit the group first. */
+  pickGame() {
+    const v = this.view;
+    const n = this.host.seated().length;
+    const all = Object.keys(ROOM_GAMES).map((id) => ({ id, g: gameById(id), min: ROOM_GAMES[id].min, max: ROOM_GAMES[id].max, best: bestFor(gameById(id), n) }));
+    const fits = all.filter((x) => n >= x.min && n <= x.max).sort((a, b) => b.best - a.best);
+    const rest = all.filter((x) => n < x.min || n > x.max);
+    const dlg = h('dialog', { class: 'dialog pick-game' });
+    dlg.addEventListener('close', () => { dlg.remove(); if (this.dialog === dlg) this.dialog = null; });
+    const card = ({ id, g, min, max, best }) => {
+      const times = v.played?.[id] || 0;
+      const now = id === v.game;
+      return h('button', { class: 'room-game small', 'data-game': id, disabled: now, style: { '--c1': g.colors[0], '--c2': g.colors[1] }, onclick: () => { dlg.close(); this.switchTo?.(id); } },
+        h('span', { class: 'rg-emoji' }, g.emoji),
+        h('span', {}, h('b', {}, L(g.name)), h('small', {}, now ? T('現在這個', 'This one') : [best ? '⭐ ' : '', `👥 ${min}–${max}`, times ? T(` · 玩過 ${times} 次`, ` · played ×${times}`) : ''])));
+    };
+    dlg.append(h('div', { class: 'dialog-body' },
+      h('div', { class: 'dialog-head' }, h('h2', {}, '🔀 ', T('換遊戲', 'Change game')), h('button', { class: 'icon-btn', 'aria-label': T('關閉', 'Close'), onclick: () => dlg.close() }, '✕')),
+      h('p', { class: 'muted small' }, T('房間 PIN、玩家和排行榜都會保留，大家的手機會自動跟著轉。', 'The room PIN, players and leaderboard stay; every phone follows by itself.')),
+      h('h3', { class: 'dialog-sub' }, T(`適合 ${n} 人（⭐ 最好玩）`, `Fits ${n} player${n === 1 ? '' : 's'} (⭐ best)`)),
+      h('div', { class: 'room-games' }, fits.map(card)),
+      rest.length ? h('details', { class: 'night-log' }, h('summary', {}, T(`人數不合的遊戲（${rest.length} 個）`, `Games for other group sizes (${rest.length})`)), h('div', { class: 'room-games' }, rest.map(card))) : null));
+    document.body.append(dlg);
+    this.dialog = dlg;
+    dlg.showModal();
   },
 
   /** The room word pack: the host edits the list, players can add words without seeing it. */
