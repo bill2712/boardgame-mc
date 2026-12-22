@@ -101,7 +101,7 @@ test('room: cheese thief plays to the end with every player count', async () => 
         const thieves = g.pub.reveal.rows.filter((r) => r.main.en.includes('Cheese Thief'));
         assert.equal(thieves.length, 1, 'exactly one thief');
         const followers = g.pub.reveal.rows.filter((r) => r.main.en.includes('(Follower)')).length;
-        if (n >= 6) assert.equal(followers, n === 6 ? 1 : 2, `followers n=${n}`);
+        if (n >= 6) assert.equal(followers, n === 6 ? 1 : n <= 9 ? 2 : 3, `followers n=${n}`);
         if (n === 4) assert.equal(followers, 0);
         // The thief's own note says they stole the cheese.
         const thiefSeat = thieves[0].seat;

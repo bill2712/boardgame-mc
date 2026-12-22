@@ -2,7 +2,7 @@
 // The phones show who else is awake, so nobody needs to open their eyes at the table.
 
 import { tx, shuffle, randInt } from '../../util.js';
-import { DICE, R, RESULT, SPREAD_LABEL, rollDice, followerRule, cheeseWinner } from '../../games/cheese-thief.js';
+import { DICE, R, RESULT, SPREAD_LABEL, rollDice, followerRule, followerCount, cheeseWinner } from '../../games/cheese-thief.js';
 import { pickPanel, infoPanel, buttonsPanel, checkPick } from '../runtime.js';
 import { lookAtCards, discuss, vote, tally, playerItems, seatOf } from './common.js';
 
@@ -18,12 +18,12 @@ export function cheesePersonal(role, follower, winner) {
 export default {
   id: 'cheese-thief',
   min: 4,
-  max: 8,
+  max: 10,
   roles: [],
   options: [
     { id: 'hourSec', label: tx('每個時間醒來多久', 'Time awake at each hour'), min: 6, max: 20, step: 1, unit: 'sec', default: 12 },
     { id: 'talk', label: tx('白天討論時間', 'Discussion time'), min: 1, max: 10, step: 1, unit: 'min', default: 3 },
-    { id: 'fall', type: 'toggle', label: tx('加入背鍋鼠（6–8 人）', 'Add the Fall Mouse (6–8 players)'), default: false },
+    { id: 'fall', type: 'toggle', label: tx('加入背鍋鼠（6 人或以上）', 'Add the Fall Mouse (6 or more players)'), default: false },
     { id: 'spread', type: 'toggle', label: SPREAD_LABEL, default: true },
   ],
   defaults() { return {}; },
@@ -32,8 +32,8 @@ export default {
     const warnings = [];
     if (n < this.min) errors.push(tx(`最少要 ${this.min} 位玩家（現在 ${n} 位）。`, `Needs at least ${this.min} players (now ${n}).`));
     if (n > this.max) errors.push(tx(`最多 ${this.max} 位玩家（現在 ${n} 位）。`, `At most ${this.max} players (now ${n}).`));
-    if (setup.opts.fall && n < 6) warnings.push(tx('背鍋鼠只在 6–8 人時加入，這局不會使用。', 'The Fall Mouse is only used with 6–8 players, so not this game.'));
-    return { errors, warnings, summary: n >= 4 && n <= 8 ? followerRule(n, setup.opts.spread !== false) : tx(`${n} 位玩家`, `${n} players`) };
+    if (setup.opts.fall && n < 6) warnings.push(tx('背鍋鼠要 6 人或以上才會加入，這局不會使用。', 'The Fall Mouse is only used with 6 or more players, so not this game.'));
+    return { errors, warnings, summary: n >= this.min && n <= this.max ? followerRule(n, setup.opts.spread !== false) : tx(`${n} 位玩家`, `${n} players`) };
   },
 
   async run(g, setup) {
@@ -243,15 +243,15 @@ export default {
       await g.say(tx(`${hour} 點的玩家請閉上眼睛。`, `${hour} o'clock players, close your eyes.`), { after: 0.8 });
     }
 
-    // ---------- Followers (6–8 players, or 5 with different hours) ----------
+    // ---------- Followers (6 or more players, or 5 with different hours) ----------
     if (picksFollower) {
-      const k = n <= 6 ? 1 : 2;
+      const k = followerCount(n);
       g.phase(tx('夜晚 · 選共犯', 'Night · Followers'), { night: true });
       g.track(steps, 'f');
       const cands = seats.filter((s) => s !== thief);
       const panel = pickPanel({
         id: 'pick', title: tx('🧀 選共犯', '🧀 Pick your Followers'),
-        text: k === 1 ? tx('選一位玩家成為你的共犯。', 'Pick one player to be your Follower.') : tx('選兩位玩家成為你的共犯。', 'Pick two players to be your Followers.'),
+        text: k === 1 ? tx('選一位玩家成為你的共犯。', 'Pick one player to be your Follower.') : tx(`選${k === 2 ? '兩' : '三'}位玩家成為你的共犯。`, `Pick ${k === 2 ? 'two' : 'three'} players to be your Followers.`),
         items: playerItems(g, cands), rules: [{ group: 'p', count: k }], confirm: tx('確認', 'Confirm'),
       });
       g.panel(thief, panel);
@@ -262,19 +262,20 @@ export default {
         g.panel(thief, infoPanel(panel.title, tx(`你選了 ${g.names(picked).zh}。`, `You picked ${g.names(picked).en}.`), 'done'));
       });
       await g.say(tx('芝士大盜請睜開眼睛，在手機選擇共犯。', 'Cheese Thief, open your eyes and pick your Followers on your phone.'));
-      await g.timer(15, { label: tx('選共犯', 'Followers'), until: () => !!picked });
+      await g.timer(k > 2 ? 20 : 15, { label: tx('選共犯', 'Followers'), until: () => !!picked });
       g.handle(null);
       picked ??= shuffle(cands).slice(0, k);
       followers.push(...picked);
       log.push(tx(`芝士大盜選了 ${g.names(picked).zh} 做共犯`, `The thief picked ${g.names(picked).en} as Followers`));
       g.note(thief, tx(`你的共犯：${g.names(picked).zh}${n === 7 ? '（他們不知道你是誰）' : ''}`, `Your Followers: ${g.names(picked).en}${n === 7 ? ' (they do not know who you are)' : ''}`));
+      const others = (list) => (list.length === 1 ? tx(`另一位共犯是 ${g.names(list).zh}。`, `the other Follower is ${g.names(list).en}.`) : tx(`其他共犯是 ${g.names(list).zh}。`, `the other Followers are ${g.names(list).en}.`));
       for (const f of picked) {
         const mate = picked.filter((x) => x !== f);
         const line = n <= 6
           ? tx(`你是共犯！芝士大盜是 ${who(thief)}。`, `You are a Follower! The Cheese Thief is ${who(thief)}.`)
           : n === 7
             ? tx(`你是共犯！另一位共犯是 ${g.names(mate).zh}。你不知道誰是芝士大盜。`, `You are a Follower! The other Follower is ${g.names(mate).en}. You do not know who the thief is.`)
-            : tx(`你是共犯！芝士大盜是 ${who(thief)}，另一位共犯是 ${g.names(mate).zh}。`, `You are a Follower! The Cheese Thief is ${who(thief)} and the other Follower is ${g.names(mate).en}.`);
+            : tx(`你是共犯！芝士大盜是 ${who(thief)}，${others(mate).zh}`, `You are a Follower! The Cheese Thief is ${who(thief)} and ${others(mate).en}`);
         g.note(f, line);
         g.card(f, cardFor(f));
       }
@@ -287,7 +288,7 @@ export default {
           return infoPanel(tx('🤝 你被選中做共犯！', '🤝 You were picked as a Follower!'), [
             n <= 6 ? tx(`芝士大盜是 ${who(thief)}。`, `The Cheese Thief is ${who(thief)}.`)
               : n === 7 ? tx(`另一位共犯是 ${g.names(mate).zh}。你不知道誰是芝士大盜。`, `The other Follower is ${g.names(mate).en}. You do not know who the thief is.`)
-                : tx(`芝士大盜是 ${who(thief)}，另一位共犯是 ${g.names(mate).zh}。`, `The Cheese Thief is ${who(thief)} and the other Follower is ${g.names(mate).en}.`),
+                : tx(`芝士大盜是 ${who(thief)}，${others(mate).zh}`, `The Cheese Thief is ${who(thief)} and ${others(mate).en}`),
             tx('你現在和芝士大盜同一隊：大盜沒有被投中，你就勝利。', 'You are now on the thief\'s side: you win if the thief is not caught.'), close]);
         }
         if (s === thief) return infoPanel(tx('🤝 你的共犯', '🤝 Your Followers'), [tx(`你的共犯：${g.names(picked).zh}`, `Your Followers: ${g.names(picked).en}`), close]);

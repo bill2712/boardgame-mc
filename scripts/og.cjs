@@ -1,5 +1,6 @@
 // Renders og/home.png and og/<game>.png (1200×630) with Playwright, then convert to JPEG:
 //   python3 -c "from PIL import Image;import glob,os;[(Image.open(p).convert('RGB').save(p[:-4]+'.jpg',quality=84,optimize=True,progressive=True),os.remove(p)) for p in glob.glob('og/*.png')]"
+// --missing: only the games that have no picture yet.
 // Usage: node scripts/build.mjs && python3 -m http.server 8765 & NODE_PATH=$(npm root -g) node scripts/og.cjs
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -25,7 +26,8 @@ p{font-size:30px;margin:26px 0 0;opacity:.9}
 .b{position:absolute;right:48px;bottom:36px;z-index:1;font-size:28px;font-weight:800;background:rgba(0,0,0,.25);padding:10px 22px;border-radius:999px}
 </style></head><body><div class="e">${emoji}</div><div class="t"><h1>${zh}</h1><h2>${en}</h2><p>${sub}</p></div><div class="b">🎲 桌遊主持人 · Board Game MC</div></body></html>`;
   const jobs = [{ file: 'home', c1: '#5b4dff', c2: '#ff5fa2', emoji: '🎲', zh: '桌遊主持人', en: 'Board Game MC', sub: '語音主持＋計時 · Voice moderator & timer' }]
-    .concat(GAMES.map((g) => ({ file: g.id, c1: g.colors[0], c2: g.colors[1], emoji: g.emoji, zh: g.name.zh, en: g.name.en, sub: '語音主持＋計時 · Voice moderator & timer' })));
+    .concat(GAMES.map((g) => ({ file: g.id, c1: g.colors[0], c2: g.colors[1], emoji: g.emoji, zh: g.name.zh, en: g.name.en, sub: g.roomOnly ? '每人一部手機 · One phone each' : '語音主持＋計時 · Voice moderator & timer' })))
+    .filter((j) => !process.argv.includes('--missing') || !fs.existsSync(path.join(out, `${j.file}.jpg`)));
   for (const j of jobs) {
     await page.setContent(card(j), { waitUntil: 'networkidle' }).catch(() => {});
     await page.waitForTimeout(150);

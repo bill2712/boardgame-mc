@@ -17,7 +17,7 @@ Every game can be played as a **phone room** (📱), most rooms take **up to 20 
 
 | 遊戲 Game | 人數 | App 做什麼 What the app does |
 |---|---|---|
-| 🧀 [芝士大盜 Cheese Thief](https://bill2712.github.io/boardgame-mc/games/cheese-thief/) | 4–8 | 讀出 1–6 點醒來流程，按人數處理共犯；可選電子骰 · Calls hours 1–6, Follower step per player count, optional digital dice |
+| 🧀 [芝士大盜 Cheese Thief](https://bill2712.github.io/boardgame-mc/games/cheese-thief/) | 4–10 | 讀出 1–6 點醒來流程，按人數處理共犯；可選電子骰 · Calls hours 1–6, Follower step per player count, optional digital dice |
 | 🏰 [阿瓦隆 Avalon](https://bill2712.github.io/boardgame-mc/games/avalon/) | 5–10 | 夜晚流程、任務記錄板、湖中仙女、刺殺梅林 · Night script, quest tracker, Lady of the Lake, assassination |
 | 🐺 [狼人殺 Werewolf](https://bill2712.github.io/boardgame-mc/games/werewolf/) | 6–16 | **全自動法官**：派身份、夜晚操作、公佈死訊、判定勝負 · **Fully automatic moderator** |
 | 🌕 [一夜終極狼人 ONUW](https://bill2712.github.io/boardgame-mc/games/one-night/) | 3–10 | 官方夜晚次序（含化身幽靈）· Official wake order incl. Doppelgänger |
@@ -52,6 +52,14 @@ Every game can be played as a **phone room** (📱), most rooms take **up to 20 
 | ✊ 剪刀石頭布大逃殺 RPS Royale | 2–20 | 全員同時出拳，淘汰到最後一人 · Everyone throws at once until one is left |
 | 🎲 大話骰 Liar's Dice | 2–20 | 骰子只在自己手機，叫骰、開骰 · Secret dice on your phone; bid and call |
 | 💣 數字炸彈 Number Bomb | 2–20 | 輪流猜 1–100，踩中炸彈就爆 · Guess 1–100, hit the bomb and boom |
+| ✏️ 爆笑填充 Fill in the Blank | 3–20 | 填最好笑的答案，不記名投票 · Funniest answer wins the vote |
+| 🧠 默契拍檔 Mind Meld | 3–20 | 兩人一直寫到出現同一個詞 · Two players write until they match |
+| 🎯 估算王 Estimation | 2–20 | 估數字，最接近得分 · Closest guess scores |
+| 📜 故事接龍 Story Chain | 3–20 | 只看到上一句，接下去寫 · Add a line seeing only the last one |
+| 🖼️ 圖畫傳話 Picture Telephone | 4–20 | 同時畫、同時猜，一直傳下去 · Everyone draws, guesses and passes at once |
+| 🥸 問題臥底 Odd Question Out | 4–20 | 有人的問題不同，看答案找出來 · Someone was asked a different question |
+| 🛟 少數派生存戰 Minority Survives | 3–20 | 二選一，較少人的一邊留下來 · The smaller side stays in |
+| 🤝 同心小隊 Same Mind Squads | 4–20 | 分隊，不商量寫出同一個答案 · Match your squad without talking |
 
 ### 🧰 工具 Tools
 

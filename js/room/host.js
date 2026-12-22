@@ -12,7 +12,7 @@ const SAVE_KEY = 'bgmc-room-host';
 const SAVE_HOURS = 6;
 const MAX_SAVE = 2_000_000; // characters; a game log bigger than this is not kept for resuming
 const MAX_WORDS = 300;
-const MAX_BACKUP = 200_000; // characters sent to the backup phone (it goes out in parts, see net.js)
+const MAX_BACKUP = 500_000; // characters sent to the backup phone (it goes out in parts, see net.js)
 const BRIEF = 60_000;       // ms offline that counts as "the screen went off": a timed question keeps its full time
 const LONG = 300_000;       // ms offline after which a phone is hardly waited for
 const PROBE_GAP = 8000;     // ms between two looks at whether the backup phone took over
@@ -254,7 +254,7 @@ export class RoomHost {
   shipBackup(snap) {
     const pid = this.backupPid();
     if (!pid || this.closed) return;
-    const wait = (this.backupAt || 0) + BACKUP_GAP - Date.now();
+    const wait = (this.backupAt || 0) + Math.max(BACKUP_GAP, (this.backupSent.json?.length || 0) / 60) - Date.now(); // a big game goes out less often
     // A new stage (lobby, game start, game over) goes out at once; moves within a game may wait.
     if (wait > 0 && this.backupSent.pid === pid && this.backupSent.stage === this.stage && this.stage === 'play') {
       // Sent one a moment ago: send the latest one a little later instead.
