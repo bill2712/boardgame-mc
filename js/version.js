@@ -1,7 +1,7 @@
 // The app's version, shared by every phone in a room so that an old copy can be spotted.
 // Raise it together with CACHE in sw.js (tests/source.test.mjs checks that they match).
 
-export const VERSION = 23;
+export const VERSION = 24;
 
 /** 'old': this phone is behind the other one. 'theirs': the other one is behind. null: the same version. */
 export function compareVersion(theirs, mine = VERSION) {

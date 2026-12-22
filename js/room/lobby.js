@@ -72,7 +72,7 @@ export const lobbyMethods = {
 
     let settingsSec;
     if (host) {
-      settingsSec = h('section', { class: 'card-sec' },
+      settingsSec = h('section', { class: 'card-sec settings-sec', tabindex: -1 },
         engine.roles.length ? [
           h('h3', {}, T('角色卡', 'Cards')),
           h('div', { class: 'role-list' }, engine.roles.map((r) => h('div', { class: `role team-${r.team} ${(v.setup.roles[r.id] || 0) > 0 ? 'active' : ''}` },
@@ -149,10 +149,23 @@ export const lobbyMethods = {
     const gameCard = !host ? null : h('section', { class: 'card-sec game-now' },
       h('span', { class: 'rg-emoji' }, this.meta.emoji),
       h('div', { class: 'row-label' }, h('div', { class: 'muted small' }, T('這局玩', 'Playing')), h('b', {}, L(this.meta.name))),
-      h('button', { class: 'btn switch-game', onclick: () => this.pickGame() }, '🔀 ', T('換遊戲', 'Change game')));
+      h('div', { class: 'game-now-btns' },
+        h('button', { class: 'btn go-settings', onclick: () => this.showSettings() }, '⚙️ ', T('設定', 'Settings')),
+        h('button', { class: 'btn switch-game', onclick: () => this.pickGame() }, '🔀 ', T('換遊戲', 'Change game'))));
 
     this.body.replaceChildren(h('div', { class: 'room-lobby' }, joined, gameCard, pinCard, players, this.renderAwards(v), this.renderTotals(v.totals), this.renderAwardsButton(v),
       host ? this.renderPresets(v, n) : null, settingsSec, this.renderWords(v), roomSec, host ? this.renderTvCard(v) : null, summary, this.reportLink(), start));
+  },
+
+  /** Jump past the PIN and the players to this game's cards and settings. */
+  showSettings() {
+    const el = this.body.querySelector('.settings-sec');
+    if (!el) return;
+    const head = Math.ceil(document.querySelector('.room-play .play-top')?.getBoundingClientRect().bottom || 0);
+    el.style.scrollMarginTop = `${head + 12}px`; // clear of the sticky header
+    el.scrollIntoView({ behavior: 'instant', block: 'start' }); // the lobby redraws often, which would stop a smooth scroll
+    el.focus({ preventScroll: true });
+    el.classList.add('flash');
   },
 
   /** The host picks the next game for the same room: the ones that suit the group first. */

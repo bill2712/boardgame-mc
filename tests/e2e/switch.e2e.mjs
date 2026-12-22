@@ -74,6 +74,15 @@ test('one room, three games: every phone and the TV follow, through a reload and
     await online(host, NAMES.length);
     assert.match(await host.textContent('.totals'), /1 局/);
 
+    // ----- the settings button jumps to the settings; a change reaches the players -----
+    await host.click('.go-settings');
+    const at = await host.evaluate(() => ({ top: document.querySelector('.settings-sec').getBoundingClientRect().top, head: document.querySelector('.play-top').getBoundingClientRect().bottom, vh: innerHeight }));
+    assert.ok(at.top >= at.head && at.top < at.vh / 2, `the settings are in view: ${JSON.stringify(at)}`);
+    assert.equal(await players[0].$('.go-settings'), null, 'only the host changes settings');
+    const before = await players[0].textContent('.room-rules');
+    await host.locator('.settings-sec .step-btn:not([disabled])').last().click();
+    await players[0].waitForFunction((x) => document.querySelector('.room-rules')?.textContent !== x, before, { timeout: 10000 });
+
     // ----- play it, and switch back from the lobby -----
     await host.click('.sticky-start .btn.primary');
     await host.waitForSelector('.room-strip', { timeout: 30000 });
