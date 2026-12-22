@@ -14,7 +14,8 @@ const letter = (i) => String.fromCharCode(65 + (i % 26));
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 
-async function endlessLoop(g, playRound, { pause = 8 } = {}) {
+/** Play rounds until the host finishes, then show the final table. */
+export async function endlessLoop(g, playRound, { pause = 8 } = {}) {
   g.showScores();
   for (let round = 1; ; round++) {
     g.setRound(round);
@@ -25,7 +26,8 @@ async function endlessLoop(g, playRound, { pause = 8 } = {}) {
   await finalScores(g);
 }
 
-const here = (g, seats) => seats.filter((s) => !g.isGone(s));
+/** The seats still in the game. */
+export const here = (g, seats) => seats.filter((s) => !g.isGone(s));
 
 // ------------------------------------------------------------------ Fill in the blank
 export const blanks = engine({
@@ -207,14 +209,14 @@ export const estimate = engine({
 export const storyChain = engine({
   id: 'story-chain', min: 3, max: 20, endless: true,
   options: [
-    { id: 'lines', type: 'select', label: tx('每人每個故事寫幾句', 'Lines per player per story'), default: '2', choices: [1, 2, 3].map((k) => ({ value: String(k), label: tx(`${k} 句`, `${k}`) })) },
+    { id: 'lines', type: 'select', label: tx('每人每個故事寫幾句', 'Lines per player per story'), default: 'auto', choices: [{ value: 'auto', label: tx('自動（6 人或以上寫 1 句，否則 2 句）', 'Automatic (1 with 6 or more players, otherwise 2)') }, ...[1, 2, 3].map((k) => ({ value: String(k), label: tx(`${k} 句`, `${k}`) }))] },
     { id: 'sec', label: tx('每句寫作時間', 'Time per line'), min: 20, max: 120, step: 10, unit: 'sec', default: 60 },
     { id: 'voteSec', label: tx('投票時間', 'Time to vote'), min: 10, max: 90, step: 5, unit: 'sec', default: 30 },
   ],
   summary: (s, n) => tx(`${n} 位玩家 · 每人只看到上一句 · 選出最好的一句`, `${n} players · each sees only the line before · vote for the best line`),
   async run(g, setup) {
     const next = g.deck(STORY_STARTS);
-    const per = Math.max(1, Math.min(3, Number(setup.opts.lines) || 2));
+    const per = Math.min(3, Number(setup.opts.lines) || (g.n >= 6 ? 1 : 2)); // a big table would wait too long for its turn
     await endlessLoop(g, async (round) => {
       const start = T(next());
       const lines = [{ s: null, text: null, start }];

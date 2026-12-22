@@ -128,4 +128,32 @@ export const ROOM_ONLY_GAMES = [
       en: ['The phone gives the first line of a story.', 'Take turns writing the next line, seeing only the line before, never the whole story.', 'When everyone has written, the whole story is shown and read aloud.', 'Everyone votes for their favourite line (not their own); each vote is 1 point.', ENDLESS.en],
     },
   }),
+  roomOnly({
+    id: 'picture-chain', emoji: '🖼️', min: 4, def: 9, time: '20', name: tx('圖畫傳話', 'Picture Telephone'), tagline: tx('看詞畫畫、看畫猜詞，一直傳下去，最後看看走樣成怎樣', 'Draw the word, guess the drawing, pass it on, then see how wrong it went'),
+    rules: {
+      zh: ['每人有一本畫冊，所有人同時進行，不用等。', '第一步：在自己手機把派到的詞畫出來（也可以設定為自己寫題目）。', '畫冊傳給下一位：對方只看到你的畫，要寫出畫的是甚麼。再傳給下一位，照著那個答案來畫，如此類推。', '最後逐本翻開，看看題目怎樣一步一步走樣。', '每幅畫被猜中，畫的人和猜的人各得 2 分。', ENDLESS.zh],
+      en: ['Everyone has a book and everyone plays at the same time, so nobody waits.', 'First, draw the word on your phone (or let players write their own).', 'The book moves on: the next player sees only your drawing and writes what it is. The one after draws that answer, and so on.', 'At the end the books are opened one by one to show how the word changed.', 'When a drawing is guessed right, the artist and the guesser score 2 each.', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'odd-question', emoji: '🥸', min: 4, def: 9, name: tx('問題臥底', 'Odd Question Out'), tagline: tx('有人收到的問題和大家不同，看答案把對方找出來', 'Someone was asked a different question. Spot them by their answer'),
+    rules: {
+      zh: ['每人在手機收到一條問題並秘密作答。', '大部分人的問題一樣，但有 1 個人（8 人或以上有 2 個）收到另一條相似的問題，而且自己不知道。', '所有答案和大部分人的問題會一起公開。收到另一條問題的人這時才發現，要想辦法解釋自己的答案。', '討論後投票。投中臥底得 1 分；臥底如果不是最高票，得 3 分。', ENDLESS.zh],
+      en: ['Everyone gets a question on their phone and answers in secret.', 'Most questions are the same, but 1 player (2 with 8 or more) gets a similar, different one without being told.', "All answers are shown together with the question most players got. Only now does the odd one out find out, and has to explain their answer.", 'Discuss, then vote. Finding an odd one out scores 1; an odd one out who is not among the most voted scores 3.', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'minority', emoji: '🛟', min: 3, def: 9, time: '10', name: tx('少數派生存戰', 'Minority Survives'), tagline: tx('每次二選一，人數較少的一邊才可以留下來', 'Pick one of two. Only the smaller side stays in'),
+    rules: {
+      zh: ['每次出現兩個選擇，例如「貓，還是狗？」，所有人同時秘密選一邊。', '人數較少的一邊留下來，較多的一邊出局。人數一樣或者全部選同一邊，就再選一次。', '選擇前可以討論，也可以說謊。', '出局的人繼續猜哪一邊人數較少，猜對得 1 分。', '最後剩 1 人得 5 分，剩 2 人每人得 3 分，然後所有人復活，開始新的一場。', ENDLESS.zh],
+      en: ['Each time there are two choices, such as "Cat or dog?", and everyone secretly picks a side at once.', 'The smaller side stays in and the bigger side is out. If the sides are equal, or everyone picks the same one, choose again.', 'You may talk before choosing, and you may lie.', 'Players who are out keep guessing which side will be smaller, for 1 point.', 'A single survivor scores 5; two survivors score 3 each. Then everyone is back for a new battle.', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'squads', emoji: '🤝', min: 4, def: 9, name: tx('同心小隊', 'Same Mind Squads'), tagline: tx('分成幾隊，不可以商量，和隊友寫出同一個答案', 'Split into squads and write the same answer as your squad without talking'),
+    rules: {
+      zh: ['手機把大家分成約 3 人一隊（9 人就是 3 隊）。', '每題有一個題目，例如「火鍋必點的配料」。不可以商量，每人在手機寫一個答案。', '全隊寫一樣得 3 分；只有部分隊友一樣（最少兩人）得 1 分。', '如果沒有其他隊伍也靠同一個答案得分，再加 1 分。', '分數是每人自己的，每 3 題就換一次隊友。', ENDLESS.zh],
+      en: ['The phone splits everyone into squads of about 3 (9 players make 3 squads).', 'Each question gives a prompt, such as "A must-have hot pot ingredient". Without talking, everyone writes an answer.', 'If the whole squad matches, each member scores 3; if only some match (at least two), 1.', 'If no other squad scored with the same answer, add 1 more.', 'Points are personal, and squads change every 3 questions.', ENDLESS.en],
+    },
+  }),
 ];

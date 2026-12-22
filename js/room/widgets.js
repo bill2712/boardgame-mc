@@ -132,7 +132,8 @@ export class CanvasView {
     if (!this.live) return;
     const [x, y] = this.point(e);
     const p = this.live.p;
-    if (Math.abs(p[p.length - 2] - x) + Math.abs(p[p.length - 1] - y) < 6) return;
+    // Fewer points when the whole table draws at once: the host keeps every stroke.
+    if (Math.abs(p[p.length - 2] - x) + Math.abs(p[p.length - 1] - y) < (this.panel?.coarse ? 14 : 6)) return;
     p.push(x, y);
     // Long strokes go out in pieces, so the others see the drawing grow.
     if (p.length >= 80 && !this.panel.single) { this.flush(); this.live = { c: this.color, w: 6, p: [x, y] }; }

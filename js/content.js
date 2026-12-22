@@ -8,7 +8,7 @@ const tx2 = (zh, en) => ({ zh, en });
 
 export const CONTENT = {
   'cheese-thief': {
-    category: 'deduction', colors: ['#ffb347', '#ff6a3d'], best: '6–8',
+    category: 'deduction', colors: ['#ffb347', '#ff6a3d'], best: '6–9',
     aka: ['奶酪大盜', '奶酪大盗', '乳酪大盜', 'Cheese Thief', 'Käsedieb'],
     tips: {
       zh: ['獨自醒來時，偷看你最懷疑的人的骰子，可以驗證對方說的時間是否屬實。', '和你同時醒來的人是你最可靠的證人，白天可以互相作證。', '醒來時留意芝士還在不在：把大家說的時間排好，就知道芝士在哪兩個時間之間失蹤。', '芝士大盜可以假裝自己是獨自醒來並偷看了某人的骰子，製造混亂。', '共犯不知道大盜的骰子點數，說謊前要先聽清楚大家的時間表。'],
@@ -16,9 +16,9 @@ export const CONTENT = {
     },
     faq: [
       q('沒有主持人可以玩芝士大盜嗎？', 'Can you play Cheese Thief without a moderator?', '可以。本 App 會用語音讀出 1 至 6 點的醒來流程，並按人數處理共犯環節，所有人都可以一起玩。', 'Yes. The app calls hours 1 to 6 with voice narration and runs the Follower step for your player count, so everyone can play.'),
-      q('芝士大盜最少多少人玩？', 'What is the minimum number of players?', '4 至 8 人。4 人時每人擲兩顆骰子，而且沒有共犯；最好玩是 6 至 8 人。', '4 to 8. With 4 players everyone rolls two dice and there are no Followers. It plays best with 6 to 8.'),
+      q('芝士大盜最少多少人玩？', 'What is the minimum number of players?', '4 至 10 人。4 人時每人擲兩顆骰子，而且沒有共犯；最好玩是 6 至 9 人。實體遊戲最多 8 人，9 和 10 人是本 App 加長的玩法：9 人有 2 個共犯，10 人有 3 個。', '4 to 10. With 4 players everyone rolls two dice and there are no Followers. It plays best with 6 to 9. The boxed game stops at 8; 9 and 10 are this app\'s own extension, with 2 Followers at 9 and 3 at 10.'),
       q('可以每人用自己的手機玩芝士大盜嗎？', "Can everyone play Cheese Thief on their own phone?", '可以。按「每人用自己的手機玩（開房）」，一部手機開房並讀出旁白，其他人輸入 4 位數 PIN 或者掃 QR code 加入。身份和骰子只在自己的手機出現；醒來時手機會顯示誰和你一起醒來、誰偷了芝士，獨自醒來可以在手機偷看骰子；最後在手機投票，自動公開結果。', 'Yes. Tap "Everyone uses their own phone (create a room)": one phone hosts and narrates, the others join with the 4-digit PIN or QR code. Your role and dice show only on your phone; when you wake it tells you who else is awake and who stole the cheese, lone wakers peek on the phone, and everyone votes on their phone for an automatic result.'),
-      q('沒有骰子和卡牌怎麼辦？', 'What if I have no dice or cards?', '開啟「電子派牌＋電子骰」，手機會派發身份和骰子點數，獨自醒來時也可以在手機上偷看。電子骰預設不會重複：5 至 6 人時每人的醒來時間都不同，7 至 8 人時最多兩人相同，4 人時（每人兩顆）同一點數最多出現兩次。想要真正隨機的骰子，可以在選項關掉「電子骰點數不重複」。', 'Turn on "Digital roles and dice". The phone deals roles and dice, and lone wakers can peek on the phone. The digital dice do not repeat by default: with 5 or 6 players everyone wakes at a different hour, with 7 or 8 at most two share one, and with 4 (two dice each) no number comes up more than twice. For truly random dice, turn off "No repeated dice numbers".'),
+      q('沒有骰子和卡牌怎麼辦？', 'What if I have no dice or cards?', '開啟「電子派牌＋電子骰」，手機會派發身份和骰子點數，獨自醒來時也可以在手機上偷看。電子骰預設不會重複：5 至 6 人時每人的醒來時間都不同，7 人或以上時最多兩人相同，4 人時（每人兩顆）同一點數最多出現兩次。想要真正隨機的骰子，可以在選項關掉「電子骰點數不重複」。', 'Turn on "Digital roles and dice". The phone deals roles and dice, and lone wakers can peek on the phone. The digital dice do not repeat by default: with 5 or 6 players everyone wakes at a different hour, with 7 or more at most two share one, and with 4 (two dice each) no number comes up more than twice. For truly random dice, turn off "No repeated dice numbers".'),
     ],
   },
   avalon: {
@@ -127,7 +127,7 @@ export const CONTENT = {
       en: ['Give clues teammates understand but that do not pin down the word.', 'Going later helps the Chameleon borrow from earlier clues.', 'Too vague looks suspicious; too obvious gives it away.'],
     },
     faq: [
-      q('變色龍可以多少人玩？', 'How many players?', '3 至 8 人，5 至 7 人最好玩。', '3 to 8 players, best with 5 to 7.'),
+      q('變色龍可以多少人玩？', 'How many players?', '共用一部手機時 3 至 8 人；每人用自己的手機開房最多 20 人。5 至 7 人最好玩。', '3 to 8 on one shared phone, or up to 20 when everyone uses their own phone. Best with 5 to 7.'),
     ],
   },
   deception: {
@@ -417,6 +417,54 @@ export const CONTENT = {
     },
     faq: [
       q('可以看到整個故事嗎？', 'Can I see the whole story while writing?', '不可以，你只會看到上一句。全部人寫完後才公開並讀出整個故事。', 'No, only the line before. The whole story is revealed and read aloud at the end.'),
+    ],
+  },
+  'picture-chain': {
+    category: 'party', colors: ['#f857a6', '#ff5858'], best: '6–12',
+    aka: ['圖畫傳話', '傳畫遊戲', '畫畫接龍', '你畫我猜接龍', 'Picture telephone', 'Drawing telephone game', 'Draw and pass'],
+    tips: {
+      zh: ['不用畫得漂亮，先畫最容易認出的特徵。', '不肯定的時候也要大膽寫，走樣才好笑。', '想更搞笑，可以把題目改成「自己寫」。'],
+      en: ['It need not be pretty: draw the most recognisable feature first.', 'Not sure? Write something bold. The mistakes are the fun part.', 'For more laughs, set the first word to "Written by players".'],
+    },
+    faq: [
+      q('9 個人玩會不會等很久？', 'Is there a lot of waiting with 9 players?', '不會。所有人同時畫、同時猜，人數多只會令最後翻開畫冊的時間長一點。', 'No. Everyone draws and guesses at the same time; more players only make the final reveal longer.'),
+      q('有人來不及畫完怎麼辦？', 'What if someone runs out of time?', '時間到就會傳出已經畫好的部分。如果完全沒有畫，下一位可以自己寫一個詞繼續。', 'Whatever they have drawn is passed on. If there is nothing at all, the next player writes any word and the game goes on.'),
+    ],
+  },
+  'odd-question': {
+    category: 'deduction', colors: ['#4568dc', '#b06ab3'], best: '6–12',
+    aka: ['問題臥底', '不同的問題', '答案臥底', 'Odd question out', 'Imposter question game', 'Different question party game'],
+    tips: {
+      zh: ['看到大部分人的問題後，如果發現自己的問題不同，要立即想一個合理的解釋。', '答案奇怪的人不一定是臥底，先聽聽對方怎樣解釋。', '追問細節，臥底通常解釋得很含糊。'],
+      en: ['If the revealed question is not the one you got, think of a good explanation at once.', 'A strange answer does not always mean the odd one out; listen to the explanation first.', 'Ask for details: the odd one out tends to stay vague.'],
+    },
+    faq: [
+      q('臥底知道自己是臥底嗎？', 'Does the odd one out know?', '作答時不知道。公開大部分人的問題後，和自己的問題不同，就知道自己是臥底。自己的問題可以在「我的記錄」再看。', 'Not while answering. Once the common question is shown, they notice theirs was different. Your own question stays in "My notes".'),
+      q('9 個人有多少個臥底？', 'How many with 9 players?', '預設 8 人或以上有 2 個，7 人或以下有 1 個，也可以在設定更改。', 'By default 2 with 8 or more players and 1 with 7 or fewer. You can change it in the settings.'),
+    ],
+  },
+  minority: {
+    category: 'party', colors: ['#00b09b', '#96c93d'], best: '7–20',
+    aka: ['少數派', '少數派生存戰', '少數決', 'Minority game', 'Minority rules', 'Minority survives'],
+    tips: {
+      zh: ['大部分人喜歡的答案，往往不是安全的答案。', '大聲說自己會選哪一邊，看看誰相信你。', '單數人數最刺激，因為很少平手。'],
+      en: ['What most people like is rarely the safe pick.', 'Announce which side you will take and see who believes you.', 'An odd number of players is the most exciting: ties are rare.'],
+    },
+    faq: [
+      q('出局之後要等嗎？', 'Do I have to wait after I am out?', '不用乾等。出局的人每次都可以猜哪一邊人數較少，猜對得 1 分，而且一場很快就完結。', 'You still play: each time you guess which side will be smaller for 1 point, and battles are short.'),
+      q('兩邊人數一樣怎麼辦？', 'What if both sides are equal?', '沒有人出局，換一條問題再選。', 'Nobody is out, and a new pair comes up.'),
+    ],
+  },
+  squads: {
+    category: 'party', colors: ['#fc5c7d', '#6a82fb'], best: '6–15',
+    aka: ['同心小隊', '分隊默契遊戲', '團隊默契', 'Squad matching game', 'Same mind team game'],
+    tips: {
+      zh: ['選最明顯的答案，隊友多數也會這樣想。', '想想隊友的喜好：對方平時最常說甚麼？', '答案太普通可能會撞隊，少了額外的 1 分。'],
+      en: ['Go for the obvious answer: your squad probably will too.', 'Think about your teammates: what would they say?', 'A very common answer may clash with another squad and cost you the extra point.'],
+    },
+    faq: [
+      q('人數不能平均分怎麼辦？', 'What if the squads are uneven?', '隊伍人數最多相差 1 人，而且每 3 題重新分隊，分數由每人自己累積。', 'Squads differ by at most one player, they are drawn again every 3 questions, and points are personal.'),
+      q('寫法不同算一樣嗎？', 'Do different spellings count as the same?', '大小寫、空格、標點和常見的繁簡寫法不影響。但是「牛肉」和「肥牛」算不同答案。', 'Case, spaces, punctuation and common traditional/simplified forms are ignored, but "beef" and "sliced beef" are different answers.'),
     ],
   },
 };
