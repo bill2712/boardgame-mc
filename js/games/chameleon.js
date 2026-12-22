@@ -19,7 +19,7 @@ export default {
   emoji: '🦎',
   name: tx('變色龍', 'The Chameleon'),
   tagline: tx('每人說一個詞證明自己知道答案，變色龍要混進去', 'Give one clue word. The Chameleon must blend in'),
-  players: { min: 3, max: 8, default: 6 },
+  players: { min: 3, max: 10, default: 6 },
   time: '15',
   rules: {
     zh: [

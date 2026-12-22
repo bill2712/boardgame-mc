@@ -426,8 +426,8 @@ body.night .sun { opacity: 0; transform: translateY(120px); }
 .quest b { font-size: 18px; }
 .quest small { font-size: 10px; color: var(--muted); }
 .quest.now { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(255, 207, 92, .25); }
-.quest.ok { background: var(--good); border-color: var(--good); color: #fff; }
-.quest.bad { background: var(--evil); border-color: var(--evil); color: #fff; }
+.quest.ok { background: #2f6fd6; border-color: #2f6fd6; color: #fff; }
+.quest.bad { background: #d63a55; border-color: #d63a55; color: #fff; }
 .quest.ok small, .quest.bad small { color: #fff; }
 .rejects { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); display: inline-block; }
@@ -675,12 +675,12 @@ body.night .caption { color: #e6e4ff; }
 
 /* ---------- night progress and phone actions ---------- */
 .night-track { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding: 8px; border-radius: 20px; background: color-mix(in srgb, var(--surface-solid) 80%, transparent); border: 1px solid var(--line); }
-.nt-step { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 44px; padding: 6px 4px; border-radius: 14px; opacity: .45; transition: all .3s; }
+.nt-step { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 44px; padding: 6px 4px; border-radius: 14px; opacity: .45; transition: opacity .3s, background .3s, box-shadow .3s, transform .3s; }
 .nt-step.past { opacity: .25; }
 .nt-step.now { opacity: 1; background: color-mix(in srgb, var(--accent) 30%, transparent); box-shadow: 0 0 0 2px var(--accent); transform: scale(1.08); }
 .nt-icon { font-size: 26px; line-height: 1; }
 .nt-label { font-size: 11px; font-weight: 700; white-space: nowrap; }
-.night-act .act-result { font-size: 22px; font-weight: 900; text-align: center; padding: 14px 8px; border-radius: 16px; background: var(--surface-2); line-height: 1.4; }
+.night-act .act-result { overflow-wrap: anywhere; font-size: 22px; font-weight: 900; text-align: center; padding: 14px 8px; border-radius: 16px; background: var(--surface-2); line-height: 1.4; }
 .night-act .act-box { display: flex; flex-direction: column; gap: 10px; }
 .grid.three { grid-template-columns: repeat(3, 1fr); }
 .center-card .cell-main { font-size: 30px; }
@@ -775,7 +775,8 @@ body.night .room-main .caption-card { background: rgba(10, 11, 30, .72); }
 .room-panel.done { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
 .night-idle { text-align: center; padding: 26px 18px; }
 .ni-moon { font-size: 44px; }
-.cell-main.small-name { font-size: 15px; font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+.cell-main.small-name { font-size: 15px; font-weight: 800; max-width: 100%; overflow: hidden; padding: 0 2px; line-height: 1.12; text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.cell-main.small-name.long { font-size: 12px; } /* a full table has narrow cells: wrap the name, never cut it to "Al…" */
 .hold-card { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
 .hold-card .recall-slot { height: auto; min-height: 250px; overflow: visible; width: 100%; }
 .hold-card .recall-slot > * { margin: auto; }
@@ -830,15 +831,15 @@ body.night .room-main .caption-card { background: rgba(10, 11, 30, .72); }
 .bk-track { display: flex; flex-direction: column; gap: 4px; }
 .bk-label { font-size: 13px; font-weight: 700; color: var(--muted); }
 .bk-slots { display: flex; gap: 6px; flex-wrap: wrap; }
-.bk-slot { min-width: 40px; height: 40px; padding: 0 6px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 15px; background: var(--surface-2); border: 2px solid var(--line); }
-.bk-slot.st-good { background: var(--good); color: #fff; border-color: var(--good); }
-.bk-slot.st-evil { background: var(--evil); color: #fff; border-color: var(--evil); }
+.bk-slot { min-width: clamp(34px, 11vw, 40px); height: clamp(34px, 11vw, 40px); padding: 0 4px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 15px; background: var(--surface-2); border: 2px solid var(--line); }
+.bk-slot.st-good { background: #2f6fd6; color: #fff; border-color: #2f6fd6; }
+.bk-slot.st-evil { background: #d63a55; color: #fff; border-color: #d63a55; }
 .bk-slot.st-on { background: var(--gold); color: #222; border-color: var(--gold); }
 .bk-slot.st-power { border-style: dashed; border-color: var(--evil); }
 .bk-slot.now { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
 .bl-rows { display: flex; flex-direction: column; gap: 5px; }
 .bl-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: 15px; overflow-wrap: anywhere; }
-.bl-row b { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bl-row b { flex: none; max-width: 45%; overflow-wrap: anywhere; line-height: 1.3; }
 .bl-row span { flex: 1; }
 .bl-row > i { font-style: normal; margin-left: auto; flex: none; }
 .ranks .rank { width: 26px; text-align: center; font-style: normal; font-weight: 900; margin: 0; }
@@ -853,7 +854,7 @@ body.night .room-main .caption-card { background: rgba(10, 11, 30, .72); }
 .die-btn.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 28%, transparent); }
 .bid-row { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .bid-q { font-size: 40px; font-weight: 900; min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
-.btn.danger { background: var(--evil); color: #fff; border-color: var(--evil); }
+.btn.danger { background: #d63a55; color: #fff; border-color: #d63a55; }
 .dial { display: flex; flex-direction: column; gap: 10px; }
 .dial-clue { text-align: center; font-size: 24px; font-weight: 900; }
 .dial-bar { position: relative; height: 54px; border-radius: 14px; background: linear-gradient(90deg, #4facfe, #b37feb 50%, #ff6b81); overflow: visible; margin: 14px 6px 4px; }
@@ -939,7 +940,7 @@ body.big-text { zoom: 1.15; }
 .mood-box { display: flex; flex-direction: column; gap: 8px; }
 .mood-box .field-label { font-weight: 800; }
 .mood-seg { flex-wrap: wrap; }
-.mood-seg .seg-btn { flex: 1 1 22%; min-width: 70px; white-space: nowrap; }
+.mood-seg .seg-btn { flex: 1 1 auto; min-width: 70px; white-space: nowrap; }
 .demo-cta { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 12px 16px; border-radius: 18px; color: var(--text); text-decoration: none; background: color-mix(in srgb, var(--gold) 16%, var(--surface)); border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); }
 .demo-cta > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .demo-cta small { color: var(--muted); font-size: 13px; line-height: 1.35; }
@@ -990,6 +991,14 @@ body.tv-mode .rs { font-size: 18px; padding: 6px 14px; }
 body.tv-mode .room-strip { gap: 10px; }
 body.tv-mode .reveal-list { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 body.tv-mode .winner-line { font-size: 36px; }
+/* Nobody scrolls a TV: put long lists side by side so a full table fits. */
+body.tv-mode .bl-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+body.tv-mode .bl-row b { max-width: 34%; }
+body.tv-mode .boards:has(> .board-words) { display: grid; grid-template-columns: 1fr 2fr; align-items: start; }
+body.tv-mode .has-board .room-main { flex-direction: row; justify-content: center; gap: 28px; padding: 0; }
+body.tv-mode .has-board .caption { font-size: clamp(24px, 2.6vw, 40px); }
+body.tv-mode .has-board .cd-ring { width: 96px; height: 96px; }
+body.tv-mode .has-board .cd-ring span { width: 80px; height: 80px; font-size: 32px; }
 body.tv-mode .card-sec, body.tv-mode .room-reveal { font-size: 19px; }
 body.tv-mode .ni-moon { font-size: 120px; }
 body.tv-mode .night-idle .panel-title { font-size: 40px; }

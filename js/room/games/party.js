@@ -173,7 +173,7 @@ export const fishbowl = engine({
     }
     const win = score[0] === score[1] ? null : score[0] > score[1] ? 0 : 1;
     g.setResult(win === null ? 'none' : win ? 'good' : 'evil');
-    for (const s of seats) g.outcome(s, win === null ? 'win' : teamOf[s] === win ? 'win' : 'lose');
+    for (const s of seats) g.outcome(s, win === null ? 'draw' : teamOf[s] === win ? 'win' : 'lose');
     g.reveal({
       rows: seats.map((s) => ({ seat: s, name: g.name(s), team: teamOf[s] ? 'good' : 'evil', main: TEAMS[teamOf[s]] })),
       winner: win === null ? tx(`平手！${score[0]} 比 ${score[1]}`, `A draw! ${score[0]} to ${score[1]}`) : tx(`${TEAMS[win].zh}勝利！${score[win]} 比 ${score[1 - win]}`, `${TEAMS[win].en} wins! ${score[win]} to ${score[1 - win]}`),

@@ -25,10 +25,10 @@ Every game can be played as a **phone room** (📱), most rooms take **up to 20 
 | 🕵️‍♂️ [間諜危機 Spyfall](https://bill2712.github.io/boardgame-mc/games/spyfall/) | 3–12 | 派地點、計時、指控暫停、間諜猜地點 · Locations, clock, accusations, spy guess |
 | 🟥 [機密代號 Codenames](https://bill2712.github.io/boardgame-mc/games/codenames/) | 4–20 | 全電子詞語板＋按住看鑰匙卡，或只用鑰匙卡 · Digital board with hold-to-view key, or key card only |
 | 🗝️ [狼人真言 Werewords](https://bill2712.github.io/boardgame-mc/games/werewords/) | 4–10 | 派身份＋神秘詞語、猜詞計時、狼人找預言家 · Roles + magic word, timers, endgame |
-| 🦎 [變色龍 The Chameleon](https://bill2712.github.io/boardgame-mc/games/chameleon/) | 3–8 | 主題卡、秘密詞語、輪流提示、變色龍猜詞 · Topic card, clues, Chameleon guess |
+| 🦎 [變色龍 The Chameleon](https://bill2712.github.io/boardgame-mc/games/chameleon/) | 3–10 | 主題卡、秘密詞語、輪流提示、變色龍猜詞 · Topic card, clues, Chameleon guess |
 | 🔍 [詭影危機 Deception: Murder in Hong Kong](https://bill2712.github.io/boardgame-mc/games/deception/) | 4–12 | 夜晚流程、三輪調查計時、徽章破案、找目擊者 · Night script, three timed rounds, Witness endgame |
 | 🗳️ [秘密希特勒 Secret Hitler](https://bill2712.github.io/boardgame-mc/games/secret-hitler/) | 5–10 | 夜晚流程、法案記錄、總統權力 · Night script, policy board, powers |
-| 🤫 [內鬼 Insider](https://bill2712.github.io/boardgame-mc/games/insider/) | 4–8 | 派身份＋詞語、猜詞計時、自動計算討論時間 · Roles + word, timers |
+| 🤫 [內鬼 Insider](https://bill2712.github.io/boardgame-mc/games/insider/) | 4–10 | 派身份＋詞語、猜詞計時、自動計算討論時間 · Roles + word, timers |
 | 🎨 [假藝術家 A Fake Artist Goes to New York](https://bill2712.github.io/boardgame-mc/games/fake-artist/) | 5–10 | 派題目、輪流畫一筆計時、假藝術家猜詞 · Prompts, stroke timer, fake guess |
 | 🔪 [殺手遊戲 Mafia](https://bill2712.github.io/boardgame-mc/games/mafia/) | 5–16 | **全自動法官**：殺手、醫生、警察夜晚操作，判定勝負 · **Automatic moderator** for Mafia, Doctor, Detective |
 | ✊ [抵抗組織 The Resistance](https://bill2712.github.io/boardgame-mc/games/resistance/) | 5–10 | 間諜互認、任務記錄板、否決計數 · Spy reveal, mission tracker, vote track |
