@@ -11,6 +11,8 @@ import { claimMusic, stopMusic } from '../music.js';
 import { unlockAudio, sfx } from '../sound.js';
 import { renderRoleCard } from '../runner.js';
 import { confetti, sky } from '../fx.js';
+import { compareVersion, reloadApp, update } from '../version.js';
+import { RoomLog, note, openReport } from '../report.js';
 import { gameById } from '../games/index.js';
 import { checkPick, actionable } from './runtime.js';
 import { renderBoard, renderExtraPanel, CanvasView } from './widgets.js';
@@ -40,12 +42,17 @@ export class RoomScreen {
     this.lastPhaseNight = null;
     this.stage = null;
     this.canvas = new CanvasView();
+    this.log = new RoomLog(demo ? 'tutorial' : isHost ? 'host' : isTv ? 'TV' : 'player');
+    this.reload = reloadApp;
+    this.onUpdate = () => this.paintStatus();
+    window.addEventListener('bgmc-update', this.onUpdate);
     this.tick = setInterval(() => this.paintTimer(), 200);
     this.paintShell();
   }
 
   destroy() {
     clearInterval(this.tick);
+    window.removeEventListener('bgmc-update', this.onUpdate);
     clearTimeout(this.handoffTimer);
     this.dialog?.close?.();
     document.body.classList.remove('tv-mode');
@@ -104,6 +111,7 @@ export class RoomScreen {
   redraw() { this.sections.clear(); this.stage = null; this.paintShell(); if (this.view) this.show(this.view); }
 
   netStatus(st, detail) {
+    if (st !== this.net) note(`net ${st}${detail && !/^\d{4}$/.test(detail) ? ` ${detail}` : ''}`);
     if (st === 'online') this.lostAt = 0;
     else if (!this.isHost && !this.lostAt && this.net === 'online') this.lostAt = Date.now();
     this.net = st;
@@ -143,7 +151,24 @@ export class RoomScreen {
     else if (s === 'noroom') msg = T('找不到這個房間，請檢查 PIN，或者等房主開房。正在重試…', 'Room not found. Check the PIN or wait for the host. Retrying…');
     else if (s === 'offline') msg = T('連線中斷，正在重新連線…', 'Connection lost. Reconnecting…');
     else if (s === 'failed') msg = T('這個瀏覽器不支援連線，請改用 Chrome 或 Safari。', 'This browser cannot connect. Try Chrome or Safari.');
-    this.statusEl.replaceChildren(...(msg ? [h('div', { class: `room-banner ${s === 'online' ? '' : 'warn'}` }, s === 'connecting' || s === 'restoring' ? h('span', { class: 'spinner small' }) : '📡', ' ', msg)] : []), ...lines(this.handoffBox()));
+    this.statusEl.replaceChildren(...(msg ? [h('div', { class: `room-banner ${s === 'online' ? '' : 'warn'}` }, s === 'connecting' || s === 'restoring' ? h('span', { class: 'spinner small' }) : '📡', ' ', msg)] : []), ...lines(this.versionBox()), ...lines(this.handoffBox()));
+  }
+
+  /** One phone in the room runs an old copy of the app: say which one, with a button if it is this one. */
+  versionBox() {
+    const v = this.view;
+    if (this.demo || !v?.players || (this.isHost && v.stage === 'play')) return null; // the host reloads between games
+    const how = update.ready ? 'old' : this.isHost ? (v.behind ? 'old' : null) : compareVersion(v.app);
+    if (!how) return null;
+    if (how === 'theirs') return h('div', { class: 'room-banner warn version-box' }, '🆕 ', T('主持的手機用的是舊版本。請主持在這一局之後重新載入頁面，房間會自動恢復。', 'The host phone runs an old version. Ask the host to reload after this game; the room comes back by itself.'));
+    return h('div', { class: 'room-banner warn version-box' }, h('span', {}, '🆕 ', T('這部手機用的是舊版本，可能會出錯。', 'This phone runs an old version and may misbehave.')),
+      h('button', { class: 'btn small primary', onclick: () => this.reload() }, T('重新載入', 'Reload')));
+  }
+
+  report() { openReport({ room: { view: this.view, net: this.net, host: this.isHost, tv: this.isTv, log: this.log }, toast: kit.toast }); }
+
+  reportLink() {
+    return this.isTv ? null : h('div', { class: 'report-row' }, h('button', { class: 'link-btn small report-link', onclick: () => this.report() }, '🐞 ', T('回報問題', 'Report a problem')));
   }
 
   fatal(e) {
@@ -156,6 +181,7 @@ export class RoomScreen {
   // ----- views -----
   show(v) {
     this.view = v;
+    this.log.see(v);
     this.syncMusic(v);
     if (this.isHost && !this.demo && v.words?.list && JSON.stringify(v.words.list) !== JSON.stringify(settings.roomWords)) { settings.roomWords = v.words.list; saveSettings(); }
     if (this.isHost && v.stage === 'play' && v.rotated && !this.rotNoted) { this.rotNoted = true; kit.toast(T('🔄 已輪換身份：上一局的特別角色這局會給其他人', '🔄 Roles rotated: last game\'s special roles go to others')); }
@@ -163,7 +189,19 @@ export class RoomScreen {
     if (v.pin) this.pin = v.pin; // it changes when a backup phone takes over
     if (this.isHost && v.tookOverFrom && !this.tookNoted) { this.tookNoted = true; kit.toast(T(`你已接手主持（代替 ${v.tookOverFrom}）`, `You are the host now (instead of ${v.tookOverFrom})`)); }
     if (v.pin && !this.demo) this.pinBadge.textContent = `PIN ${v.pin}`;
-    if (!this.meta && v.game) { this.meta = gameById(v.game); this.redraw(); return; }
+    const vkey = JSON.stringify([v.app, v.behind, v.stage === 'play']);
+    if (vkey !== this.vkey) { this.vkey = vkey; this.paintStatus(); }
+    if (v.game && v.game !== this.meta?.id) {
+      const meta = gameById(v.game);
+      if (!meta || !ROOM_GAMES[v.game]) { this.showUnknown(); return; } // a game this old copy does not have
+      const switched = !!this.meta;
+      this.meta = meta;
+      this.presetSec = null; // saved setups belong to one game
+      this.dialog?.close?.();
+      this.redraw();
+      if (switched) { window.scrollTo({ top: 0, behavior: 'instant' }); kit.toast(T(`🔀 換遊戲：${L(meta.name)}`, `🔀 Next game: ${L(meta.name)}`)); }
+      return;
+    }
     const stage = v.stage === 'end' ? 'play' : v.stage;
     if (stage !== this.stage) { this.stage = stage; this.sections.clear(); this.body.replaceChildren(); }
     if (stage === 'lobby' && this.isTv) this.showTvLobby(v);
@@ -171,6 +209,15 @@ export class RoomScreen {
     else if (stage === 'lobby') this.showLobby(v);
     else if (stage === 'play') this.showPlay(v);
     else this.showGone(v);
+  }
+
+  /** The host chose a game that is newer than the copy of the app on this phone. */
+  showUnknown() {
+    this.stage = null;
+    this.body.replaceChildren(h('div', { class: 'panel' },
+      h('div', { class: 'panel-title' }, '🆕 ', T('請重新載入頁面', 'Please reload the page')),
+      h('div', { class: 'panel-text' }, T('房主選了一個新遊戲，這部手機的版本還沒有。重新載入後會自動回到房間。', 'The host chose a new game that this phone does not have yet. After a reload you are back in the room.')),
+      h('button', { class: 'btn big primary', onclick: () => this.reload() }, '🔄 ', T('重新載入', 'Reload'))));
   }
 
   showGone(v) {
@@ -256,6 +303,7 @@ export class RoomScreen {
         h('ol', {}, notes.map((x) => h('li', {}, L(x)))))),
       this.section('end', [v.stage, this.isHost, v.totals, v.awards], () => v.stage === 'end' && h('div', {}, this.renderEnd(), this.renderAwards(v), this.renderTotals(v.totals), this.renderAwardsButton(v))),
       this.section('controls', [this.isHost, v.paused, v.stage, v.endless, v.wantsFinish], () => this.isHost && v.stage === 'play' && this.renderControls(v.paused, v.endless, v.wantsFinish)),
+      this.section('report', 1, () => this.reportLink()),
     ];
     if (first) this.body.replaceChildren(...parts);
     this.paintTimer();

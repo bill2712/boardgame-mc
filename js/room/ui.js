@@ -15,6 +15,7 @@ import { ClientNet, validPin } from './net.js';
 import { RoomHost, loadSavedRoom, forgetSavedRoom, adoptRoom } from './host.js';
 import { ROOM_GAMES } from './games/index.js';
 import { gapScale } from '../speed.js';
+import { VERSION, reloadApp } from '../version.js';
 import { keepAwake } from '../awake.js';
 import { T, kit, setKit, setExitRoom, devicePid, savedName, saveName } from './shared.js';
 import { RoomScreen } from './screen.js';
@@ -148,11 +149,13 @@ function startHosting(app, gameId, key) {
     speech: hostSpeech(),
     onView: (v) => screen.show(v),
     onStatus: (st, d) => screen.netStatus(st, d),
-    onRecord: (result, night) => { recordPlay(gameId, result); saveNight(night); },
+    onRecord: (result, night) => { recordPlay(night.game, result); saveNight(night); },
     scale: 1 / speed,
     words: startingWords(),
   });
   screen.host = host;
+  screen.switchTo = (id) => switchGame(id);
+  screen.reload = () => { window.removeEventListener('beforeunload', onBeforeUnload); reloadApp(); }; // the room reopens by itself
   host.onSleep = (ms) => kit.toast(T(`這部手機剛才休眠了 ${Math.round(ms / 1000)} 秒。遊戲已經繼續；主持的手機請保持螢幕開啟。`, `This phone was asleep for ${Math.round(ms / 1000)} s. The game carries on; please keep the host's screen on.`));
   host.onMoved = joinNewHost;
   screen.send = (a, data) => host.act(host.hostPid, a, data);
@@ -160,6 +163,14 @@ function startHosting(app, gameId, key) {
   window.addEventListener('beforeunload', onBeforeUnload);
   keepAwake();
   host.open(loadSavedRoom(gameId)).catch((e) => screen.fatal(e));
+}
+
+/** Another game in the same room. The address follows, so a reload reopens the room on the new game. */
+function switchGame(id) {
+  if (!cur?.host || cur.demo || !cur.host.switchGame(ROOM_GAMES[id])) return false;
+  history.replaceState(null, '', `${location.pathname}${location.search}#/host/${id}`);
+  cur.key = `host/${id}`;
+  return true;
 }
 
 // ---------- joining ----------
@@ -201,7 +212,7 @@ function startJoining(app, pin, key) {
   screen.takeOver = takeOver;
   cur = { key, client, screen };
   keepAwake();
-  client.start({ name: savedName(), v: 1 });
+  client.start({ name: savedName(), v: 1, app: VERSION });
 }
 
 // ---------- taking over from a lost host ----------
@@ -290,7 +301,7 @@ function startTv(app, pin, key) {
   screen.client = client;
   cur = { key, client, screen, tv: true };
   keepAwake();
-  client.start({ tv: true, v: 1 });
+  client.start({ tv: true, v: 1, app: VERSION });
 }
 
 // ---------- tutorial: you and a few computer players, on this phone only ----------

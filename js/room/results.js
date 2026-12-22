@@ -85,6 +85,7 @@ export const resultMethods = {
     }
     return h('div', { class: 'btn-col room-end' },
       h('button', { class: 'btn big primary', onclick: () => { resetVoiceMemory(); unlockWith(N(this.meta.name)); host.startGame(); } }, '🔄 ', T('同一班人再玩一局', 'Play again')),
+      h('button', { class: 'btn big switch-game', onclick: () => this.pickGame() }, '🔀 ', T('換另一個遊戲（房間不變）', 'Play another game (same room)')),
       h('button', { class: 'btn big', onclick: () => host.toLobby() }, '⚙️ ', T('返回大廳（改設定／人數）', 'Back to the lobby (change settings)')));
   },
 };

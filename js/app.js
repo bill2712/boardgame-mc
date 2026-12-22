@@ -4,7 +4,7 @@ import { statsPage } from './stats.js';
 import { presetCard } from './presets.js';
 import { loadPlays, loadNights } from './history.js';
 import { t, L, N, UI_LANGS } from './i18n.js';
-import { GAMES, gameById, makeSetup, restoreSetup } from './games/index.js';
+import { GAMES, gameById, bestFor, makeSetup, restoreSetup } from './games/index.js';
 import { CATEGORIES, ROLE_TIPS } from './content.js';
 import { customPairs, customWords } from './games/words.js';
 import { GUIDES } from './guides.js';
@@ -17,17 +17,12 @@ import { unlockAudio } from './sound.js';
 import { confetti, sky } from './fx.js';
 import { mountRoom, leaveRoom, ROOM_GAMES } from './room/ui.js';
 import { keepAwake } from './awake.js';
+import { updateReady, reloadApp } from './version.js';
+import { openReport, watchProblems, note, noteError } from './report.js';
 import { SPEEDS, speedLabel, setSpeed, speedButton } from './speed.js';
 
 // Largest group a game supports, counting its phone-room version.
 const maxPlayers = (g) => Math.max(g.players.max, ROOM_GAMES[g.id]?.max || 0);
-/** Is n inside the game's best player range ("6–8", "6+")? */
-const bestFor = (g, n) => {
-  const r = /^(\d+)\s*[–-]\s*(\d+)$/.exec(g.best || '');
-  if (r) return n >= +r[1] && n <= +r[2];
-  const up = /^(\d+)\+$/.exec(g.best || '');
-  return up ? n >= +up[1] : false;
-};
 const minPlayers = (g) => (g.roomOnly && ROOM_GAMES[g.id] ? ROOM_GAMES[g.id].min : g.players.min);
 const playersText = (g) => `👥 ${minPlayers(g)}–${maxPlayers(g)}`;
 
@@ -143,7 +138,7 @@ function route() {
   document.title = `${t('appTitle')} · Board Game MC`;
   renderHome();
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => { route(); lookForUpdate(); });
 
 function langMenu() {
   return h('div', { class: 'lang-seg', role: 'group', 'aria-label': t('uiLang') }, UI_LANGS.map((l) => h('button', {
@@ -326,6 +321,7 @@ function renderHome(keepScroll) {
       h('footer', { class: 'foot' },
         h('nav', { class: 'foot-links' }, GAMES.filter((g) => g.category !== 'tool').map((g) => h('a', { href: guideHref(g.id) }, L(g.name)))),
         h('p', {}, t('footer'), ' · ', h('a', { href: 'https://github.com/bill2712/boardgame-mc', rel: 'noopener' }, 'GitHub')),
+        h('p', {}, h('button', { class: 'link-btn small report-link', onclick: () => openReport({ toast }) }, '🐞 ', L({ zh: '回報問題', en: 'Report a problem' }))),
       ),
     ),
   );
@@ -559,6 +555,7 @@ async function startGame(game, setup) {
     },
   };
 
+  note(`📱 ${game.id} ${setup.n}P ${Object.entries({ ...setup.roles, ...setup.opts }).filter(([, v]) => v !== 0).map(([k, v]) => `${k}=${v}`).join(' ')}`);
   runner = new Runner(view);
   const r = runner;
   els.roleBtn.addEventListener('click', () => { if (r.dealtCards) openRoleRecall(r, r.dealtCards); });
@@ -618,6 +615,7 @@ async function startGame(game, setup) {
     finished = await r.run(game, setup);
   } catch (e) {
     console.error(e);
+    noteError(e, game.id);
     view.caption(String(e?.message || e));
   }
   if (runner !== r) return; // user left
@@ -839,8 +837,24 @@ function seg(options, value, onChange) {
   }, label)));
 }
 
+// ---------- a newer version is on the site ----------
+let lookedAt = 0;
+/** Look for an update now and then; the bar stays out of the way of a running game (see .update-bar). */
+async function lookForUpdate() {
+  if (document.querySelector('.update-bar') || Date.now() - lookedAt < 10 * 60e3) return;
+  lookedAt = Date.now();
+  if (!(await updateReady()) || document.querySelector('.update-bar')) return;
+  note('update available');
+  document.body.append(h('div', { class: 'update-bar', role: 'status' },
+    h('span', {}, '🆕 ', L({ zh: '有新版本，更新只需幾秒。', en: 'A new version is ready.' })),
+    h('button', { class: 'btn small primary', onclick: reloadApp }, L({ zh: '立即更新', en: 'Update now' }))));
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') lookForUpdate(); });
+
 // ---------- boot ----------
+watchProblems();
 route();
+lookForUpdate();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
