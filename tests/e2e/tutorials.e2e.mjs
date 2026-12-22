@@ -33,7 +33,13 @@ describe('tutorials', { concurrency: 4 }, () => {
           assert.ok(Date.now() - t0 < 170000, `${id} did not reach the end screen`);
           // Now and then, check that everything on screen is readable (cards at night included).
           if (k++ % 4 === 0) {
-            for (const x of await lowContrast(p).catch(() => [])) hard.set(x.text, x);
+            let dim = await lowContrast(p).catch(() => []);
+            if (dim.length) { // colours fade between night and day: judge them once they have settled
+              await p.waitForTimeout(900);
+              const now = await lowContrast(p).catch(() => []);
+              dim = dim.filter((x) => now.some((y) => y.text === x.text && y.where === x.where));
+            }
+            for (const x of dim) hard.set(x.text, x);
             for (const x of await strayText(p).catch(() => [])) stray.add(x);
           }
           // Turn the card over the first time it is offered, and again later on (it can change).

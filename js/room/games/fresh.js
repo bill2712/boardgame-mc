@@ -9,8 +9,6 @@ import { BLANKS, ESTIMATES, STORY_STARTS } from './prompts.js';
 const T = (w) => tx(w[0], w[1]);
 /** A fill-in prompt for the screen: the blank and its brackets never break across lines. */
 const B = (w) => tx(w[0].replace(/「?＿＿」?/g, (m) => [...m].join('\u2060')), w[1]);
-/** Cycle through a shuffled list forever. */
-const deck = (list) => { let d = []; return () => { if (!d.length) d = shuffle(list); return d.pop(); }; };
 const letter = (i) => String.fromCharCode(65 + (i % 26));
 /** 12345 → "12,345". */
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -38,7 +36,7 @@ export const blanks = engine({
   ],
   summary: (s, n) => tx(`${n} 位玩家 · 每得一票得 1 分`, `${n} players · 1 point per vote`),
   async run(g, setup) {
-    const next = deck(BLANKS);
+    const next = g.deck(BLANKS);
     await endlessLoop(g, async (round) => {
       const seats = here(g, g.range());
       const q = next();
@@ -170,7 +168,7 @@ export const estimate = engine({
   options: [{ id: 'sec', label: tx('每題作答時間', 'Answer time per question'), min: 10, max: 90, step: 5, unit: 'sec', default: 30 }],
   summary: (s, n) => tx(`${n} 位玩家 · 最接近 3 分、第二 2 分、第三 1 分 · 完全正確再加 2 分`, `${n} players · closest 3, then 2, then 1 · exact answer +2`),
   async run(g, setup) {
-    const next = deck(ESTIMATES);
+    const next = g.deck(ESTIMATES);
     await endlessLoop(g, async (round) => {
       const seats = here(g, g.range());
       const [zq, eq, answer, zu, eu] = next();
@@ -215,7 +213,7 @@ export const storyChain = engine({
   ],
   summary: (s, n) => tx(`${n} 位玩家 · 每人只看到上一句 · 選出最好的一句`, `${n} players · each sees only the line before · vote for the best line`),
   async run(g, setup) {
-    const next = deck(STORY_STARTS);
+    const next = g.deck(STORY_STARTS);
     const per = Math.max(1, Math.min(3, Number(setup.opts.lines) || 2));
     await endlessLoop(g, async (round) => {
       const start = T(next());

@@ -1,4 +1,5 @@
 import { tx, shuffle, fmtTime } from '../util.js';
+import { recentFor } from '../recent.js';
 import { TOPICS, ACTIONS, customWords, withCustom } from './words.js';
 
 const ROUNDS = [
@@ -50,7 +51,8 @@ export default {
 
   async run(ctx, s) {
     const pool = withCustom([...ACTIONS, ...TOPICS.flatMap((t) => t.words)], customWords(), s.opts.words);
-    const bowl = shuffle(pool).slice(0, Math.min(s.opts.count, pool.length));
+    const draw = recentFor(this.id).deck(pool);
+    const bowl = Array.from({ length: Math.min(s.opts.count, pool.length) }, () => draw());
     const fmt = (w) => (w[0] === w[1] ? [w[0]] : s.opts.wordLang === 'both' ? [w[0], w[1]] : s.opts.wordLang === 'en' ? [w[1]] : [w[0]]);
     const scores = [0, 0];
     let team = 0;

@@ -282,7 +282,10 @@ export class RoomScreen {
     if (!this.timerEl) return;
     const tm = this.timer;
     if (!tm) { this.timerEl.classList.add('hidden'); return; }
-    const rem = Math.max(0, tm.paused ? tm.remaining : tm.endsAt - this.hostNow()) / 1000;
+    // Without the host nobody can answer, so its countdown waits too (time to talk runs on).
+    const waiting = !tm.paused && !tm.talk && !!this.lostAt && this.net !== 'online';
+    const now = waiting ? this.hostNow() - (Date.now() - this.lostAt) : this.hostNow();
+    const rem = Math.max(0, tm.paused ? tm.remaining : tm.endsAt - now) / 1000;
     const pct = tm.total ? Math.max(0, Math.min(1, (rem * 1000) / tm.total)) : 0;
     const big = tm.total >= 60000;
     const text = big ? `${Math.floor(Math.ceil(rem) / 60)}:${String(Math.ceil(rem) % 60).padStart(2, '0')}` : String(Math.ceil(rem));
@@ -292,7 +295,7 @@ export class RoomScreen {
     ring.style.setProperty('--p', pct);
     ring.classList.toggle('big', big);
     ring.firstChild.textContent = text;
-    label.textContent = tm.label ? L(tm.label) : '';
+    label.textContent = waiting ? T('⏸ 等主持重新連線', '⏸ Waiting for the host') : tm.label ? L(tm.label) : '';
   }
 
   /** Wraps the action panel: an unanswered action gets a "Your turn" badge. */

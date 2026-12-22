@@ -1,7 +1,7 @@
 // New phone-only party games. Every one runs round after round until the host taps "Finish",
 // keeps a running score, and works for 2–20 players.
 
-import { tx, shuffle, pick, randInt } from '../../util.js';
+import { tx, pick, randInt } from '../../util.js';
 import { wordPool } from '../../games/words.js';
 import { pickPanel, infoPanel, buttonsPanel, inputPanel, checkPick } from '../runtime.js';
 import {
@@ -11,8 +11,6 @@ import { cleanStroke } from './party.js';
 import { MOST_LIKELY, HERD, WYR, TRUTHS, DARES } from './prompts.js';
 
 const T = (w) => tx(w[0], w[1]);
-/** Cycle through a shuffled list forever. */
-const deck = (list) => { let d = []; return () => { if (!d.length) d = shuffle(list); return d.pop(); }; };
 const roundSec = { id: 'sec', label: tx('每回合作答時間', 'Answer time per round'), min: 10, max: 90, step: 5, unit: 'sec', default: 25 };
 
 /** Shared loop: play rounds until the host finishes, then show the final table. */
@@ -31,7 +29,7 @@ async function endlessLoop(g, playRound, { pause = 8, low = false } = {}) {
 export const mostLikely = engine({
   id: 'most-likely', min: 3, max: 20, endless: true, options: [roundSec],
   async run(g, setup) {
-    const next = deck(MOST_LIKELY);
+    const next = g.deck(MOST_LIKELY);
     const seats = g.range();
     await endlessLoop(g, async (round) => {
       const q = next();
@@ -58,7 +56,7 @@ export const mostLikely = engine({
 export const herd = engine({
   id: 'herd', min: 3, max: 20, endless: true, options: [{ ...roundSec, default: 30 }],
   async run(g, setup) {
-    const next = deck(HERD);
+    const next = g.deck(HERD);
     const seats = g.range();
     await endlessLoop(g, async (round) => {
       const q = next();
@@ -150,7 +148,7 @@ export const drawGuess = engine({
   async run(g, setup) {
     const seats = g.range();
     const next = rotation(seats, g);
-    const words = deck(withPack(wordPool(setup.opts.theme), packWords(setup), setup.opts.pack, 5));
+    const words = g.deck(withPack(wordPool(setup.opts.theme), packWords(setup), setup.opts.pack, 5));
     const mode = setup.opts.wordLang;
     await endlessLoop(g, async (round) => {
       const artist = next();
@@ -321,8 +319,8 @@ export const truthDare = engine({
   summary: (s, n) => tx(`${n} 位玩家 · 隨機抽人 · 完成得 1 分`, `${n} players · random picks · 1 point for doing it`),
   async run(g, setup) {
     const seats = g.range();
-    const truths = deck(TRUTHS);
-    const dares = deck(DARES);
+    const truths = g.deck(TRUTHS);
+    const dares = g.deck(DARES);
     let prev = null;
     await endlessLoop(g, async (round) => {
       g.phase(tx(`第 ${round} 回合`, `Round ${round}`));
@@ -391,7 +389,7 @@ export const wouldYouRather = engine({
   summary: (s, n) => tx(`${n} 位玩家 · 和大多數人同一邊得 1 分`, `${n} players · side with the majority to score`),
   async run(g, setup) {
     const seats = g.range();
-    const next = deck(WYR);
+    const next = g.deck(WYR);
     await endlessLoop(g, async (round) => {
       const [[za, zb], [ea, eb]] = next();
       const A = tx(za, ea);
@@ -426,8 +424,10 @@ export const numberBomb = engine({
   async run(g, setup) {
     const seats = g.range();
     const next = rotation(seats, g);
+    let bomb = 0;
     await endlessLoop(g, async (round) => {
-      const bomb = randInt(2, setup.opts.top - 1);
+      const before = bomb;
+      do bomb = randInt(2, setup.opts.top - 1); while (bomb === before);
       let lo = 1;
       let hi = setup.opts.top;
       let boom = null;

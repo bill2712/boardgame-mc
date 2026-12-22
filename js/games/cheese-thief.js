@@ -3,13 +3,35 @@ import { nightTrack, pickSeats } from './night-ui.js';
 
 export const DICE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
+export const SPREAD_LABEL = tx('電子骰點數不重複（7–8 人時最多兩人相同）', 'No repeated dice numbers (with 7–8 players, at most two share one)');
+
 export const R = {
   thief: { name: tx('芝士大盜', 'Cheese Thief'), team: 'evil', emoji: '🧀', desc: tx('醒來時一定要偷走芝士。不要被大家投中。', 'When you wake you must steal the cheese. Avoid getting the most votes.') },
   sleepy: { name: tx('貪睡鼠', 'Sleepyhead'), team: 'good', emoji: '😴', desc: tx('如果獨自醒來，可以偷看另一位玩家的骰子。投中芝士大盜即獲勝。', 'If you wake alone you may peek at one other die. Vote out the Cheese Thief to win.') },
   fall: { name: tx('背鍋鼠', 'Fall Mouse'), team: 'neutral', emoji: '🙈', desc: tx('和貪睡鼠一樣行動，但你要令自己得到最高票才獲勝（獨贏）。', 'Acts like a Sleepyhead, but you win alone if you get the most votes.') },
 };
 
-export function followerRule(n) {
+/**
+ * Everyone's dice (two each with 4 players, otherwise one).
+ * spread: like dealing numbered cards. Up to 6 players all get different hours; with 7 or 8 (only
+ * six hours exist) no more than two share one. With 4 players nobody holds the same number twice
+ * and no number is dealt more than twice. Without it: real dice, where any number can repeat.
+ */
+export function rollDice(n, spread = true) {
+  const six = [1, 2, 3, 4, 5, 6];
+  const four = n === 4;
+  if (!spread) return Array.from({ length: n }, () => (four ? [randInt(1, 6), randInt(1, 6)] : [randInt(1, 6)]));
+  if (!four) return shuffle(n <= 6 ? six : [...six, ...shuffle(six).slice(0, n - 6)]).slice(0, n).map((d) => [d]);
+  for (;;) {
+    const d = shuffle([...six, ...shuffle(six).slice(0, 2)]);
+    const pairs = [0, 2, 4, 6].map((i) => [d[i], d[i + 1]]);
+    if (pairs.every(([a, b]) => a !== b)) return pairs;
+  }
+}
+
+/** spread: everyone wakes at a different hour (see rollDice), so with 5 players nobody can catch the thief and become a Follower. */
+export function followerRule(n, spread = false) {
+  if (n === 5 && spread) return tx('5 人：每人在不同時間醒來。天亮前，芝士大盜選 1 個共犯，兩人互相認識。', '5 players: everyone wakes at a different hour. Before dawn the thief picks 1 Follower; they see each other.');
   if (n <= 4) return tx('4 人：沒有共犯；每人擲兩顆骰子，獨自醒來也不可以偷看。', '4 players: no Followers; everyone rolls two dice and nobody may peek.');
   if (n === 5) return tx('5 人：芝士大盜偷芝士時，一起醒來的貪睡鼠會變成共犯（多於一個就由大盜指定一個）。', '5 players: a Sleepyhead awake when the thief steals becomes a Follower (if several, the thief points at one).');
   if (n === 6) return tx('6 人：天亮前，芝士大盜選 1 個共犯，兩人互相認識。', '6 players: before dawn the thief picks 1 Follower; they see each other.');
@@ -64,6 +86,7 @@ export default {
     { id: 'hourSec', type: 'number', label: tx('每個時間醒來多久', 'Time awake at each hour'), min: 5, max: 20, step: 1, unit: 'sec', default: 10 },
     { id: 'talk', type: 'number', label: tx('白天討論時間', 'Discussion time'), min: 1, max: 10, step: 1, unit: 'min', default: 3 },
     { id: 'digital', type: 'toggle', label: tx('電子派牌＋電子骰（不需要實體卡和骰子）', 'Digital roles and dice (no cards or dice needed)'), default: false },
+    { id: 'spread', type: 'toggle', label: SPREAD_LABEL, default: true, showIf: (s) => !!s.opts.digital },
   ],
   defaults(n) {
     return { roles: { thief: 1, fall: 0 } };
@@ -75,19 +98,21 @@ export default {
   check(s) {
     const errors = [];
     if (s.roles.fall && s.n < 6) errors.push(tx('背鍋鼠只可以在 6–8 人時使用。', 'The Fall Mouse is only for 6–8 players.'));
-    return { errors, warnings: [], summary: followerRule(s.n) };
+    return { errors, warnings: [], summary: followerRule(s.n, !!s.opts.digital && s.opts.spread !== false) };
   },
 
   async run(ctx, s) {
     const { n } = s;
     const sec = s.opts.hourSec;
     const four = n === 4;
+    const spread = !!s.opts.digital && s.opts.spread !== false;
+    const picksFollower = n >= 6 || (n === 5 && spread);
     let dice = null;
     let roles = null;
 
     if (s.opts.digital) {
       roles = shuffle(this.deck(s));
-      dice = roles.map(() => (four ? [randInt(1, 6), randInt(1, 6)] : [randInt(1, 6)]));
+      dice = rollDice(n, spread);
       await ctx.say(tx('請在桌子中間放一件小物品當作芝士。然後輪流查看自己的身份和骰子。', 'Put a small object in the middle of the table as the cheese. Then take turns viewing your role and dice.'));
       await ctx.deal(roles.map((id, i) => {
         const d = dice[i];
@@ -110,7 +135,7 @@ export default {
     await ctx.say(four
       ? tx('提示：4 人遊戲獨自醒來都不可以偷看骰子。芝士大盜醒來時必須偷走芝士。', 'Reminder: in a 4-player game nobody may peek. The Cheese Thief must steal the cheese when awake.')
       : tx('提示：如果只有你一個人醒來，可以偷看另一位玩家的骰子。芝士大盜醒來時必須偷走芝士。', 'Reminder: if you are the only one awake, you may peek at one other die. The Cheese Thief must steal the cheese when awake.'));
-    if (n === 5) await ctx.say(followerRule(5));
+    if (n === 5) await ctx.say(followerRule(5, spread));
 
     ctx.phase(tx('夜晚', 'Night'), { night: true });
     await ctx.say(tx('天黑了，所有人請閉上眼睛。', 'Night falls. Everyone, close your eyes.'));
@@ -118,7 +143,7 @@ export default {
 
     // Big dice track on the board so everyone can see which hour it is.
     const steps = [1, 2, 3, 4, 5, 6].map((x) => ({ id: x, icon: DICE[x], label: tx(`${x} 點`, `${x} o'clock`) }));
-    if (n >= 6) steps.push({ id: 'f', icon: '🤝', label: tx('共犯', 'Followers') });
+    if (picksFollower) steps.push({ id: 'f', icon: '🤝', label: tx('共犯', 'Followers') });
     const track = (id) => ctx.board(nightTrack(ctx, steps, id));
     track(null);
 
@@ -132,12 +157,12 @@ export default {
     }
 
     let followers = [];
-    if (n >= 6) {
+    if (picksFollower) {
       ctx.phase(tx('夜晚 · 選共犯', 'Night · Followers'), { night: true });
       track('f');
       // With digital roles the thief can also tap the chosen seats, so the final reveal shows the Followers.
       const thiefSeat = roles ? roles.indexOf('thief') + 1 : 0;
-      const k = n === 6 ? 1 : 2;
+      const k = n <= 6 ? 1 : 2;
       const followerPanel = () => {
         if (!roles) return null;
         const { h, L } = ctx;
@@ -158,7 +183,7 @@ export default {
       };
       await ctx.say(tx('所有人請閉著眼，把一隻手伸向桌子中間。', 'Everyone, keep your eyes closed and stretch one hand toward the middle of the table.'));
       await ctx.act(2);
-      if (n === 6) {
+      if (n <= 6) {
         await ctx.say(tx('芝士大盜請睜開眼睛，輕輕觸碰一位玩家的手，對方會成為你的共犯。', 'Cheese Thief, open your eyes and gently touch one player\'s hand. They become your Follower.'));
         await ctx.act(roles ? 9 : 5, { widget: followerPanel() });
         await ctx.say(tx('被觸碰的玩家請睜開眼睛，和芝士大盜互相確認。', 'The touched player, open your eyes and look at the Cheese Thief.'));

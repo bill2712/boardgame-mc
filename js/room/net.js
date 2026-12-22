@@ -6,6 +6,7 @@
 const PREFIX = 'bgmc-r1-';
 const PING_MS = 3000;
 const STALE_MS = 10000;
+const SWEEP_MS = 2000;
 
 // PeerJS refuses a JSON message of 16300 bytes or more ("message-too-big") and the
 // connection is left half dead. Bigger messages (a long game's backup, a big view) go
@@ -144,6 +145,7 @@ export class HostNet {
     this.seen = new Map();  // pid -> last message time
     this.peer = null;
     this.closed = false;
+    this.sweptAt = 0;
   }
 
   /** Resolves once the PIN is registered; rejects with the PeerJS error type (e.g. 'unavailable-id'). */
@@ -163,10 +165,11 @@ export class HostNet {
       });
       peer.on('error', (e) => {
         if (!opened) { try { peer.destroy(); } catch { /* ignore */ } reject(e.type || 'error'); return; }
+        if (e.type === 'peer-unavailable') return; // nobody at the PIN probe() looked at
         this.ev.onStatus?.('error', e.type);
       });
     });
-    this.sweeper = setInterval(() => this.sweep(), 2000);
+    this.sweeper = setInterval(() => this.sweep(), SWEEP_MS);
   }
 
   accept(conn) {
@@ -176,6 +179,7 @@ export class HostNet {
       if (conn.pid) this.seen.set(conn.pid, Date.now());
       const msg = joiner.take(raw);
       if (!msg) return;
+      if (msg.t === 'probe') { this.sendTo(conn, { t: 'probed', ok: !!this.ev.onProbe?.(msg.night) }); return; }
       if (msg.t === 'hello' && typeof msg.pid === 'string') {
         const old = this.conns.get(msg.pid);
         if (old && old !== conn) { try { old.close(); } catch { /* ignore */ } }
@@ -201,6 +205,14 @@ export class HostNet {
   /** Phones that stopped pinging (screen locked, left the page) count as offline. */
   sweep() {
     const now = Date.now();
+    const slept = this.sweptAt && now - this.sweptAt > SWEEP_MS + 4000;
+    this.sweptAt = now;
+    if (slept) {
+      // This phone was asleep, so it heard nobody: give everyone a full round before judging them.
+      for (const pid of this.conns.keys()) this.seen.set(pid, now);
+      if (this.peer?.disconnected && !this.peer.destroyed) { try { this.peer.reconnect(); } catch { /* retried on 'disconnected' */ } }
+      return;
+    }
     for (const [pid, conn] of this.conns) {
       if (now - (this.seen.get(pid) || 0) > STALE_MS) {
         this.conns.delete(pid);
@@ -211,6 +223,21 @@ export class HostNet {
   }
 
   isOnline(pid) { return this.conns.has(pid); }
+
+  /** Is this same room (its night id) already open on another PIN? True when a backup phone took over. */
+  probe(pin, night) {
+    return new Promise((resolve) => {
+      let conn = null;
+      let timer = null;
+      const end = (ok) => { clearTimeout(timer); resolve(ok); try { conn?.close(); } catch { /* ignore */ } };
+      timer = setTimeout(() => end(false), 8000);
+      try { conn = this.peer.connect(PREFIX + pin, { reliable: true, serialization: 'json' }); } catch { /* ignore */ }
+      if (!conn) { end(false); return; }
+      conn.on('open', () => sendOn(conn, { t: 'probe', night }));
+      conn.on('data', (raw) => { if (raw?.t === 'probed') end(raw.ok === true); });
+      conn.on('error', () => end(false));
+    });
+  }
 
   sendTo(conn, msg) { return sendOn(conn, msg); }
 

@@ -1,4 +1,5 @@
-import { tx, shuffle, pick, ucfirst } from '../util.js';
+import { tx, shuffle, ucfirst } from '../util.js';
+import { recentFor } from '../recent.js';
 import { TOPICS } from './words.js';
 
 export function topicLabel(w, lang) {
@@ -51,8 +52,9 @@ export default {
 
   async run(ctx, s) {
     const roles = shuffle(this.deck(s));
-    const topic = pick(TOPICS);
-    const secret = pick(topic.words);
+    const recent = recentFor(this.id);
+    const topic = recent.draw(TOPICS);
+    const secret = recent.draw(topic.words);
     const lang = s.opts.wordLang === 'both' ? (ctx.settings.uiLang === 'en' ? 'en' : 'zh') : s.opts.wordLang;
     const cham = roles.indexOf('chameleon') + 1;
 

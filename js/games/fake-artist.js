@@ -1,4 +1,5 @@
-import { tx, shuffle, pick, ucfirst } from '../util.js';
+import { tx, shuffle, ucfirst } from '../util.js';
+import { recentFor } from '../recent.js';
 import { TOPICS } from './words.js';
 import { topicLabel } from './chameleon.js';
 
@@ -40,8 +41,9 @@ export default {
 
   async run(ctx, s) {
     const roles = shuffle(this.deck(s));
-    const topic = pick(TOPICS);
-    const secret = pick(topic.words);
+    const recent = recentFor(this.id);
+    const topic = recent.draw(TOPICS);
+    const secret = recent.draw(topic.words);
     const word = topicLabel(secret, s.opts.wordLang);
     const topicName = topicLabel(topic.name, s.opts.wordLang);
     const fake = roles.indexOf('fake') + 1;

@@ -11,6 +11,7 @@ import { h, tx, fmtTime, sleep, shuffle, pick, randInt, range, spokenDuration, j
 import { sfx } from './sound.js';
 
 export const ABORT = Symbol('abort');
+const STALL_MS = 3000; // a tick this late means the phone was asleep, not just busy
 
 export class Runner {
   /** speech: { speak(text) → Promise, cancel() } — swappable for tests. */
@@ -85,6 +86,18 @@ export class Runner {
     return Math.max(0, end - start);
   }
 
+  /**
+   * Time to take off a countdown for one tick that began at `start` (`wall`: the same moment on the
+   * clock). A tick that comes seconds late means the phone was asleep. People go on talking, so a
+   * talking timer counts that time; a night step stops, because nobody heard the phone.
+   */
+  spent(start, wall, nap, talk) {
+    const ran = this.elapsedSince(start);
+    const real = this.paused ? ran : Math.max(ran, Date.now() - wall);
+    if (real - nap < STALL_MS) return ran;
+    return talk ? real : nap;
+  }
+
   async gate() {
     if (this.aborted) throw ABORT;
     while (this.paused) {
@@ -135,9 +148,11 @@ export class Runner {
     while (remaining > 0) {
       await this.gate();
       const start = performance.now();
-      const r = await this.raceKick(sleep(Math.min(200, remaining)));
+      const wall = Date.now();
+      const nap = Math.min(200, remaining);
+      const r = await this.raceKick(sleep(nap));
       if (this.aborted) throw ABORT;
-      remaining -= this.elapsedSince(start);
+      remaining -= this.spent(start, wall, nap, false);
       if (r === 'skip') break;
       if (r === 'repeat' && this.lastLine) this.speak(this.lastLine);
       if (show) this.view.countdown(Math.max(0, remaining) / 1000, sec, opts.label);
@@ -185,9 +200,11 @@ export class Runner {
       await this.gate();
       if (custom) { reason = custom; break; } // tapped while paused
       const start = performance.now();
-      const r = await this.raceKick(sleep(Math.min(250, remaining)));
+      const wall = Date.now();
+      const nap = Math.min(250, remaining);
+      const r = await this.raceKick(sleep(nap));
       if (this.aborted) throw ABORT;
-      remaining -= this.elapsedSince(start);
+      remaining -= this.spent(start, wall, nap, true);
       if (r === 'skip') { reason = 'skip'; break; }
       if (r === 'custom') { reason = custom; break; }
       if (r === 'repeat' && this.lastLine) this.speak(this.lastLine);

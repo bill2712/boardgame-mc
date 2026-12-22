@@ -3,9 +3,11 @@
 // (card, notes, current panel). It never touches the DOM, so it also runs in Node tests.
 
 import { tx, joinNames, sleep as realSleep } from '../util.js';
+import { makeRecent } from '../recent.js';
 
 export const ABORT = Symbol('room-abort');
 export const STOP = Symbol('room-dry-run-stop');
+const STALL_MS = 3000; // a tick this late means the phone was asleep, not just busy
 
 /**
  * Everything that steers a game from outside (taps, skips, "finish", players who left) is logged
@@ -24,7 +26,7 @@ export class RoomRuntime {
    * onChange() is called (often) whenever anything visible changed.
    * scale shrinks every wait (tests use a tiny scale).
    */
-  constructor({ seats, speak = async () => {}, cancelSpeech = () => {}, narrate = (x) => x?.zh ?? '', onChange = () => {}, scale = 1, sleep = realSleep, gap = () => 1, replay = null, stopWhen = null, onLog = () => {} }) {
+  constructor({ seats, speak = async () => {}, cancelSpeech = () => {}, narrate = (x) => x?.zh ?? '', onChange = () => {}, scale = 1, sleep = realSleep, gap = () => 1, replay = null, stopWhen = null, onLog = () => {}, onStall = () => {}, used = [], onUse = () => {} }) {
     this.gap = gap; // shrinks the pause after each spoken line (faster narration)
     this.seats = seats;
     this.n = seats.length;
@@ -50,6 +52,9 @@ export class RoomRuntime {
     this.log = [];           // [k, type, ...args]
     this.nows = [];          // clock readings the script asked for
     this.onLog = onLog;
+    this.onStall = onStall;  // (ms) this phone was asleep in the middle of a step
+    this.untimed = false;    // waiting with no countdown
+    this.recent = makeRecent(used, onUse); // words and questions drawn in earlier games
     this.stopWhen = stopWhen; // dry run: stop as soon as this is true
     // replay: { log, nows, k (the step to resume live at; Infinity = never), timerLeft }
     this.replay = replay ? { log: replay.log || [], nows: replay.nows || [], until: replay.k ?? Infinity, timerLeft: replay.timerLeft ?? null, paused: !!replay.paused, i: 0, ni: 0 } : null;
@@ -99,6 +104,7 @@ export class RoomRuntime {
     else if (type === 's') return true;
     else if (type === 'f') this.wantsFinish = true;
     else if (type === 'p') this.passed.add(a[0]);
+    else if (type === 'b') this.passed.delete(a[0]);
     else if (type === 'g') { this.gone.add(a[0]); this.pub.gone = [...this.gone]; }
     return false;
   }
@@ -116,6 +122,14 @@ export class RoomRuntime {
     this.passed.add(seat);
     this.changed();
     this.kick('poke');
+  }
+
+  /** The player is back: if their question is still open, wait for the answer again. */
+  unpassSeat(seat) {
+    if (this.aborted || this.replay || !this.passed.has(seat)) return;
+    this.record('b', seat);
+    this.passed.delete(seat);
+    this.changed();
   }
 
   /** The player left: never wait for this seat again. */
@@ -144,6 +158,10 @@ export class RoomRuntime {
   }
 
   // ---------- helpers for game scripts ----------
+  /** Draw a word, topic or question, preferring ones not seen in recent games. */
+  draw(list) { return this.recent.draw(list); }
+  /** next() that goes through a whole list that way. */
+  deck(list) { return this.recent.deck(list); }
   range() { return this.seats.map((s) => s.seat); }
   name(seat) { return this.seats.find((s) => s.seat === seat)?.name || `#${seat}`; }
   /** Bilingual list of names: "阿明、小美和Ken" / "阿明, 小美 and Ken". */
@@ -241,6 +259,17 @@ export class RoomRuntime {
     }
   }
 
+  /**
+   * Time this phone was asleep since t0 (or its clock was changed), when only `planned` ms should
+   * have passed. Browsers stop a page whose screen is off, so the first tick afterwards comes far too late.
+   */
+  stalled(t0, planned) {
+    const lost = Date.now() - t0 - planned;
+    if (Math.abs(lost) < STALL_MS) return 0;
+    this.onStall(lost);
+    return lost;
+  }
+
   // ---------- timed steps ----------
   /** Show a line on every phone and speak it on the host. */
   async say(text, opts = {}) {
@@ -280,24 +309,24 @@ export class RoomRuntime {
     while (remaining > 0) {
       await this.gate();
       const t0 = Date.now();
-      const r = await this.raceKick(this.sleep(Math.min(250, remaining)));
+      const nap = Math.min(250, remaining);
+      const r = await this.raceKick(this.sleep(nap));
       if (this.aborted) throw ABORT;
-      remaining -= Date.now() - t0;
+      remaining -= Date.now() - t0 - this.stalled(t0, nap);
       if (r === 'skip') break;
     }
   }
 
   /**
-   * A countdown every phone shows in sync (by the host clock).
-   * Ends when time is up, the host skips, or until() becomes true after an action.
-   */
-  /**
-   * A countdown. It ends early when until() is true, or when everyone it waits for has left.
+   * A countdown every phone shows in sync (by the host clock). It ends early when until() is
+   * true, the host skips, or everyone it waits for has left.
    * skipAbsent: also end early when they are only offline (a question that nobody here can
    * answer). Talking timers leave it off: a phone that locks while people talk must not cut
    * the time short.
+   * talk: people are only talking, so the time runs on while the host's phone sleeps. Any other
+   * countdown stops with the host's phone (nobody can answer it then) and goes on when it wakes.
    */
-  async timer(sec, { label = null, until = null, warn = false, skipAbsent = false } = {}) {
+  async timer(sec, { label = null, until = null, warn = false, skipAbsent = false, talk = false } = {}) {
     const st = this.step();
     if (st.fast || st.skipped) return;
     const total = sec * 1000 * this.scale;
@@ -306,7 +335,7 @@ export class RoomRuntime {
     this.resumeTimerLeft = null;
     let endsAt = Date.now() + (resumeLeft != null ? Math.max(1000 * this.scale, Math.min(total, resumeLeft)) : total);
     const warned = new Set();
-    const show = () => { this.pub.timer = { endsAt, total, label }; this.changed(); };
+    const show = () => { this.pub.timer = { endsAt, total, label, talk }; this.changed(); };
     show();
     try {
       for (;;) {
@@ -320,15 +349,19 @@ export class RoomRuntime {
           show();
           continue;
         }
-        const r = await this.raceKick(this.sleep(Math.min(250, remaining)));
+        const t0 = Date.now();
+        const nap = Math.min(250, remaining);
+        const r = await this.raceKick(this.sleep(nap));
         if (this.aborted) throw ABORT;
+        const lost = this.stalled(t0, nap);
+        if (lost && (!talk || lost < 0)) { endsAt += lost; show(); }
         if (r === 'skip') break;
         if (warn) {
           const left = Math.ceil((endsAt - Date.now()) / 1000 / this.scale);
           for (const at of [60, 10]) {
             if (left <= at && sec > at + 5 && !warned.has(at)) {
               warned.add(at);
-              this.speakFn(this.narrate(WARN[at]));
+              if (left > at - 5) this.speakFn(this.narrate(WARN[at])); // not after a jump past it
             }
           }
         }
@@ -344,12 +377,15 @@ export class RoomRuntime {
     const st = this.step();
     this.resumeTimerLeft = null;
     if (st.fast || st.skipped) return;
-    while (!until() && !this.onlyAbsentLeft()) {
-      await this.gate();
-      const r = await this.raceKick(this.sleep(1000));
-      if (this.aborted) throw ABORT;
-      if (r === 'skip') break;
-    }
+    this.untimed = true;
+    try {
+      while (!until() && !this.onlyAbsentLeft()) {
+        await this.gate();
+        const r = await this.raceKick(this.sleep(1000));
+        if (this.aborted) throw ABORT;
+        if (r === 'skip') break;
+      }
+    } finally { this.untimed = false; }
   }
 }
 

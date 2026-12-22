@@ -1,4 +1,5 @@
-import { tx, shuffle, pick, ucfirst } from '../util.js';
+import { tx, shuffle, ucfirst } from '../util.js';
+import { recentFor } from '../recent.js';
 import { SPYFALL_LOCATIONS } from './words.js';
 
 export default {
@@ -44,7 +45,8 @@ export default {
 
   async run(ctx, s) {
     const roles = shuffle(this.deck(s));
-    const loc = pick(SPYFALL_LOCATIONS);
+    const recent = recentFor(this.id);
+    const loc = recent.draw(SPYFALL_LOCATIONS);
     const fmt = (l) => (s.opts.wordLang === 'both' ? `${l[0]} / ${l[1]}` : s.opts.wordLang === 'en' ? l[1] : l[0]);
     const spies = roles.map((r, i) => (r === 'spy' ? i + 1 : null)).filter(Boolean);
 

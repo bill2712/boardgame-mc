@@ -128,11 +128,11 @@ test('room: cheese thief tells every witness and every player whether they becam
     return seen;
   };
   const followersOf = (g) => g.pub.reveal.rows.filter((r) => r.main.en.includes('(Follower)')).map((r) => r.seat);
-  // 5 players: play until several players see the steal, once with the thief picking and once timing out.
+  // 5 players with real (random) dice: play until several players see the steal, once with the thief picking and once timing out.
   for (const idle of [0, 1]) {
     let multi = 0;
     for (let round = 0; round < 80 && multi < 2; round++) {
-      const p = play(cheese, 5, { roles: {}, opts: { hourSec: 12, talk: 3, fall: false } }, { idle });
+      const p = play(cheese, 5, { roles: {}, opts: { hourSec: 12, talk: 3, fall: false, spread: false } }, { idle });
       const seen = titles(p.g);
       await finish(p);
       const fs = followersOf(p.g);
@@ -149,8 +149,8 @@ test('room: cheese thief tells every witness and every player whether they becam
     }
     assert.ok(multi > 0, 'saw a steal with several witnesses');
   }
-  // 6–8 players: every phone answers at the same time, so the Followers know they were picked.
-  for (let n = 6; n <= 8; n++) {
+  // 6–8 players, or 5 with different hours: every phone answers at the same time, so the Followers know they were picked.
+  for (let n = 5; n <= 8; n++) {
     const p = play(cheese, n, { roles: {}, opts: { hourSec: 12, talk: 3, fall: false } });
     const seen = titles(p.g);
     await finish(p);

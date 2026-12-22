@@ -1,4 +1,5 @@
-import { tx, shuffle, randInt } from '../util.js';
+import { tx, randInt } from '../util.js';
+import { recentFor } from '../recent.js';
 import { SPECTRA } from './words.js';
 
 /** Points for a guess: 4 bullseye, 3 close, 2 near, 0 otherwise (positions are 0–100). */
@@ -51,8 +52,7 @@ export default {
 
   async run(ctx, s) {
     const { h, L } = ctx;
-    const cards = shuffle(SPECTRA);
-    let ci = 0;
+    const draw = recentFor(this.id).deck(SPECTRA);
     const scores = [0, 0];
     const name = (i) => tx(`第 ${i + 1} 隊`, `Team ${i + 1}`);
     const paint = (active) => ctx.board(h('div', { class: 'scoreboard' }, scores.map((sc, i) =>
@@ -62,7 +62,7 @@ export default {
     paint(-1);
     for (let turn = 0; ; turn++) {
       const team = turn % 2;
-      const card = cards[ci++ % cards.length];
+      const card = draw();
       const target = randInt(8, 92);
       ctx.phase(tx(`第 ${team + 1} 隊回合`, `Team ${team + 1}'s turn`));
       paint(team);
