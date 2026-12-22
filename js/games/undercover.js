@@ -1,4 +1,5 @@
 import { tx, shuffle, pick, ucfirst, random } from '../util.js';
+import { recentFor } from '../recent.js';
 import { UNDERCOVER_PAIRS, customPairs, withCustom } from './words.js';
 
 const R = {
@@ -101,7 +102,8 @@ export default {
 
   async run(ctx, s) {
     const roles = shuffle(this.deck(s));
-    const pair = pick(withCustom(UNDERCOVER_PAIRS, customPairs(), s.opts.words));
+    const recent = recentFor(this.id);
+    const pair = recent.draw(withCustom(UNDERCOVER_PAIRS, customPairs(), s.opts.words));
     const flip = random() < 0.5;
     const civ = flip ? 1 : 0;
     const und = flip ? 0 : 1;

@@ -1,4 +1,5 @@
 import { tx, shuffle, ucfirst } from '../util.js';
+import { recentFor } from '../recent.js';
 import { INSIDER_WORDS, customWords, withCustom } from './words.js';
 
 /** Mayor's screen: three suggested words, or type one. Calls done([zh, en]). */
@@ -74,7 +75,8 @@ export default {
 
   async run(ctx, s) {
     const roles = shuffle(this.deck(s));
-    const pool = shuffle(withCustom(INSIDER_WORDS, customWords(), s.opts.words));
+    const draw = recentFor(this.id).deck(withCustom(INSIDER_WORDS, customWords(), s.opts.words));
+    const pool = [draw(), draw(), draw()];
     let w = pool[0];
     const show = (x) => (s.opts.wordLang === 'both' && x[0] !== x[1] ? `${x[0]} / ${x[1]}` : s.opts.wordLang === 'en' ? x[1] : x[0]);
     let word = show(w);

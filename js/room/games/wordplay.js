@@ -27,7 +27,7 @@ export const justOne = engine({
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const deck = shuffle(withPack(wordPool(setup.opts.theme), packWords(setup), setup.opts.words));
+    const nextWord = g.deck(withPack(wordPool(setup.opts.theme), packWords(setup), setup.opts.words));
     let cards = setup.opts.cards;
     let score = 0;
     const next = rotation(seats, g);
@@ -37,7 +37,7 @@ export const justOne = engine({
       g.setRound(round);
       const guesser = next();
       const givers = seats.filter((s) => s !== guesser);
-      const word = deck.pop() || pick(wordPool(setup.opts.theme));
+      const word = nextWord();
       g.phase(tx(`第 ${round} 題`, `Card ${round}`));
       g.spotlight([guesser]);
       track();
@@ -120,8 +120,8 @@ export const fakeArtist = engine({
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const topic = pick(themed(setup.opts.theme).topics);
-    const word = pick(topic.words);
+    const topic = g.draw(themed(setup.opts.theme).topics);
+    const word = g.draw(topic.words);
     const fake = pick(seats);
     const topicText = tx(topic.name[0], topic.name[1]);
     for (const s of seats) {
@@ -208,7 +208,8 @@ export const codenames = engine({
     const isMaster = (s) => master.red === s || master.blue === s;
     let turn = pick(['red', 'blue']);
     const key = makeKey(turn);
-    const words = shuffle(withPack(wordPool(setup.opts.theme), packWords(setup), setup.opts.pack, 25)).slice(0, 25);
+    const nextWord = g.deck(withPack(wordPool(setup.opts.theme), packWords(setup), setup.opts.pack, 25));
+    const words = Array.from({ length: 25 }, () => nextWord());
     const open = new Set();
     for (const s of g.range()) {
       const t = TEAM[teamOf[s]];
@@ -249,8 +250,9 @@ export const codenames = engine({
         validate: (s, d) => (d.values?.[0] && !onBoard().includes(wordKey(d.values[0])) ? { w: String(d.values[0]).slice(0, 20), n: Math.max(0, Math.min(9, Number(d.choice) || 0)) } : null), label: tx('線索', 'Clue') });
       const clue = ans.get(master[turn]) || { w: '—', n: 0 };
       let guesses = clue.n ? clue.n + 1 : 99;
-      const clueText = `${clue.w} · ${clue.n || '∞'}`;
-      await g.say(tx(`線索：${clue.w}，${clue.n || '無限'}。`, `Clue: ${clue.w}, ${clue.n || 'unlimited'}.`), { after: 0.2 });
+      const clueText = ans.size ? `${clue.w} · ${clue.n || '∞'}` : '🗣️';
+      await g.say(ans.size ? tx(`線索：${clue.w}，${clue.n || '無限'}。`, `Clue: ${clue.w}, ${clue.n || 'unlimited'}.`)
+        : tx(`隊長沒有輸入線索。${g.name(master[turn])}，請直接說出線索。`, `No clue was typed. ${g.name(master[turn])}, just say your clue out loud.`), { after: 0.2 });
       // Guesses: any operative of the team can pick; the first pick counts.
       g.spotlight(ops);
       let over = false;
@@ -318,16 +320,18 @@ export const wavelength = engine({
   async run(g, setup) {
     const seats = g.range();
     const next = rotation(seats, g);
-    const spectra = shuffle(SPECTRA);
+    const spectra = g.deck(SPECTRA);
+    let target = 50;
     g.showScores();
     for (let round = 1; ; round++) {
       g.setRound(round);
       const psychic = next();
       const guessers = seats.filter((s) => s !== psychic);
-      const [[zl, zr], [el, er]] = spectra[(round - 1) % spectra.length];
+      const [[zl, zr], [el, er]] = spectra();
       const left = tx(zl, el);
       const right = tx(zr, er);
-      const target = randInt(4, 96);
+      const before = target;
+      do target = randInt(4, 96); while (round > 1 && Math.abs(target - before) < 8); // not the same spot twice in a row
       g.phase(tx(`第 ${round} 回合`, `Round ${round}`));
       g.spotlight([psychic]);
       g.board({ kind: 'dial', title: tx(`通靈者：${g.name(psychic)}`, `Psychic: ${g.name(psychic)}`), left, right });

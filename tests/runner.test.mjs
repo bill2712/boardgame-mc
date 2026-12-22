@@ -178,3 +178,12 @@ test('deal remembers the cards and tells the screen, so players can look again',
   assert.equal(r.dealtCards, cards);
   assert.equal(dealt, cards);
 });
+
+test('a phone that sleeps: a night step waits, a talking timer follows the real clock', () => {
+  const r = new Runner(fakeView(), fakeSpeech());
+  const start = performance.now();
+  const wall = Date.now() - 60_000; // the clock moved a minute during one tick
+  assert.equal(r.spent(start, wall, 200, false), 200, 'a night step only counts the tick itself');
+  assert.ok(r.spent(start, wall, 250, true) >= 60_000, 'talking went on for that minute');
+  assert.ok(r.spent(start, Date.now(), 200, false) < 100, 'an ordinary tick counts what really passed');
+});

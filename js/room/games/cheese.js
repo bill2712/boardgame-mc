@@ -2,7 +2,7 @@
 // The phones show who else is awake, so nobody needs to open their eyes at the table.
 
 import { tx, shuffle, randInt } from '../../util.js';
-import { DICE, R, RESULT, followerRule, cheeseWinner } from '../../games/cheese-thief.js';
+import { DICE, R, RESULT, SPREAD_LABEL, rollDice, followerRule, cheeseWinner } from '../../games/cheese-thief.js';
 import { pickPanel, infoPanel, buttonsPanel, checkPick } from '../runtime.js';
 import { lookAtCards, discuss, vote, tally, playerItems, seatOf } from './common.js';
 
@@ -24,6 +24,7 @@ export default {
     { id: 'hourSec', label: tx('每個時間醒來多久', 'Time awake at each hour'), min: 6, max: 20, step: 1, unit: 'sec', default: 12 },
     { id: 'talk', label: tx('白天討論時間', 'Discussion time'), min: 1, max: 10, step: 1, unit: 'min', default: 3 },
     { id: 'fall', type: 'toggle', label: tx('加入背鍋鼠（6–8 人）', 'Add the Fall Mouse (6–8 players)'), default: false },
+    { id: 'spread', type: 'toggle', label: SPREAD_LABEL, default: true },
   ],
   defaults() { return {}; },
   check(setup, n) {
@@ -32,7 +33,7 @@ export default {
     if (n < this.min) errors.push(tx(`最少要 ${this.min} 位玩家（現在 ${n} 位）。`, `Needs at least ${this.min} players (now ${n}).`));
     if (n > this.max) errors.push(tx(`最多 ${this.max} 位玩家（現在 ${n} 位）。`, `At most ${this.max} players (now ${n}).`));
     if (setup.opts.fall && n < 6) warnings.push(tx('背鍋鼠只在 6–8 人時加入，這局不會使用。', 'The Fall Mouse is only used with 6–8 players, so not this game.'));
-    return { errors, warnings, summary: n >= 4 && n <= 8 ? followerRule(n) : tx(`${n} 位玩家`, `${n} players`) };
+    return { errors, warnings, summary: n >= 4 && n <= 8 ? followerRule(n, setup.opts.spread !== false) : tx(`${n} 位玩家`, `${n} players`) };
   },
 
   async run(g, setup) {
@@ -41,7 +42,10 @@ export default {
     const four = n === 4;
     const fall = setup.opts.fall && n >= 6;
     const roles = shuffle(['thief', ...(fall ? ['fall'] : []), ...Array(n - 1 - (fall ? 1 : 0)).fill('sleepy')]);
-    const dice = roles.map(() => (four ? [randInt(1, 6), randInt(1, 6)] : [randInt(1, 6)]));
+    const spread = setup.opts.spread !== false;
+    const dice = rollDice(n, spread);
+    const witness5rule = n === 5 && !spread; // whoever sees the theft becomes a Follower
+    const picksFollower = n >= 6 || (n === 5 && spread); // the thief picks before dawn
     const thief = roles.indexOf('thief') + 1;
     const roleOf = (s) => roles[s - 1];
     const who = (s) => g.name(s);
@@ -103,7 +107,7 @@ export default {
     // ---------- night ----------
     g.phase(tx('夜晚', 'Night'), { night: true });
     const steps = [1, 2, 3, 4, 5, 6].map((x) => ({ id: x, icon: DICE[x], label: tx(`${x} 點`, `${x} o'clock`) }));
-    if (n >= 6) steps.push({ id: 'f', icon: '🤝', label: tx('共犯', 'Followers') });
+    if (picksFollower) steps.push({ id: 'f', icon: '🤝', label: tx('共犯', 'Followers') });
     g.track(steps, null);
     await g.say(four
       ? tx('天黑了，所有人請閉上眼睛。叫到你的時間時，睜開眼睛看手機。4 人遊戲不可以偷看骰子。', 'Night falls. Everyone, close your eyes. When your hour is called, open your eyes and look at your phone. No peeking in a 4-player game.')
@@ -127,8 +131,8 @@ export default {
           : tx(`${hour} 點：${who(thief)} 偷走了芝士，沒有人看到`, `${hour} o'clock: ${who(thief)} stole the cheese unseen`));
         g.note(thief, tx(`${hour} 點：你偷走了芝士。`, `${hour} o'clock: you stole the cheese.`));
         for (const s of stolen.witnesses) g.note(s, tx(`${hour} 點：你看到 ${who(thief)} 偷走了芝士！`, `${hour} o'clock: you saw ${who(thief)} steal the cheese!`));
-        if (n === 5 && stolen.witnesses.length === 1) makeFollower5(stolen.witnesses[0]);
-        if (n === 5 && stolen.witnesses.length > 1) choosing = stolen.witnesses;
+        if (witness5rule && stolen.witnesses.length === 1) makeFollower5(stolen.witnesses[0]);
+        if (witness5rule && stolen.witnesses.length > 1) choosing = stolen.witnesses;
       };
       const makeFollower5 = (s) => {
         followers.push(s);
@@ -155,7 +159,7 @@ export default {
       const panelFor = (s) => {
         const mates = awake.filter((x) => x !== s);
         const lines = [awakeLine(s)];
-        const witness5 = n === 5 && stolen?.hour === hour && stolen.witnesses.includes(s);
+        const witness5 = witness5rule && stolen?.hour === hour && stolen.witnesses.includes(s);
         // 5 players: the witnesses must know at once whether they changed sides, so that comes first and big.
         if (witness5 && followers.includes(s)) {
           return infoPanel(tx('🤝 你成為了共犯！', '🤝 You are now a Follower!'), [
@@ -180,7 +184,7 @@ export default {
         }
         if (stolen?.hour === hour) {
           lines.push(s === thief ? tx('🧀 你偷走了芝士。', '🧀 You stole the cheese.') : saw);
-          if (s === thief && n === 5 && followers.length) lines.unshift(tx(`🤝 你的共犯是 ${who(followers[followers.length - 1])}。`, `🤝 Your Follower is ${who(followers[followers.length - 1])}.`));
+          if (s === thief && witness5rule && followers.length) lines.unshift(tx(`🤝 你的共犯是 ${who(followers[followers.length - 1])}。`, `🤝 Your Follower is ${who(followers[followers.length - 1])}.`));
         }
         const title = tx(`⏰ ${hour} 點，你醒來了`, `⏰ ${hour} o'clock, you are awake`);
         if (s === thief && choosing) {
@@ -239,9 +243,9 @@ export default {
       await g.say(tx(`${hour} 點的玩家請閉上眼睛。`, `${hour} o'clock players, close your eyes.`), { after: 0.8 });
     }
 
-    // ---------- Followers (6–8 players) ----------
-    if (n >= 6) {
-      const k = n === 6 ? 1 : 2;
+    // ---------- Followers (6–8 players, or 5 with different hours) ----------
+    if (picksFollower) {
+      const k = n <= 6 ? 1 : 2;
       g.phase(tx('夜晚 · 選共犯', 'Night · Followers'), { night: true });
       g.track(steps, 'f');
       const cands = seats.filter((s) => s !== thief);
@@ -266,7 +270,7 @@ export default {
       g.note(thief, tx(`你的共犯：${g.names(picked).zh}${n === 7 ? '（他們不知道你是誰）' : ''}`, `Your Followers: ${g.names(picked).en}${n === 7 ? ' (they do not know who you are)' : ''}`));
       for (const f of picked) {
         const mate = picked.filter((x) => x !== f);
-        const line = n === 6
+        const line = n <= 6
           ? tx(`你是共犯！芝士大盜是 ${who(thief)}。`, `You are a Follower! The Cheese Thief is ${who(thief)}.`)
           : n === 7
             ? tx(`你是共犯！另一位共犯是 ${g.names(mate).zh}。你不知道誰是芝士大盜。`, `You are a Follower! The other Follower is ${g.names(mate).en}. You do not know who the thief is.`)
@@ -281,7 +285,7 @@ export default {
         if (picked.includes(s)) {
           const mate = picked.filter((x) => x !== s);
           return infoPanel(tx('🤝 你被選中做共犯！', '🤝 You were picked as a Follower!'), [
-            n === 6 ? tx(`芝士大盜是 ${who(thief)}。`, `The Cheese Thief is ${who(thief)}.`)
+            n <= 6 ? tx(`芝士大盜是 ${who(thief)}。`, `The Cheese Thief is ${who(thief)}.`)
               : n === 7 ? tx(`另一位共犯是 ${g.names(mate).zh}。你不知道誰是芝士大盜。`, `The other Follower is ${g.names(mate).en}. You do not know who the thief is.`)
                 : tx(`芝士大盜是 ${who(thief)}，另一位共犯是 ${g.names(mate).zh}。`, `The Cheese Thief is ${who(thief)} and the other Follower is ${g.names(mate).en}.`),
             tx('你現在和芝士大盜同一隊：大盜沒有被投中，你就勝利。', 'You are now on the thief\'s side: you win if the thief is not caught.'), close]);

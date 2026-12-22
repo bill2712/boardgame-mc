@@ -1,4 +1,5 @@
 import { tx, shuffle, fmtTime, random } from '../util.js';
+import { recentFor } from '../recent.js';
 import { wordPool } from './words.js';
 
 const TEAM = {
@@ -60,7 +61,8 @@ export default {
     const start = random() < 0.5 ? 'red' : 'blue';
     const key = makeKey(start);
     const lang = s.opts.wordLang === 'ui' ? (ctx.settings.uiLang === 'en' ? 'en' : 'zh') : s.opts.wordLang;
-    const words = shuffle(wordPool()).slice(0, 25).map((w) => (lang === 'en' ? w[1] : w[0]));
+    const draw = recentFor(this.id).deck(wordPool());
+    const words = Array.from({ length: 25 }, () => draw()).map((w) => (lang === 'en' ? w[1] : w[0]));
     const digital = s.opts.mode === 'digital';
 
     await ctx.say(tx('請分成紅藍兩隊，每隊選出一位隊長。兩位隊長坐在同一邊。', 'Split into a red team and a blue team, and choose a spymaster for each. Spymasters sit on the same side.'));

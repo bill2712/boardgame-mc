@@ -1,4 +1,5 @@
-import { tx, shuffle, ucfirst } from '../util.js';
+import { tx, ucfirst } from '../util.js';
+import { recentFor } from '../recent.js';
 import { wordPool, customWords, withCustom } from './words.js';
 
 /** Official-style rating for a final score out of 13. */
@@ -55,10 +56,9 @@ export default {
   async run(ctx, s) {
     const lang = s.opts.wordLang === 'ui' ? (ctx.settings.uiLang === 'en' ? 'en' : 'zh') : s.opts.wordLang;
     const show = (w) => (lang === 'both' && w[0] !== w[1] ? `${w[0]} / ${w[1]}` : lang === 'en' ? w[1] : w[0]);
-    const words = shuffle(withCustom(wordPool(), customWords(), s.opts.words));
+    const draw = recentFor(this.id).deck(withCustom(wordPool(), customWords(), s.opts.words));
     let left = s.opts.cards;
     let score = 0;
-    let i = 0;
     const paint = () => ctx.board(ctx.h('div', { class: 'scoreboard' },
       ctx.h('div', { class: 'score team-1' }, ctx.h('span', {}, ctx.L(tx('得分', 'Score'))), ctx.h('b', {}, String(score))),
       ctx.h('div', { class: 'score team-3' }, ctx.h('span', {}, ctx.L(tx('剩餘卡牌', 'Cards left'))), ctx.h('b', {}, String(Math.max(0, left))))));
@@ -67,7 +67,7 @@ export default {
     paint();
     for (let round = 0; left > 0; round++) {
       const guesser = (round % s.n) + 1;
-      const word = words[i++ % words.length];
+      const word = draw();
       ctx.phase(tx(`第 ${round + 1} 回合`, `Round ${round + 1}`));
       await ctx.say(tx(`${ctx.seat(guesser).zh}是主猜者，請閉上眼睛或者轉身。`, `${ucfirst(ctx.seat(guesser).en)} is the guesser. Close your eyes or turn around.`));
       await ctx.ready(tx('主猜者已經轉身', 'The guesser is not looking'));

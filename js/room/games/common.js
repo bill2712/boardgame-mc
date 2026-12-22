@@ -138,7 +138,7 @@ export async function discuss(g, sec, intro, { seats = g.alive(), title = tx('�
     g.progress({ done: ready.size, total: seats.length, label });
   });
   await g.say(intro);
-  await g.timer(sec, { label: tx('討論', 'Discussion'), until: () => ready.size >= seats.length, warn: true });
+  await g.timer(sec, { label: tx('討論', 'Discussion'), until: () => ready.size >= seats.length, warn: true, talk: true });
   g.handle(null);
   g.progress(null);
   g.clearPanels();
@@ -157,7 +157,7 @@ export async function takeTurns(g, order, sec, { line = (s) => tx(`${g.name(s)} 
     g.panels((x) => (x === s ? buttonsPanel('turnDone', title, text, [{ id: 'done', label: tx('✅ 說完了', '✅ Done'), style: 'primary' }]) : null));
     g.handle((x, a) => { if (x === s && a === 'turnDone') done = true; });
     await g.say(line(s), { after: 0.2 });
-    await g.timer(sec, { label, until: () => done });
+    await g.timer(sec, { label, until: () => done, talk: true });
     g.handle(null);
   }
   g.spotlight(null);

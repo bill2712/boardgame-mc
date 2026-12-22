@@ -153,6 +153,8 @@ function startHosting(app, gameId, key) {
     words: startingWords(),
   });
   screen.host = host;
+  host.onSleep = (ms) => kit.toast(T(`這部手機剛才休眠了 ${Math.round(ms / 1000)} 秒。遊戲已經繼續；主持的手機請保持螢幕開啟。`, `This phone was asleep for ${Math.round(ms / 1000)} s. The game carries on; please keep the host's screen on.`));
+  host.onMoved = joinNewHost;
   screen.send = (a, data) => host.act(host.hostPid, a, data);
   cur = { key, host, screen };
   window.addEventListener('beforeunload', onBeforeUnload);
@@ -226,6 +228,14 @@ function takeOver() {
   try { localStorage.removeItem(BACKUP_KEY); } catch { /* ignore */ }
   unlockAudio();
   location.hash = `#/host/${gameId}`;
+}
+
+/** This phone was away and the backup phone runs the room now: join it there, on the same seat. */
+function joinNewHost(pin) {
+  forgetSavedRoom();
+  window.removeEventListener('beforeunload', onBeforeUnload);
+  kit.toast(T(`你離開期間，後備主持已經接手。正在加入新房間（PIN ${pin}）`, `The backup host took over while you were away. Joining the new room (PIN ${pin})`));
+  location.hash = `#/join/${pin}`;
 }
 
 /** Narration on this phone; voice() lets the big screen read it the same way. */

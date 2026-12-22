@@ -83,7 +83,7 @@ export const charades = engine({
     const seats = g.range();
     const mode = setup.opts.mode;
     const theme = setup.opts.theme;
-    const pool = shuffle(withPack(mode === 'act' ? [...themed(theme).actions, ...wordPool(theme)] : wordPool(theme), packWords(setup), setup.opts.pack, 5));
+    const nextWord = g.deck(withPack(mode === 'act' ? [...themed(theme).actions, ...wordPool(theme)] : wordPool(theme), packWords(setup), setup.opts.pack, 5));
     const next = rotation(seats, g);
     const verb = { act: tx('做動作', 'act out'), describe: tx('講解', 'describe'), draw: tx('畫出', 'draw') }[mode];
     g.showScores();
@@ -97,7 +97,7 @@ export const charades = engine({
       await actingTurn(g, actor, {
         sec: setup.opts.turnSec, mode, wordMode: setup.opts.wordLang, askWho: true,
         title: tx(`🎬 ${verb.zh}這個`, `🎬 ${verb.en.replace(/^./, (c) => c.toUpperCase())} this`),
-        nextWord: () => pool.pop() || pick(wordPool(theme)),
+        nextWord,
         onGot: (w, who) => { if (who) { g.addPoints(actor, 1); g.addPoints(who, 1); } },
       });
       g.spotlight(null);
@@ -136,8 +136,8 @@ export const fishbowl = engine({
     const all = [];
     const seen = new Set();
     for (const list of words.values()) for (const w of list) if (!seen.has(w.toLowerCase())) { seen.add(w.toLowerCase()); all.push([w, w]); }
-    const extra = shuffle(wordPool());
-    while (all.length < g.n * k) all.push(extra.pop());
+    const extra = g.deck(wordPool());
+    while (all.length < g.n * k) all.push(extra());
     const rules = [
       tx('第一輪：用說話解釋（不可以說出詞語本身）', 'Round 1: describe it in words (do not say the word)'),
       tx('第二輪：只可以說一個詞', 'Round 2: say just one word'),

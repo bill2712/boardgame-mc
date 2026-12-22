@@ -11,14 +11,14 @@ export const CONTENT = {
     category: 'deduction', colors: ['#ffb347', '#ff6a3d'], best: '6–8',
     aka: ['奶酪大盜', '奶酪大盗', '乳酪大盜', 'Cheese Thief', 'Käsedieb'],
     tips: {
-      zh: ['獨自醒來時，偷看你最懷疑的人的骰子，可以驗證對方說的時間是否屬實。', '和你同時醒來的人是你最可靠的證人，白天可以互相作證。', '芝士大盜可以假裝自己是獨自醒來並偷看了某人的骰子，製造混亂。', '共犯不知道大盜的骰子點數，說謊前要先聽清楚大家的時間表。'],
-      en: ['When you wake alone, peek at the die of the player you trust least to check their story.', 'Whoever woke with you is your best witness; vouch for each other in the morning.', 'As the thief, claim you woke alone and peeked at someone to cause confusion.', "Followers don't know the thief's number, so listen to everyone's timeline before you lie."],
+      zh: ['獨自醒來時，偷看你最懷疑的人的骰子，可以驗證對方說的時間是否屬實。', '和你同時醒來的人是你最可靠的證人，白天可以互相作證。', '醒來時留意芝士還在不在：把大家說的時間排好，就知道芝士在哪兩個時間之間失蹤。', '芝士大盜可以假裝自己是獨自醒來並偷看了某人的骰子，製造混亂。', '共犯不知道大盜的骰子點數，說謊前要先聽清楚大家的時間表。'],
+      en: ['When you wake alone, peek at the die of the player you trust least to check their story.', 'Whoever woke with you is your best witness; vouch for each other in the morning.', 'When you wake, check whether the cheese is still there: line up everyone\'s hours to see between which two it vanished.', 'As the thief, claim you woke alone and peeked at someone to cause confusion.', "Followers don't know the thief's number, so listen to everyone's timeline before you lie."],
     },
     faq: [
       q('沒有主持人可以玩芝士大盜嗎？', 'Can you play Cheese Thief without a moderator?', '可以。本 App 會用語音讀出 1 至 6 點的醒來流程，並按人數處理共犯環節，所有人都可以一起玩。', 'Yes. The app calls hours 1 to 6 with voice narration and runs the Follower step for your player count, so everyone can play.'),
       q('芝士大盜最少多少人玩？', 'What is the minimum number of players?', '4 至 8 人。4 人時每人擲兩顆骰子，而且沒有共犯；最好玩是 6 至 8 人。', '4 to 8. With 4 players everyone rolls two dice and there are no Followers. It plays best with 6 to 8.'),
       q('可以每人用自己的手機玩芝士大盜嗎？', "Can everyone play Cheese Thief on their own phone?", '可以。按「每人用自己的手機玩（開房）」，一部手機開房並讀出旁白，其他人輸入 4 位數 PIN 或者掃 QR code 加入。身份和骰子只在自己的手機出現；醒來時手機會顯示誰和你一起醒來、誰偷了芝士，獨自醒來可以在手機偷看骰子；最後在手機投票，自動公開結果。', 'Yes. Tap "Everyone uses their own phone (create a room)": one phone hosts and narrates, the others join with the 4-digit PIN or QR code. Your role and dice show only on your phone; when you wake it tells you who else is awake and who stole the cheese, lone wakers peek on the phone, and everyone votes on their phone for an automatic result.'),
-      q('沒有骰子和卡牌怎麼辦？', 'What if I have no dice or cards?', '開啟「電子派牌＋電子骰」，手機會派發身份和骰子點數，獨自醒來時也可以在手機上偷看。', 'Turn on "Digital roles and dice". The phone deals roles and dice, and lone wakers can peek on the phone.'),
+      q('沒有骰子和卡牌怎麼辦？', 'What if I have no dice or cards?', '開啟「電子派牌＋電子骰」，手機會派發身份和骰子點數，獨自醒來時也可以在手機上偷看。電子骰預設不會重複：5 至 6 人時每人的醒來時間都不同，7 至 8 人時最多兩人相同，4 人時（每人兩顆）同一點數最多出現兩次。想要真正隨機的骰子，可以在選項關掉「電子骰點數不重複」。', 'Turn on "Digital roles and dice". The phone deals roles and dice, and lone wakers can peek on the phone. The digital dice do not repeat by default: with 5 or 6 players everyone wakes at a different hour, with 7 or 8 at most two share one, and with 4 (two dice each) no number comes up more than twice. For truly random dice, turn off "No repeated dice numbers".'),
     ],
   },
   avalon: {

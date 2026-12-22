@@ -5,6 +5,7 @@
 import { tx, setRandom, seededRandom } from '../util.js';
 import { HostNet, randomPin } from './net.js';
 import { RoomRuntime, ABORT, STOP, actionable } from './runtime.js';
+import { loadRecent, saveRecent } from '../recent.js';
 import { addGame, computeAwards, awardLine } from './awards.js';
 
 const SAVE_KEY = 'bgmc-room-host';
@@ -12,6 +13,9 @@ const SAVE_HOURS = 6;
 const MAX_SAVE = 2_000_000; // characters; a game log bigger than this is not kept for resuming
 const MAX_WORDS = 300;
 const MAX_BACKUP = 200_000; // characters sent to the backup phone (it goes out in parts, see net.js)
+const BRIEF = 60_000;       // ms offline that counts as "the screen went off": a timed question keeps its full time
+const LONG = 300_000;       // ms offline after which a phone is hardly waited for
+const PROBE_GAP = 8000;     // ms between two looks at whether the backup phone took over
 const BACKUP_GAP = 1000;    // ms between two mid-game copies to the backup phone, so a busy game does not flood it
 
 export function loadSavedRoom(gameId) {
@@ -86,7 +90,7 @@ export class RoomHost {
    * onView(view): render this phone's own view.
    * onRecord(result, night): save stats; night = { id, game, board } is the room leaderboard so far.
    */
-  constructor({ engine, hostPid, hostName, speech, onView, onStatus = () => {}, onRecord = () => {}, scale = 1, words = [], makeNet = null, persist = true }) {
+  constructor({ engine, hostPid, hostName, speech, onView, onStatus = () => {}, onRecord = () => {}, onSleep = () => {}, onMoved = () => {}, scale = 1, words = [], makeNet = null, persist = true }) {
     this.makeNet = makeNet || ((pin, events) => new HostNet(pin, events));
     this.persist = persist; // false for the tutorial: it must not replace a real saved room
     this.engine = engine;
@@ -95,6 +99,8 @@ export class RoomHost {
     this.onView = onView;
     this.onStatus = onStatus;
     this.onRecord = onRecord;
+    this.onSleep = onSleep;   // (ms) this phone's screen was off that long during a game
+    this.onMoved = onMoved;   // (pin) the backup phone took over while this one was away
     this.scale = scale;
     this.pin = null;
     this.net = null;
@@ -122,6 +128,8 @@ export class RoomHost {
     this.sayId = 0;
     this.backupPin = null;    // where the backup phone reopens the room if this phone is lost
     this.backupSent = { pid: null, json: null };
+    this.backupHolders = new Set(); // every phone that could have taken over
+    this.moved = false;
     this.tookOverFrom = null; // name of the host this phone replaced
     this.night = newId();     // this room's night, for the long-term records
     this.presetRoles = null;  // cards from a saved setup, used once they fit the players
@@ -163,6 +171,7 @@ export class RoomHost {
         onMessage: (pid, msg) => this.onMessage(pid, msg),
         onLeave: () => this.push(),
         onStatus: (st, d) => this.onStatus(st, d),
+        onProbe: (night) => !this.closed && night === this.night,
       });
       try {
         await net.open();
@@ -193,7 +202,8 @@ export class RoomHost {
     clearTimeout(this.saveTimer);
     clearTimeout(this.backupTimer);
     clearInterval(this.monitor);
-    for (const pid of [...this.players.map((p) => p.pid), ...this.tvs]) if (pid !== this.hostPid) this.net?.send(pid, { t: 'view', v: { stage: 'closed' } });
+    // After a takeover the room lives on: phones still here must follow it, not be told it closed.
+    if (!this.moved) for (const pid of [...this.players.map((p) => p.pid), ...this.tvs]) if (pid !== this.hostPid) this.net?.send(pid, { t: 'view', v: { stage: 'closed' } });
     setTimeout(() => this.net?.close(), 300);
   }
 
@@ -255,7 +265,7 @@ export class RoomHost {
     let json = JSON.stringify(snap);
     if (json.length > MAX_BACKUP) json = JSON.stringify({ ...snap, game: null }); // too big: the backup can still reopen the lobby
     if (this.backupSent.pid === pid && this.backupSent.json === json) return;
-    if (this.net.send(pid, { t: 'backup', room: json })) { this.backupSent = { pid, json, stage: this.stage }; this.backupAt = Date.now(); }
+    if (this.net.send(pid, { t: 'backup', room: json })) { this.backupSent = { pid, json, stage: this.stage }; this.backupAt = Date.now(); this.backupHolders.add(pid); }
   }
 
   /** Save soon (many small changes in a row become one write). */
@@ -300,6 +310,7 @@ export class RoomHost {
         p.name = this.uniqueName(msg.name, pid);
       }
       this.sent.delete(pid); // always send a full view after (re)connecting
+      if (this.seatOf.has(pid)) this.rt?.unpassSeat(this.seatOf.get(pid));
       if (this.backupSent.pid === pid) this.backupSent = { pid: null, json: null }; // it may have lost its copy
       this.save();
       this.push();
@@ -327,6 +338,8 @@ export class RoomHost {
     if (notify) this.net?.send(pid, { t: 'view', v: { stage: 'removed' } });
     this.players = this.players.filter((p) => p.pid !== pid);
     this.sent.delete(pid);
+    this.offlineSince.delete(pid);
+    this.backupHolders.delete(pid); // left for good: no need to look for a takeover
     setTimeout(() => this.net?.drop(pid), 300);
     if (this.stage === 'lobby') this.fitRoles();
     this.save();
@@ -371,25 +384,56 @@ export class RoomHost {
     if (seat) this.rt?.passSeat(seat);
   }
 
-  /** Offline players with an open question are skipped after a short grace period. */
+  /** The backup phone went quiet: maybe it took the room over while this phone was away. */
+  async checkMoved() {
+    if (this.probing || this.moved || !this.net?.probe || Date.now() - (this.probedAt || 0) < PROBE_GAP) return;
+    this.probing = true;
+    this.probedAt = Date.now();
+    const moved = await this.net.probe(this.backupPin, this.night).catch(() => false);
+    this.probing = false;
+    if (!moved || this.closed) return;
+    this.moved = true;
+    this.onMoved(this.backupPin);
+  }
+
+  /**
+   * Offline players with an open question. A screen that just went off gets the full time of a
+   * timed question (the clock ends it anyway) and a moment for an untimed one; phones that have
+   * been gone for longer are skipped sooner, so one dead phone does not slow every step.
+   */
   watchOffline() {
     const now = Date.now();
+    const slept = this.watchedAt ? now - this.watchedAt - 1000 : 0;
+    this.watchedAt = now;
+    if (slept > 4000) { // this phone was asleep: that is not the players' time offline
+      for (const [pid, t] of this.offlineSince) this.offlineSince.set(pid, t + slept);
+      for (const v of this.rt?.priv.values() || []) if (v.panelAt) v.panelAt += slept;
+      this.probedAt = 0;
+      if (this.stage === 'play') this.onSleep(slept);
+    }
     const bp = this.backupPid();
     if (bp && bp !== this.backupSent.pid) this.shipBackup();
     for (const p of this.players) {
       if (this.online(p.pid)) this.offlineSince.delete(p.pid);
       else if (!this.offlineSince.has(p.pid)) this.offlineSince.set(p.pid, now);
     }
+    for (const pid of this.backupHolders) {
+      if (this.offlineSince.has(pid) && (slept > 4000 || now - this.offlineSince.get(pid) > 4000)) { this.checkMoved(); break; }
+    }
     const rt = this.rt;
     if (this.stage === 'play' && this.offlineSince.size) this.push(); // the host sees how long people have been away
     if (!this.autoSkip || !rt || this.stage !== 'play' || rt.replay || rt.paused) return;
+    // Every other phone gone at once is more likely this phone's own network: do not rush them.
+    const others = [...this.seatOf].filter(([pid, seat]) => pid !== this.hostPid && !rt.isGone(seat));
+    const allOff = others.length > 1 && others.every(([pid]) => this.offlineSince.has(pid));
     for (const [pid, seat] of this.seatOf) {
       const since = this.offlineSince.get(pid);
       if (since == null || rt.absent(seat)) continue;
       const v = rt.priv.get(seat);
       if (!actionable(v?.panel)) continue;
-      // Gone for a while already: skip right away; just dropped: give them time to come back.
-      const grace = (now - since > 60000 ? 3000 : 15000) * Math.min(1, this.scale * 4);
+      const fast = Math.min(1, this.scale * 4); // tests run faster than real time
+      const away = now - since;
+      const grace = away > LONG * fast ? 5000 * fast : away > BRIEF * fast || (rt.untimed && !allOff) ? 15000 * fast : Infinity;
       if (now - Math.max(since, v.panelAt || 0) > grace) rt.passSeat(seat);
     }
   }
@@ -486,14 +530,14 @@ export class RoomHost {
     return new RoomRuntime({
       seats: names.map((name, i) => ({ seat: i + 1, name })),
       speak: (text) => this.say(text), cancelSpeech: () => this.hush(), narrate: this.speech.narrate, gap: this.speech.gap,
-      onChange: () => this.push(), onLog: () => this.saveSoon(), scale: this.scale, replay,
+      onChange: () => this.push(), onLog: () => this.saveSoon(), scale: this.scale, replay, used: this.game.used, onUse: (ids) => { this.recent = ids; if (this.persist) saveRecent(this.engine.id, ids); },
     });
   }
 
   /** Who had which card, from a quick silent run of the game with the same seed. */
-  async dryRun(seed, setup, n) {
+  async dryRun(seed, setup, n, used = []) {
     setRandom(seededRandom(seed));
-    const g = new RoomRuntime({ seats: Array.from({ length: n }, (_, i) => ({ seat: i + 1, name: `#${i + 1}` })), replay: { k: Infinity },
+    const g = new RoomRuntime({ seats: Array.from({ length: n }, (_, i) => ({ seat: i + 1, name: `#${i + 1}` })), replay: { k: Infinity }, used,
       stopWhen: () => g.k > 60 || g.range().every((s) => g.priv.get(s).card) });
     try { await this.engine.run(g, structuredClone(setup)); } catch (e) { if (e !== STOP && e !== ABORT) console.warn(e); }
     setRandom(null);
@@ -514,17 +558,18 @@ export class RoomHost {
       const setup = structuredClone(this.setup);
       if (this.usesWords()) setup.custom = [...this.words];
       const seed = Math.floor(Math.random() * 2 ** 31) + 1;
+      const used = this.recent ?? (this.persist ? loadRecent(this.engine.id) : []);
       let order = this.seated();
       this.rotated = false;
       if (this.rotate && Object.keys(this.totals).length && order.length > 1) {
-        const cards = await this.dryRun(seed, setup, order.length);
+        const cards = await this.dryRun(seed, setup, order.length, used);
         if (cards.every(Boolean) && cards.some((c) => c.team === 'evil' || c.team === 'neutral')) {
           order = rotateSeats(order, cards, (pid) => this.roleHistory(pid));
           this.rotated = true;
         }
       }
       this.seatOf = new Map(order.map((p, i) => [p.pid, i + 1]));
-      this.game = { seed, id: newId(), names: order.map((p) => p.name), setup };
+      this.game = { seed, id: newId(), names: order.map((p) => p.name), setup, used };
       this.awards = null;
       return await this.runGame(this.newRuntime(this.game.names));
     } finally { this.starting = false; }
@@ -534,7 +579,7 @@ export class RoomHost {
   async resumeGame(gs) {
     if (!gs?.names?.length || !Array.isArray(gs.log)) return false;
     this.seatOf = new Map(gs.seats);
-    this.game = { seed: gs.seed, id: gs.id || newId(), names: gs.names, setup: gs.setup };
+    this.game = { seed: gs.seed, id: gs.id || newId(), names: gs.names, setup: gs.setup, used: Array.isArray(gs.used) ? gs.used : [] };
     this.resumed = true;
     return this.runGame(this.newRuntime(gs.names, { log: gs.log, nows: gs.nows, k: gs.k, timerLeft: gs.timerLeft, paused: true }), { resumed: true });
   }

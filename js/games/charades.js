@@ -1,4 +1,5 @@
-import { tx, shuffle, fmtTime } from '../util.js';
+import { tx, fmtTime } from '../util.js';
+import { recentFor } from '../recent.js';
 import { TOPICS, ACTIONS, customWords } from './words.js';
 
 const MODES = {
@@ -60,8 +61,7 @@ export default {
       : topic === 'actions' ? ACTIONS
         : topic === 'mix' ? [...ACTIONS, ...TOPICS.flatMap((t) => t.words)]
           : TOPICS[+topic].words;
-    let deck = shuffle(pool);
-    const draw = () => { if (!deck.length) deck = shuffle(pool); return deck.pop(); };
+    const draw = recentFor(this.id).deck(pool);
     const fmt = (w) => (w[0] === w[1] ? [w[0]] : s.opts.wordLang === 'both' ? [w[0], w[1]] : s.opts.wordLang === 'en' ? [w[1]] : [w[0]]);
     const T = s.opts.teams;
     const scores = Array(T).fill(0);

@@ -61,8 +61,9 @@ export const spyfall = engine({
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const places = shuffle(themed(setup.opts.theme).places).slice(0, 24);
-    const loc = pick(places);
+    const allPlaces = themed(setup.opts.theme).places;
+    const loc = g.draw(allPlaces);
+    const places = shuffle([loc, ...shuffle(allPlaces.filter((p) => p !== loc)).slice(0, 23)]);
     const spies = shuffle(seats).slice(0, g.n >= 11 ? 2 : 1);
     const isSpy = (s) => spies.includes(s);
     for (const s of seats) {
@@ -171,7 +172,7 @@ export const undercover = engine({
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const [zh, en] = pick(withPack(themed(setup.opts.theme).pairs, packPairs(setup), setup.opts.words));
+    const [zh, en] = g.draw(withPack(themed(setup.opts.theme).pairs, packPairs(setup), setup.opts.words));
     const flip = random() < 0.5 ? 1 : 0;
     const civWord = [zh[flip], en[flip]];
     const ucWord = [zh[1 - flip], en[1 - flip]];
@@ -250,8 +251,8 @@ export const chameleon = engine({
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const topic = pick(themed(setup.opts.theme).topics);
-    const secret = pick(topic.words);
+    const topic = g.draw(themed(setup.opts.theme).topics);
+    const secret = g.draw(topic.words);
     const cham = pick(seats);
     const topicName = tx(topic.name[0], topic.name[1]);
     for (const s of seats) {
@@ -304,7 +305,7 @@ export const insider = engine({
   async run(g, setup) {
     const mode = setup.opts.wordLang;
     const seats = g.range();
-    const word = pick(withPack(themed(setup.opts.theme).words, packWords(setup), setup.opts.words));
+    const word = g.draw(withPack(themed(setup.opts.theme).words, packWords(setup), setup.opts.words));
     const [master, ins] = shuffle(seats);
     for (const s of seats) {
       if (s === master) g.card(s, { emoji: '🎩', title: tx('主持', 'Master'), team: 'good', body: [tx('答案：', 'The word: '), wordText(word, mode), tx('大家問是非題，你只可以答「是／不是／不知道」。猜中後按「猜中了」。', 'Answer yes/no questions only. Tap "Guessed!" when someone says it.')] });
@@ -383,8 +384,8 @@ export const werewords = engine({
     const seer = setup.opts.seer ? order[nW] : null;
     const role = (s) => (wolves.includes(s) ? 'wolf' : s === seer ? 'seer' : 'villager');
     const mayor = pick(seats);
-    const pool = shuffle(withPack(themed(setup.opts.theme).words, packWords(setup), setup.opts.words));
-    const choices = pool.slice(0, 3);
+    const nextWord = g.deck(withPack(themed(setup.opts.theme).words, packWords(setup), setup.opts.words));
+    const choices = [nextWord(), nextWord(), nextWord()];
 
     g.phase(tx('夜晚', 'Night'), { night: true });
     await g.say(tx(`${g.name(mayor)} 是村長。村長請在手機上選擇或者自己輸入秘密詞語。`, `${g.name(mayor)} is the Mayor. Mayor, choose or type the magic word on your phone.`));

@@ -1,4 +1,5 @@
-import { tx, shuffle, pick, spokenDuration, ucfirst } from '../util.js';
+import { tx, shuffle, spokenDuration, ucfirst } from '../util.js';
+import { recentFor } from '../recent.js';
 import { INSIDER_WORDS, customWords, withCustom } from './words.js';
 
 export default {
@@ -46,7 +47,8 @@ export default {
 
   async run(ctx, s) {
     const roles = shuffle(this.deck(s));
-    const w = pick(withCustom(INSIDER_WORDS, customWords(), s.opts.words));
+    const recent = recentFor(this.id);
+    const w = recent.draw(withCustom(INSIDER_WORDS, customWords(), s.opts.words));
     const word = s.opts.wordLang === 'both' && w[0] !== w[1] ? `${w[0]} / ${w[1]}` : s.opts.wordLang === 'en' ? w[1] : w[0];
     const masterSeat = roles.indexOf('master') + 1;
     const insiderSeat = roles.indexOf('insider') + 1;
