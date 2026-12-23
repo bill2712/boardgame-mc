@@ -32,18 +32,24 @@ export async function startServers({ speed = 10, lang = 'zh' } = {}) {
     }
   });
   await new Promise((r) => web.listen(0, '127.0.0.1', r));
-  const peer = spawn(process.execPath, [fileURLToPath(new URL('./peer-server.mjs', import.meta.url))], { stdio: ['ignore', 'pipe', 'inherit'] });
-  const peerPort = await new Promise((resolve, reject) => {
+  let peer = null;
+  const startPeer = (port = 0) => new Promise((resolve, reject) => {
+    peer = spawn(process.execPath, [fileURLToPath(new URL('./peer-server.mjs', import.meta.url)), String(port)], { stdio: ['ignore', 'pipe', 'inherit'] });
     let out = '';
     peer.stdout.on('data', (d) => { out += d; const m = /PORT (\d+)/.exec(out); if (m) resolve(Number(m[1])); });
     peer.on('exit', (code) => reject(new Error(`peer server exited (${code})`)));
   });
+  const stopPeer = () => new Promise((r) => { peer.once('exit', r); peer.kill(); });
+  const peerPort = await startPeer();
   const webPort = web.address().port;
   return {
     url: (hash = '', q = {}) => {
       const params = new URLSearchParams({ peer: `127.0.0.1:${peerPort}`, speed: String(speed), lang, ...q });
       return `http://127.0.0.1:${webPort}/?${params}${hash}`;
     },
+    /** The signalling server goes down / comes back on the same port. */
+    stopPeer,
+    startPeer: () => startPeer(peerPort),
     close: async () => {
       peer.kill();
       web.closeAllConnections?.();
