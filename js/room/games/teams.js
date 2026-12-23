@@ -33,6 +33,12 @@ const voteBoard = (g, votes, title) => ({
   rows: [...votes].map(([s, v]) => ({ name: g.name(s), text: v === 'yes' ? tx('👍 同意', '👍 Approve') : tx('👎 反對', '👎 Reject'), tone: v === 'yes' ? 'good' : 'evil' })),
 });
 
+/** The same votes in two lines, kept on the board afterwards: who voted what is the main clue. */
+const voteLines = (g, votes, title) => {
+  const side = (v) => g.names([...votes].filter(([, x]) => x === v).map(([s]) => s));
+  return [title, tx(`👍 ${side('yes').zh}`, `👍 ${side('yes').en}`), tx(`👎 ${side('no').zh}`, `👎 ${side('no').en}`)];
+};
+
 // ------------------------------------------------------------------ Resistance & Avalon
 const AV = {
   merlin: { name: tx('梅林', 'Merlin'), team: 'good', emoji: '🧙', desc: tx('知道壞人是誰（莫德雷德除外），但不能暴露自己。', 'Knows the evil players (except Mordred). Must stay hidden.') },
@@ -90,11 +96,12 @@ async function questGame(g, setup, avalon) {
   let li = 0;
   let lady = setup.opts.lady && n >= 7 ? order[order.length - 1] : null;
   const ladyUsed = new Set(lady ? [lady] : []);
+  let lastVote = [];
   const board = (team = null, leader = null) => g.board([
     { kind: 'tracks', title: avalon ? tx('任務', 'Quests') : tx('任務', 'Missions'), tracks: [
       { label: tx('任務人數（★ = 需要兩張失敗）', 'Team size (★ = needs two fails)'), slots: sizes.map((sz, i) => ({ text: `${sz}${i === 3 && n >= 7 ? '★' : ''}`, state: results[i] || null, now: i === results.length })) },
       { label: tx(`連續否決（5 次 = 壞人勝）`, 'Rejected in a row (5 = evil wins)'), slots: [1, 2, 3, 4, 5].map((i) => ({ text: String(i), state: i <= rejects ? 'evil' : null })) },
-    ], sub: [leader ? tx(`隊長：${g.name(leader)}`, `Leader: ${g.name(leader)}`) : null, team ? tx(`隊員：${nm(team).zh}`, `Team: ${nm(team).en}`) : null, lady ? tx(`🌊 湖中仙女：${g.name(lady)}`, `🌊 Lady of the Lake: ${g.name(lady)}`) : null].filter(Boolean) },
+    ], sub: [leader ? tx(`隊長：${g.name(leader)}`, `Leader: ${g.name(leader)}`) : null, team ? tx(`隊員：${nm(team).zh}`, `Team: ${nm(team).en}`) : null, lady ? tx(`🌊 湖中仙女：${g.name(lady)}`, `🌊 Lady of the Lake: ${g.name(lady)}`) : null, ...lastVote].filter(Boolean) },
   ]);
 
   while (!winner) {
@@ -115,6 +122,7 @@ async function questGame(g, setup, avalon) {
     });
     const yes = [...votes.values()].filter((v) => v === 'yes').length;
     g.board([voteBoard(g, votes, tx(`投票結果：${yes} 同意 · ${n - yes} 反對`, `Votes: ${yes} approve · ${n - yes} reject`))]);
+    lastVote = voteLines(g, votes, tx(`上次投票（隊長 ${g.name(leader)}；隊員 ${nm(team).zh}）：`, `Last vote (leader ${g.name(leader)}; team ${nm(team).en}):`));
     if (yes * 2 <= n) {
       rejects++;
       await g.say(tx(`隊伍被否決（${yes} 比 ${n - yes}）。這是連續第 ${rejects} 次否決。`, `Rejected, ${yes} to ${n - yes}. That is ${rejects} in a row.`));
@@ -167,6 +175,7 @@ async function questGame(g, setup, avalon) {
   g.spotlight(null);
   g.setResult(winner);
   teamOutcomes(g, (s) => AV[role[s]].team, winner);
+  lastVote = [];
   board();
   const why2 = { rejects: tx('（連續五次否決）', ' (five rejections in a row)'), assassin: tx('（刺中梅林）', ' (Merlin was assassinated)'), quests: tx('（三個任務失敗）', ' (three missions failed)') }[why] || tx('', '');
   g.reveal({
@@ -259,11 +268,12 @@ export const secretHitler = engine({
     let why = null;
     let pres = null;
     let chan = null;
+    let lastVote = [];
     const board = () => g.board({ kind: 'tracks', tracks: [
       { label: tx('自由黨法案（5 張勝利）', 'Liberal policies (5 to win)'), slots: [1, 2, 3, 4, 5].map((i) => ({ text: i <= lib ? '🔵' : '', state: i <= lib ? 'good' : null })) },
       { label: tx('法西斯法案（6 張勝利）', 'Fascist policies (6 to win)'), slots: [1, 2, 3, 4, 5, 6].map((i) => ({ text: i <= fas ? '🔴' : POWER_ICON[pw[i - 1]] || '', state: i <= fas ? 'evil' : pw[i - 1] ? 'power' : null })) },
       { label: tx('選舉失敗（3 次 = 自動通過法案）', 'Failed elections (3 = top policy is enacted)'), slots: [1, 2, 3].map((i) => ({ text: String(i), state: i <= tracker ? 'on' : null })) },
-    ], sub: [pres ? tx(`總統：${g.name(pres)}`, `President: ${g.name(pres)}`) : null, chan ? tx(`總理：${g.name(chan)}`, `Chancellor: ${g.name(chan)}`) : null, tx(`牌堆：${deck.length} 張`, `Deck: ${deck.length} cards`)].filter(Boolean) });
+    ], sub: [pres ? tx(`總統：${g.name(pres)}`, `President: ${g.name(pres)}`) : null, chan ? tx(`總理：${g.name(chan)}`, `Chancellor: ${g.name(chan)}`) : null, tx(`牌堆：${deck.length} 張`, `Deck: ${deck.length} cards`), ...lastVote].filter(Boolean) });
     const enact = (p) => { if (p === 'L') lib++; else fas++; };
     const checkWin = () => {
       if (lib >= 5) { winner = 'good'; why = 'policies'; }
@@ -291,6 +301,7 @@ export const secretHitler = engine({
       const votes = await teamVote(g, living, { title: tx('🗳️ 投票', '🗳️ Vote'), text: tx(`總統 ${g.name(pres)} · 總理 ${g.name(nominee)}`, `President ${g.name(pres)} · Chancellor ${g.name(nominee)}`), yes: tx('Ja! 贊成', 'Ja! (Yes)'), no: tx('Nein! 反對', 'Nein! (No)') });
       const ja = [...votes.values()].filter((v) => v === 'yes').length;
       g.board([voteBoard(g, votes, tx(`投票：${ja} 贊成 · ${living.length - ja} 反對`, `Votes: ${ja} Ja · ${living.length - ja} Nein`))]);
+      lastVote = voteLines(g, votes, tx(`上次投票（總統 ${g.name(pres)}；總理 ${g.name(nominee)}）：`, `Last vote (President ${g.name(pres)}; Chancellor ${g.name(nominee)}):`));
       if (ja * 2 <= living.length) {
         tracker++;
         await g.say(tx(`政府被否決。選舉失敗 ${tracker} 次。`, `The government is rejected. Failed elections: ${tracker}.`));
@@ -392,6 +403,7 @@ export const secretHitler = engine({
     }
     if (!winner) winner = lib >= fas ? 'good' : 'evil';
     g.spotlight(null);
+    lastVote = [];
     board();
     g.setResult(winner);
     teamOutcomes(g, party, winner);

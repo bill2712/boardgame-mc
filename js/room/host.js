@@ -28,6 +28,15 @@ export function loadSavedRoom(gameId) {
   return null;
 }
 
+/** The game of the room this phone hosts (or hosted a while ago) on that PIN. */
+export function savedGameAt(pin) {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (s && String(s.pin) === String(pin) && Date.now() - s.t < SAVE_HOURS * 3600e3) return s.gameId;
+  } catch { /* ignore */ }
+  return null;
+}
+
 export function forgetSavedRoom() {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
 }
@@ -77,10 +86,10 @@ export function rotateSeats(players, cards, hist, rnd = Math.random) {
   return out;
 }
 
-/** A random PIN different from `pin`. */
 /** A random id that says nothing about the game (unlike the seed, which would give the cards away). */
 const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
+/** A random PIN different from `pin`. */
 export function otherPin(pin) {
   for (;;) { const p = randomPin(); if (p !== pin) return p; }
 }
@@ -189,7 +198,12 @@ export class RoomHost {
         break;
       } catch (e) {
         if (this.closed) return;
-        if (e !== 'unavailable-id') { this.onStatus('error', e); throw e; }
+        if (e !== 'unavailable-id') {
+          // A shaky network, often right after a reload: a saved room keeps trying, a new one tries once more.
+          if (e !== 'browser-incompatible' && (saved ? Date.now() < deadline : attempt < 1)) { await new Promise((r) => setTimeout(r, saved ? 3000 : 1000)); continue; }
+          this.onStatus('error', e?.message || e);
+          throw e;
+        }
         if (saved && pin === saved.pin && Date.now() < deadline) { await new Promise((r) => setTimeout(r, 4000)); continue; }
         if (attempt > 8) { this.onStatus('error', e); throw e; }
         pin = randomPin();
@@ -297,6 +311,10 @@ export class RoomHost {
 
   onMessage(pid, msg) {
     if (this.closed) return;
+    if (pid === this.hostPid) { // the host opened their own invitation in another tab
+      if (msg.t === 'hello') { this.net?.send(pid, { t: 'moved', host: true }); setTimeout(() => this.net?.drop(pid), 500); }
+      return;
+    }
     if (msg.t === 'hello' && msg.tv) {
       this.tvs.add(pid);
       this.sent.delete(pid);

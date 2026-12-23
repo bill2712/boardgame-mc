@@ -175,6 +175,7 @@ export const estimate = engine({
       const seats = here(g, g.range());
       const [zq, eq, answer, zu, eu] = next();
       const unit = zu && eu ? tx(zu, eu) : null; // years have no unit in English
+      const num = zu === '年' && !eu ? String : grouped; // the year 1997, not 1,997
       g.phase(tx(`第 ${round} 題`, `Question ${round}`));
       g.board({ kind: 'text', emoji: '🎯', title: tx('估算王', 'Estimation'), big: tx(zq, eq), small: true, sub: unit ? tx(`單位：${zu}`, `Unit: ${eu}`) : null });
       const ans = await collect(g, {
@@ -193,8 +194,8 @@ export const estimate = engine({
       const best = rows[0];
       g.spotlight(rows.filter((r) => best && r.off === best.off).map((r) => r.s));
       g.board([
-        { kind: 'text', emoji: '🎯', title: tx(zq, eq), big: grouped(answer), sub: unit },
-        { kind: 'list', title: tx('大家的估計', 'Everyone\'s guess'), rows: rows.map((r) => ({ name: g.name(r.s), text: tx(`${grouped(r.v)}（差 ${grouped(r.off)}）`, `${grouped(r.v)} (off by ${grouped(r.off)})`), mark: r.pts ? `+${r.pts}` : '', tone: r.off === 0 ? 'good' : place(r) === 1 ? 'gold' : null })), empty: tx('沒有人作答', 'No guesses') },
+        { kind: 'text', emoji: '🎯', title: tx(zq, eq), big: num(answer), sub: unit },
+        { kind: 'list', title: tx('大家的估計', 'Everyone\'s guess'), rows: rows.map((r) => ({ name: g.name(r.s), text: tx(`${num(r.v)}（差 ${grouped(r.off)}）`, `${num(r.v)} (off by ${grouped(r.off)})`), mark: r.pts ? `+${r.pts}` : '', tone: r.off === 0 ? 'good' : place(r) === 1 ? 'gold' : null })), empty: tx('沒有人作答', 'No guesses') },
       ]);
       const exact = rows.filter((r) => r.off === 0);
       await g.say(tx(

@@ -128,14 +128,14 @@ export const deception = engine({
       marks.set(t, a.get(fs) ?? Math.floor(random() * 6));
       showAll();
     };
-    g.phase(tx('法醫給線索', 'The Forensic Scientist hints'));
+    g.phase(tx('法醫給線索', 'Forensic hints'));
     showAll();
     for (const [i, t] of tiles.entries()) await fsMark(t, i === 0 ? tx('天亮了。法醫請在手機為每張場景卡放子彈。', 'Morning. Forensic Scientist, place a bullet on each scene tile.') : null);
 
     // ---------- three rounds of presentations, then badges ----------
     const badge = new Set(players);
     let solved = null;
-    for (let round = 1; round <= 3 && !solved; round++) {
+    for (let round = 1; round <= 3 && !solved && badge.size; round++) {
       g.setRound(round);
       if (round > 1) {
         g.phase(tx(`第 ${round} 輪：更換場景卡`, `Round ${round}: new scene tile`));

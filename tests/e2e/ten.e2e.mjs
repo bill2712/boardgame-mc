@@ -17,6 +17,18 @@ const badLayout = (p) => p.evaluate(() => {
     const cut = getComputedStyle(el).display !== 'inline' && (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 3);
     if (cut || r.right > innerWidth + 1) out.push(`cut off: ${el.className || el.tagName} "${el.textContent.trim()}" on ${innerWidth}`);
   }
+  // The title of the round (often a name) must stay clear of the PIN.
+  const title = document.querySelector('.phase');
+  const pin = document.querySelector('.play-right');
+  if (title && pin) {
+    const text = document.createRange();
+    text.selectNodeContents(title);
+    if (text.getBoundingClientRect().right > pin.getBoundingClientRect().left + 1) out.push(`title under the PIN: "${title.textContent}" on ${innerWidth}`);
+  }
+  // Players to pick from stand in the same order as in the strip at the top.
+  const strip = [...document.querySelectorAll('.room-strip .rs:not(.round)')].map((x) => x.textContent.replace(/^[^\p{L}\p{N}😀]+/u, '').trim());
+  const at = [...document.querySelectorAll('.grid.names .cell')].map((c) => strip.findIndex((x) => x.startsWith(c.textContent.trim())));
+  if (at.some((x, i) => x >= 0 && i && at[i - 1] > x)) out.push(`picking order differs from the strip: ${at.join()}`);
   return out;
 }).catch(() => []); // the page was drawing itself again
 
@@ -114,5 +126,30 @@ describe('ten players', { concurrency: 1 }, () => {
       }, sel, { timeout: 5000 }).catch(() => assert.fail('the result is hidden'));
     }
     assert.deepEqual(errors, []);
+  });
+
+  it('wavelength: long names fit the title, and after the reveal every guess has its name', { timeout: 120000 }, async () => {
+    const errors = [];
+    const { host, pages } = await openRoom(browser, servers, errors, 'wavelength', 10);
+    await host.click('.sticky-start .btn.primary');
+    const bad = new Set();
+    let rounds = 0;
+    const t0 = Date.now();
+    while (rounds < 3) {
+      assert.ok(Date.now() - t0 < 90000, `only ${rounds} reveals`);
+      await Promise.all(pages.map((p) => playStep(p)));
+      for (const x of (await Promise.all(pages.map(badLayout))).flat()) bad.add(x);
+      const shown = await pages[2].$$eval('.dial .bl-row b', (l) => l.map((x) => x.textContent));
+      if (shown.length) {
+        rounds++;
+        assert.equal(shown.length, await pages[2].$$eval('.dial-pin', (l) => l.length));
+        assert.equal(new Set(shown).size, shown.length, 'one line per player');
+        await pages[2].waitForSelector('.dial .bl-row', { state: 'detached', timeout: 20000 });
+      }
+      await host.waitForTimeout(80);
+    }
+    assert.deepEqual([...bad], []);
+    assert.deepEqual(errors, []);
+    await Promise.all(pages.map((p) => p.context().close()));
   });
 });

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RoomRuntime, checkPick } from '../js/room/runtime.js';
 import { ROOM_GAMES } from '../js/room/games/index.js';
-import { rotation, norm } from '../js/room/games/common.js';
+import { rotation, norm, discuss } from '../js/room/games/common.js';
 import { setRandom, seededRandom } from '../js/util.js';
 
 const NAMES = ['阿明', '小美', 'Ken', '阿玲', '大雄', 'Joyce', 'Sam', '阿珍', 'Leo', 'Mia'];
@@ -211,4 +211,104 @@ test('big messages go out in parts under the PeerJS limit and join back', async 
   assert.equal(j2.take({ ...parts[0] }), null);
   assert.equal(j2.take({ ...parts[0] }), null);
   assert.equal(j2.take({ t: 'part', id: 'y', i: 0, n: 100000, s: '{}' }), null);
+});
+
+test('codenames: two teammates confirming at the same moment use one guess, not two', async () => {
+  let tried = 0;
+  const open = (g) => [].concat(g.pub.board).find((b) => b?.kind === 'words').items.filter((i) => i.tone).length;
+  await play('codenames', 10, { seed: 3, respond: (g, s, p) => {
+    if (p.kind !== 'pick') return false;
+    const mate = g.range().find((x) => x !== s && g.priv.get(x).panel?.id === p.id && g.priv.get(x).panel?.kind === 'pick');
+    const free = p.items.filter((i) => !i.disabled).map((i) => i.id);
+    if (!mate || free.length < 2) return false;
+    const before = open(g);
+    g.action(s, p.id, { picked: [free[0]] });
+    g.action(mate, p.id, { picked: [free[1]] });
+    assert.equal(open(g) - before, 1);
+    tried++;
+    return true;
+  } });
+  assert.ok(tried > 0);
+});
+
+test('just one: only the clue givers who judged in time count', async () => {
+  const { said } = await play('just-one', 10, { seed: 4, opts: { cards: 5 }, respond: (g, s, p) => {
+    if (p.id === 'guess') { g.action(s, p.id, { value: 'zzz' }); return true; }
+    if (p.id !== 'judge') return false;
+    if (s <= 2) g.action(s, p.id, { choice: 'yes' }); // everyone else is too slow
+    return true;
+  } });
+  assert.ok(said.includes('答對了！'), said.join(' / '));
+  assert.ok(!said.some((x) => x.startsWith('答錯了')));
+});
+
+test('avalon: who voted what stays on the board after the vote', async () => {
+  let kept = 0;
+  await play('avalon', 10, { seed: 5, respond: (g, s, p) => {
+    if (p.id === 'm' && [].concat(g.pub.board)[0]?.sub?.some((x) => x.zh?.startsWith('上次投票'))) kept++;
+    if (p.kind === 'buttons' && p.title?.zh?.includes('同意這支隊伍')) { g.action(s, p.id, { choice: s <= 7 ? 'yes' : 'no' }); return true; } // a mission always starts
+    return false;
+  } });
+  assert.ok(kept > 0);
+});
+
+test('discussion: early voting does not wait for a player who left', async () => {
+  const g = new RoomRuntime({ seats: [1, 2, 3].map((seat) => ({ seat, name: NAMES[seat] })), scale: 1, gap: () => 0 });
+  const t0 = Date.now();
+  const done = discuss(g, 60, { zh: '討論', en: 'Discuss' });
+  setTimeout(() => { g.removeSeat(3); g.action(1, 'readyVote', {}); g.action(2, 'readyVote', {}); }, 50);
+  await done;
+  assert.ok(Date.now() - t0 < 5000);
+});
+
+test('truth or dare: a player who left is never picked', async () => {
+  const picked = [];
+  await play('truth-dare', 4, { seed: 6, respond: (g, s, p) => {
+    if (p.id === 'c') { if (g.gone.size) picked.push(s); else g.removeSeat(4); }
+    if ((g.pub.round || 0) >= 12) g.finish();
+    return false;
+  } });
+  assert.ok(picked.length > 5);
+  assert.ok(!picked.includes(4), picked.join());
+});
+
+test('estimation: a year is written without a comma, other big numbers with one', async () => {
+  const seen = { year: 0, big: 0 };
+  const zh = (x) => (typeof x === 'string' ? x : x?.zh);
+  let watched = false;
+  await play('estimate', 3, { seed: 7, respond: (g) => {
+    if (!watched) {
+      watched = true;
+      const board = g.board.bind(g);
+      g.board = (b) => {
+        if (Array.isArray(b) && b[1]?.kind === 'list') {
+          if (/哪一年/.test(zh(b[0].title))) { assert.match(zh(b[0].big), /^\d+$/); seen.year++; } else if (/\d,\d/.test(zh(b[0].big))) seen.big++;
+        }
+        return board(b);
+      };
+    }
+    if ((g.pub.round || 0) >= 40) g.finish();
+    return false;
+  } });
+  assert.ok(seen.year > 0 && seen.big > 0, JSON.stringify(seen));
+});
+
+test('wavelength: the reveal lists every guess, closest first, with its points', async () => {
+  let checked = 0;
+  let k = 0;
+  const { g } = await play('wavelength', 10, { seed: 8, respond: (g, s, p) => {
+    if (p.id === 'clue') { if ((g.pub.round || 0) >= 3) g.finish(); return false; }
+    if (p.id !== 'guess') return false;
+    g.action(s, 'guess', { value: (k++ * 17) % 101 });
+    return true;
+  } });
+  const b = [].concat(g.pub.board).find((x) => x.kind === 'dial');
+  if (b?.guesses) {
+    const off = b.guesses.map((x) => Math.abs(x.value - b.target));
+    assert.deepEqual(off, [...off].sort((a, c) => a - c));
+    assert.equal(b.guesses.length, 9);
+    assert.ok(b.guesses.every((x) => x.name === NAMES[x.seat - 1] && Number.isInteger(x.pts)));
+    checked++;
+  }
+  assert.ok(checked > 0);
 });

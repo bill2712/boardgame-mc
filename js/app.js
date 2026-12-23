@@ -1,4 +1,4 @@
-import { h, fmtTime, pick } from './util.js';
+import { h, fmtTime, pick, isEnter } from './util.js';
 import { settings, saveSettings, loadSetup, saveSetup, markPlayed, toggleFavorite, loadStats, recordPlay, recordWinner, clearStats } from './settings.js';
 import { statsPage } from './stats.js';
 import { presetCard } from './presets.js';
@@ -15,7 +15,7 @@ import { installBanner } from './install.js';
 import { canScan, openScanner } from './qrscan.js';
 import { unlockAudio } from './sound.js';
 import { confetti, sky } from './fx.js';
-import { mountRoom, leaveRoom, ROOM_GAMES } from './room/ui.js';
+import { mountRoom, leaveRoom, stayInRoom, ROOM_GAMES } from './room/ui.js';
 import { keepAwake } from './awake.js';
 import { updateReady, reloadApp } from './version.js';
 import { openReport, watchProblems, note, noteError } from './report.js';
@@ -117,6 +117,7 @@ function statsLine(game) {
 
 // ---------- routing ----------
 function route() {
+  history.replaceState({ seen: true }, ''); // going back to this page can be told from opening a new one
   stopGame();
   applyTheme();
   const [, page, id] = location.hash.split('/');
@@ -138,7 +139,7 @@ function route() {
   document.title = `${t('appTitle')} · Board Game MC`;
   renderHome();
 }
-window.addEventListener('hashchange', () => { route(); lookForUpdate(); });
+window.addEventListener('hashchange', () => { if (stayInRoom()) return; route(); lookForUpdate(); });
 
 function langMenu() {
   return h('div', { class: 'lang-seg', role: 'group', 'aria-label': t('uiLang') }, UI_LANGS.map((l) => h('button', {
@@ -231,7 +232,7 @@ function quickJoin() {
     location.hash = `#/join/${v}`;
   };
   pin.addEventListener('input', () => { pin.value = pin.value.replace(/\D/g, '').slice(0, 4); if (pin.value.length === 4) pin.blur(); });
-  pin.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  pin.addEventListener('keydown', (e) => { if (isEnter(e)) go(); });
   return h('section', { class: 'quick-join' },
     h('div', { class: 'qj-title' }, '🙋 ', t('qjTitle')),
     h('div', { class: 'qj-row' }, pin, h('button', { class: 'btn primary', onclick: go }, t('qjGo')),
@@ -854,6 +855,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // ---------- boot ----------
 watchProblems();
 route();
+window.bgmcReady?.(); // the page's own start-up check (scripts/build.mjs) can stand down
 lookForUpdate();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

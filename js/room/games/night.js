@@ -153,7 +153,7 @@ async function nightGame(g, setup, cfg) {
       if (!asked) { await g.wait(7); g.clearPanels(); }
     }
     if (cfg.guard === 'guard') lastGuard = guarded;
-    const dead = resolveNight({ wolfTarget: target, guardTarget: guarded, saved, poisonTarget: poisoned });
+    const dead = resolveNight({ wolfTarget: target, guardTarget: guarded, saved, poisonTarget: poisoned }).sort((a, b) => a - b); // seat order, so the order says nothing about who was poisoned
     for (const s of dead) { out.push(s); killedBy[s] = s === poisoned ? 'poison' : 'night'; }
     g.setOut(out);
 

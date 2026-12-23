@@ -158,7 +158,7 @@ export const drawGuess = engine({
       const choices = [words(), words(), words()];
       const cp = { ...pickPanel({ id: 'w', title: tx('🎨 選一個詞來畫', '🎨 Pick a word to draw'), items: choices.map((w, i) => ({ id: `w${i}`, label: wordText(w, mode), group: 'w' })), rules: [{ group: 'w', count: 1 }] }), layout: 'words', cols: { w: 1 } };
       g.board({ kind: 'text', emoji: '🎨', big: g.name(artist), sub: tx('正在選詞……', 'is choosing a word…') });
-      const a = await collect(g, { seats: [artist], action: 'w', sec: 15, panel: () => cp, say: tx(`輪到 ${g.name(artist)} 畫畫，請選一個詞。`, `${g.name(artist)}, pick a word to draw.`), validate: (s, d) => (checkPick(cp, d.picked) ? Number(d.picked[0].slice(1)) : null) });
+      const a = await collect(g, { seats: [artist], action: 'w', sec: 15, panel: () => cp, label: tx('選詞中', 'Choosing'), say: tx(`輪到 ${g.name(artist)} 畫畫，請選一個詞。`, `${g.name(artist)}, pick a word to draw.`), validate: (s, d) => (checkPick(cp, d.picked) ? Number(d.picked[0].slice(1)) : null) });
       const word = choices[a.get(artist) ?? 0];
       let strokes = [];
       let gen = 1;
@@ -324,7 +324,8 @@ export const truthDare = engine({
     let prev = null;
     await endlessLoop(g, async (round) => {
       g.phase(tx(`第 ${round} 回合`, `Round ${round}`));
-      const pool = seats.length > 1 ? seats.filter((s) => s !== prev) : seats;
+      const here = seats.filter((s) => !g.isGone(s));
+      const pool = here.length > 1 ? here.filter((s) => s !== prev) : here.length ? here : seats;
       for (let i = 0; i < 12; i++) { g.spotlight([pick(pool)]); await g.wait(0.1 + i * 0.02); }
       const who = pick(pool);
       prev = who;

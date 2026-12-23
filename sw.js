@@ -1,5 +1,5 @@
-// Offline support: network first, cache as fallback, so updates show up right away.
-const CACHE = 'bgmc-v27';
+// Offline support: network first, so updates show up right away; the saved copy steps in when the network is slow or gone.
+const CACHE = 'bgmc-v28';
 const FILES = [
   './',
   'index.html',
@@ -102,17 +102,34 @@ self.addEventListener('activate', (e) => {
 // a phone must not mix old and new files. (Some browsers refuse options on page loads.)
 const fresh = (req) => (req.cache === 'no-store' ? fetch(req) : fetch(req, { cache: 'no-cache' }).catch(() => fetch(req)));
 
+const SLOW = 4000;    // ms before a file that is not coming is taken from the offline copy
+let slowUntil = 0;    // after one slow file, do not wait that long again for each of the others
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** The network's answer, or the offline copy when the network is gone, too slow, or answers with an error. */
+async function answer(req, keep) {
+  const net = fresh(req).then((res) => {
+    if (res.ok) { const copy = res.clone(); keep(caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {})); }
+    return res;
+  });
+  const slow = Symbol('slow');
+  const got = await Promise.race([net.catch(() => null), wait(Date.now() < slowUntil ? 600 : SLOW).then(() => slow)]);
+  if (got !== slow && got?.ok) return got;
+  const saved = await caches.match(req, { ignoreSearch: true });
+  if (got === slow) {
+    if (!saved) return net; // never seen before: all we can do is wait
+    slowUntil = Date.now() + 20000;
+    net.catch(() => {});
+    return saved;
+  }
+  if (saved) return saved;
+  if (got) return got; // a real "not found"
+  // Offline and not saved: the home page can stand in for a page, but never for a script or a picture.
+  return (req.mode === 'navigate' && await caches.match('./')) || Response.error();
+}
+
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(
-    fresh(e.request)
-      .then((res) => {
-        if (res.ok && e.request.cache !== 'no-store') {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./'))),
-  );
+  if (e.request.cache === 'no-store') return; // "is there a newer version?" must really ask the site
+  e.respondWith(answer(e.request, (p) => e.waitUntil(p)));
 });

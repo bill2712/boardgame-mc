@@ -277,7 +277,7 @@ a { color: inherit; }
 .switch .knob { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); transition: transform .25s cubic-bezier(.3, 1.5, .5, 1); }
 .switch.on { background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
 .switch.on .knob { transform: translateX(20px); }
-.select { flex: none; max-width: 60%; font: inherit; font-size: 15px; color: var(--text); background: var(--surface-solid); border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; }
+.select { flex: none; max-width: 60%; font: inherit; font-size: 16px; color: var(--text); background: var(--surface-solid); border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; }
 .summary { padding: 14px 18px; }
 .summary-main { font-weight: 700; }
 .msg { font-weight: 500; font-size: 14px; margin-top: 8px; padding: 9px 12px; border-radius: 12px; }
@@ -323,7 +323,7 @@ body.night .sun { opacity: 0; transform: translateY(120px); }
 
 .play { min-height: 100dvh; display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; padding: 0 16px; }
 .play-top { display: flex; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top) + 12px) 0 10px; }
-.play-title { flex: 1; min-width: 0; text-align: center; }
+.play-title { flex: 1; min-width: 0; text-align: center; overflow-wrap: anywhere; }
 .play-game { font-size: 13px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phase { font-weight: 800; font-size: 19px; letter-spacing: -.01em; }
 .phase.pop { animation: pop .45s ease; }
@@ -341,7 +341,7 @@ body.night .sun { opacity: 0; transform: translateY(120px); }
 .board { margin-bottom: 6px; }
 .play-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 18px 4px; gap: 20px; min-height: 190px; }
 .caption-card { padding: 4px 6px; border-radius: 24px; }
-.caption { font-size: clamp(23px, 5.8vw, 34px); font-weight: 800; line-height: 1.4; max-width: 660px; letter-spacing: -.01em; }
+.caption { overflow-wrap: anywhere; font-size: clamp(23px, 5.8vw, 34px); font-weight: 800; line-height: 1.4; max-width: 660px; letter-spacing: -.01em; }
 .caption.pop { animation: pop .45s cubic-bezier(.2, .8, .2, 1); }
 @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.98); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 .voice-banner { margin: 4px 0 6px; padding: 10px 12px; border-radius: 16px; background: var(--neutral-soft); color: var(--text); border: 1px solid color-mix(in srgb, var(--neutral) 50%, transparent); display: flex; flex-direction: column; gap: 8px; text-shadow: none; }
@@ -657,7 +657,7 @@ body.night .caption { color: #e6e4ff; }
 .rt-head { display: flex; align-items: center; gap: 8px; }
 .rt-head .role-emoji { font-size: 22px; }
 .rt-list { margin: 6px 0 0; padding-left: 1.2em; font-size: 14px; color: var(--muted); line-height: 1.5; }
-.textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; color: var(--text); background: var(--surface-solid); border: 1px solid var(--line); border-radius: 12px; padding: 10px; resize: vertical; }
+.textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: var(--text); background: var(--surface-solid); border: 1px solid var(--line); border-radius: 12px; padding: 10px; resize: vertical; }
 
 /* ---------- guide articles ---------- */
 .guide-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 18px; }
@@ -826,6 +826,8 @@ body.night .room-main .caption-card { background: rgba(10, 11, 30, .72); }
 .tone-red small, .tone-blue small, .tone-black small { color: #fff; opacity: .92; }
 .cell.tone-red, .cell.tone-blue, .cell.tone-black, .cell.tone-neutral { opacity: .9; }
 .grid.words { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); }
+/* names only: low cells, so ten players and the confirm button fit on one small phone */
+.grid.names .cell { aspect-ratio: auto; min-height: 58px; padding: 6px 2px; }
 .grid.words .cell { aspect-ratio: auto; min-height: 52px; padding: 6px 2px; }
 .grid.words .cell-main { font-size: 14px; font-weight: 800; overflow-wrap: anywhere; line-height: 1.15; }
 .bk-track { display: flex; flex-direction: column; gap: 4px; }
@@ -861,9 +863,11 @@ body.night .room-main .caption-card { background: rgba(10, 11, 30, .72); }
 .dial-zone { position: absolute; top: 0; bottom: 0; background: rgba(255,255,255,.25); }
 .dial-zone.z3 { background: rgba(255,255,255,.45); }
 .dial-zone.z4 { background: rgba(255,255,255,.85); }
-.dial-pin { position: absolute; top: -8px; bottom: -8px; width: 4px; margin-left: -2px; background: #1d1d1f; border-radius: 2px; }
-.dial-pin i { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10px; font-weight: 800; white-space: nowrap; color: var(--text); }
-.dial-pin.me { background: var(--gold); width: 6px; }
+.dial-pin { position: absolute; bottom: -4px; width: 3px; margin-left: -1.5px; background: #1d1d1f; border-radius: 2px; }
+.dial-pin i { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 900; background: #1d1d1f; color: #fff; border: 1.5px solid #fff; z-index: 1; }
+.dial-pin.me { background: var(--gold); width: 5px; margin-left: -2.5px; }
+.dial-pin.me i { background: var(--gold); color: #222; z-index: 2; }
+.dial .bl-row { padding: 5px 10px; }
 .dial-ends { display: flex; justify-content: space-between; gap: 8px; font-weight: 800; font-size: 14px; }
 .slider-box { display: flex; flex-direction: column; gap: 8px; }
 .slider { width: 100%; height: 44px; accent-color: var(--accent); }
@@ -921,7 +925,7 @@ body.big-text { zoom: 1.15; }
 .join-page .text-input { font-size: 20px; padding: 14px 16px; }
 .join-page .join-go { margin-top: 4px; font-size: 20px; }
 .step-no { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-style: normal; font-size: 14px; flex: none; }
-.hold-hint { margin-top: 6px; font-size: 14px; font-weight: 700; }
+.hold-hint { text-align: center; margin-top: 6px; font-size: 14px; font-weight: 700; }
 
 /* ---------- party night: install, scan, moods, tutorial, TV, awards ---------- */
 .install-banner { display: flex; align-items: center; gap: 12px; margin: 10px 0; padding: 12px 14px; border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), color-mix(in srgb, var(--accent-2) 16%, var(--surface))); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); text-align: left; }
@@ -1082,3 +1086,20 @@ body.night:has(.room-body.has-act) .moon { opacity: .18; }
   background: var(--surface-solid); color: var(--text); border: 1px solid var(--line); box-shadow: 0 14px 40px rgba(0, 0, 0, .35);
 }
 body.playing .update-bar { display: none; } /* never over a game; rooms have their own notice */
+
+/* Before the app has started (see bootScript in scripts/build.mjs) */
+.booting #app { display: none; }
+.boot-wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 70vh; font-weight: 700; }
+.boot-bar { position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 90; display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 520px; margin: 0 auto; padding: 12px 14px; border-radius: 16px; background: var(--surface-solid); color: var(--text, #fff); border: 1px solid var(--accent, #8b5cf6); box-shadow: 0 10px 30px rgba(0,0,0,.35); font-weight: 700; font-size: 15px; }
+
+/* the lobby cards lie on the sunset: solid enough to read the small print */
+.room-body .card-sec { background: color-mix(in srgb, var(--surface-solid) 82%, transparent); }
+
+/* ---------- phones without color-mix() (iOS 15): plain colours, so nothing is left see-through ---------- */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .room-play .play-top { background: var(--bg); }
+  .panel, .board, .room-body .card-sec, .timer, .deal, .dialog, .quest-board, .sh-board, .topic-board, .scoreboard, .loc-list, .seat, .reveal, .night-track, .center-chip, .night-log,
+  .winner-line, .rs, .coach, .demo-cta, .report-row .report-link { background: var(--surface-solid); }
+  .cell.sel, .die-btn.sel, .chip-btn.sel, .nt-step.now { background: var(--accent); color: #fff; }
+  .rp-bar, .pl-tag, .rs-pts { background: var(--surface-2); }
+}

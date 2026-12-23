@@ -78,7 +78,7 @@ export const justOne = engine({
           label: tx('已判斷', 'Judged'),
         });
         const yes = [...judge.values()].filter((x) => x === 'yes').length;
-        ok = yes > givers.length / 2;
+        ok = yes > judge.size / 2; // whoever did not tap in time does not count as a no
       }
       g.privBoard(guesser, null);
       for (const s of givers) g.privBoard(s, null);
@@ -257,7 +257,9 @@ export const codenames = engine({
       g.spotlight(ops);
       let over = false;
       const clueBoard = { kind: 'text', emoji: T.dot, title: tx('線索', 'Clue'), big: clueText, small: true, sub: status() };
-      const opPanel = () => ({ ...pickPanel({ id: 'g', title: tx(`🔎 線索「${clueText}」`, `🔎 Clue "${clueText}"`), text: tx(`還可以猜 ${guesses > 50 ? '無限' : guesses} 次。選詞後按確定（隊友任何一人確定就算）。`, `${guesses > 50 ? 'Unlimited' : guesses} guess${guesses === 1 ? '' : 'es'} left. Pick and confirm (any teammate's confirm counts).`),
+      // A new id after every guess: two teammates confirming at the same moment use up one guess, not two.
+      const gid = () => `g${open.size}`;
+      const opPanel = () => ({ ...pickPanel({ id: gid(), title: tx(`🔎 線索「${clueText}」`, `🔎 Clue "${clueText}"`), text: tx(`還可以猜 ${guesses > 50 ? '無限' : guesses} 次。選詞後按確定（隊友任何一人確定就算）。`, `${guesses > 50 ? 'Unlimited' : guesses} guess${guesses === 1 ? '' : 'es'} left. Pick and confirm (any teammate's confirm counts).`),
         items: words.map((w, i) => ({ id: `w${i}`, label: wordText(w, mode), group: 'w', disabled: open.has(i), tone: open.has(i) ? TONE[key[i]] : null })),
         rules: [{ group: 'w', count: 1 }], confirm: tx('確定', 'Confirm'), none: tx('⏹ 結束回合', '⏹ End turn') }), layout: 'words', cols: { w: 5 } });
       const refresh = () => {
@@ -278,7 +280,7 @@ export const codenames = engine({
         if (guesses <= 0) over = true;
       };
       g.handle((s, a, d) => {
-        if (over || !ops.includes(s) || a !== 'g') return;
+        if (over || !ops.includes(s) || a !== gid()) return;
         const grp = checkPick(opPanel(), d.picked);
         if (grp === 'none') { over = true; return; }
         if (grp !== 'w') return;
@@ -355,8 +357,9 @@ export const wavelength = engine({
       for (const [s, v] of guesses) { const p = wavelengthScore(target, v); sum += p; g.addPoints(s, p); }
       const avg = guesses.size ? Math.round(sum / guesses.size) : 0;
       g.addPoints(psychic, avg);
-      g.board({ kind: 'dial', title: tx(`「${clue}」的答案`, `"${clue}": the answer`), left, right, clue, target, guesses: [...guesses].map(([s, v]) => ({ name: g.name(s), value: v })) });
-      const best = [...guesses].sort((a, b) => Math.abs(a[1] - target) - Math.abs(b[1] - target))[0];
+      const near = [...guesses].sort((a, b) => Math.abs(a[1] - target) - Math.abs(b[1] - target)); // closest first
+      g.board({ kind: 'dial', title: tx(`「${clue}」的答案`, `"${clue}": the answer`), left, right, clue, target, guesses: near.map(([s, v]) => ({ seat: s, name: g.name(s), value: v, pts: wavelengthScore(target, v) })) });
+      const best = near[0];
       await g.say(best ? tx(`最接近的是 ${g.name(best[0])}！通靈者得 ${avg} 分。`, `Closest: ${g.name(best[0])}! The Psychic gets ${avg}.`) : tx('沒有人作答。', 'Nobody guessed.'));
       g.spotlight(null);
       if (!(await nextRound(g, 8))) break;

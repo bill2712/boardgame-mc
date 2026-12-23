@@ -7,6 +7,7 @@ const PREFIX = 'bgmc-r1-';
 const PING_MS = 3000;
 const STALE_MS = 10000;
 const SWEEP_MS = 2000;
+const OPEN_MS = 20000; // ms to wait for the connection server when a room opens
 
 // PeerJS refuses a JSON message of 16300 bytes or more ("message-too-big") and the
 // connection is left half dead. Bigger messages (a long game's backup, a big view) go
@@ -156,7 +157,9 @@ export class HostNet {
       let opened = false;
       const peer = new Peer(PREFIX + this.pin, opts);
       this.peer = peer;
-      peer.on('open', () => { opened = true; this.ev.onStatus?.('online'); resolve(); });
+      // A server that never answers must not leave the host looking at a spinner for ever.
+      const late = setTimeout(() => { if (!opened) { try { peer.destroy(); } catch { /* ignore */ } reject('timeout'); } }, OPEN_MS);
+      peer.on('open', () => { opened = true; clearTimeout(late); this.ev.onStatus?.('online'); resolve(); });
       peer.on('connection', (conn) => this.accept(conn));
       peer.on('disconnected', () => {
         // Lost the broker only; open phone connections keep working. Re-register so new phones can join.
@@ -164,7 +167,7 @@ export class HostNet {
         setTimeout(() => { if (!this.closed && peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch { /* retry later */ } } }, 1500);
       });
       peer.on('error', (e) => {
-        if (!opened) { try { peer.destroy(); } catch { /* ignore */ } reject(e.type || 'error'); return; }
+        if (!opened) { clearTimeout(late); try { peer.destroy(); } catch { /* ignore */ } reject(e.type || 'error'); return; }
         if (e.type === 'peer-unavailable') return; // nobody at the PIN probe() looked at
         this.ev.onStatus?.('error', e.type);
       });
@@ -182,11 +185,16 @@ export class HostNet {
       if (msg.t === 'probe') { this.sendTo(conn, { t: 'probed', ok: !!this.ev.onProbe?.(msg.night) }); return; }
       if (msg.t === 'hello' && typeof msg.pid === 'string') {
         const old = this.conns.get(msg.pid);
-        if (old && old !== conn) { try { old.close(); } catch { /* ignore */ } }
+        if (old && old !== conn) {
+          // The same person in another tab: tell the first one to stop, or the two keep taking the seat from each other.
+          if (msg.tab && old.tab && msg.tab !== old.tab) { this.sendTo(old, { t: 'moved' }); setTimeout(() => { try { old.close(); } catch { /* ignore */ } }, 500); }
+          else { try { old.close(); } catch { /* ignore */ } }
+        }
         conn.pid = msg.pid;
+        conn.tab = msg.tab;
         this.conns.set(msg.pid, conn);
       }
-      if (!conn.pid) return;
+      if (!conn.pid || this.conns.get(conn.pid) !== conn) return; // replaced by a newer link
       this.seen.set(conn.pid, Date.now());
       if (msg.t === 'ping') { this.sendTo(conn, { t: 'pong', c: msg.c, h: Date.now() }); return; }
       this.ev.onMessage(conn.pid, msg);
@@ -262,7 +270,7 @@ export class HostNet {
  * Player side. Keeps reconnecting until closed: phones lock, Wi-Fi drops, the host reloads.
  * If the host gave a backup PIN (altPin), failed attempts alternate between the two, so the
  * phone follows a backup phone that took over the room.
- * events: onMessage(msg), onState('connecting' | 'online' | 'noroom' | 'offline' | 'failed', detail), onPin(newPin)
+ * events: onMessage(msg), onState('connecting' | 'online' | 'noroom' | 'offline' | 'failed' | 'moved' | 'myroom', detail), onPin(newPin)
  */
 export class ClientNet {
   constructor(pin, pid, events) {
@@ -276,6 +284,7 @@ export class ClientNet {
     this.offset = 0;       // host clock minus our clock
     this.bestRtt = Infinity;
     this.hello = {};
+    this.tab = Math.random().toString(36).slice(2, 10); // this page, as opposed to another tab of the same person
     this.retryTimer = null;
     this.altPin = null;   // the backup host's PIN, from the latest view
     this.useAlt = false;  // the next attempt dials altPin
@@ -287,14 +296,24 @@ export class ClientNet {
     document.addEventListener('visibilitychange', this.onVisible);
     window.addEventListener('online', this.onVisible);
     this.pinger = setInterval(() => this.tick(), PING_MS);
+    this.load();
+  }
+
+  /** The script can fail to load on a shaky network: keep trying, like everything else here. */
+  async load() {
     try {
       await loadPeer();
     } catch {
-      this.ev.onState('failed', 'load');
+      if (this.closed) return;
+      this.ev.onState('offline', 'load');
+      setTimeout(() => { if (!this.closed) this.load(); }, 2500);
       return;
     }
     this.newPeer();
   }
+
+  /** The link to the host works. The connection server (needed only to find each other) may come and go meanwhile. */
+  healthy() { return !!this.conn?.open && Date.now() - this.lastHeard <= STALE_MS; }
 
   async newPeer() {
     if (this.closed) return;
@@ -306,13 +325,15 @@ export class ClientNet {
     if (this.closed || token !== this.peerToken) return; // closed, or a newer attempt started
     const peer = new window.Peer(opts);
     this.peer = peer;
-    peer.on('open', () => { if (this.peer === peer) this.dial(); });
+    peer.on('open', () => { if (this.peer === peer && !this.healthy()) this.dial(); });
     peer.on('disconnected', () => {
       if (this.closed || this.peer !== peer) return;
-      setTimeout(() => { if (this.peer === peer && peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch { this.newPeer(); } } }, 1000);
+      setTimeout(() => { if (this.peer === peer && peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch { if (!this.healthy()) this.newPeer(); } } }, this.healthy() ? 4000 : 1000);
     });
     peer.on('error', (e) => {
       if (this.closed || this.peer !== peer) return;
+      // Lost the connection server only: the game goes on. A new peer would cut the working link.
+      if (this.healthy()) return;
       if (e.type === 'peer-unavailable') { this.ev.onState('noroom'); this.flip(); this.retry(this.altPin ? 1500 : 3000); return; }
       if (e.type === 'browser-incompatible') { this.ev.onState('failed', e.type); return; }
       this.ev.onState('offline', e.type);
@@ -349,7 +370,7 @@ export class ClientNet {
       }
       this.conn = conn;
       this.lastHeard = Date.now();
-      sendOn(conn, { t: 'hello', pid: this.pid, ...this.hello });
+      sendOn(conn, { t: 'hello', pid: this.pid, tab: this.tab, ...this.hello });
       this.ping();
       this.ev.onState('online');
     });
@@ -368,6 +389,7 @@ export class ClientNet {
         }
         return;
       }
+      if (msg.t === 'moved') { this.close(); this.ev.onState(msg.host ? 'myroom' : 'moved'); return; }
       this.ev.onMessage(msg);
     });
     const lost = () => {
@@ -386,7 +408,7 @@ export class ClientNet {
   retry(ms, fresh = false) {
     if (this.closed) return;
     clearTimeout(this.retryTimer);
-    this.retryTimer = setTimeout(() => (fresh ? this.newPeer() : this.dial()), ms);
+    this.retryTimer = setTimeout(() => { if (!this.healthy()) (fresh ? this.newPeer() : this.dial()); }, ms);
   }
 
   ping() { this.send({ t: 'ping', c: Date.now() }); }

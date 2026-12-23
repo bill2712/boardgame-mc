@@ -48,6 +48,10 @@ export class RoomScreen {
     this.reload = reloadApp;
     this.onUpdate = () => this.paintStatus();
     window.addEventListener('bgmc-update', this.onUpdate);
+    this.viewport = window.visualViewport || window;
+    this.width = window.innerWidth;
+    this.onResize = () => { clearTimeout(this.fitTimer); this.fitTimer = setTimeout(() => { this.fitField(); this.fitTimer = setTimeout(() => this.fitField(), 500); }, 200); }; // once more when everything has stopped moving
+    this.viewport.addEventListener('resize', this.onResize);
     this.tick = setInterval(() => this.paintTimer(), 200);
     this.paintShell();
   }
@@ -55,6 +59,9 @@ export class RoomScreen {
   destroy() {
     clearInterval(this.tick);
     window.removeEventListener('bgmc-update', this.onUpdate);
+    this.viewport.removeEventListener('resize', this.onResize);
+    clearTimeout(this.fitTimer);
+    document.body.style.paddingBottom = '';
     clearTimeout(this.handoffTimer);
     this.dialog?.close?.();
     document.body.classList.remove('tv-mode');
@@ -114,11 +121,27 @@ export class RoomScreen {
 
   netStatus(st, detail) {
     if (st !== this.net) note(`net ${st}${detail && !/^\d{4}$/.test(detail) ? ` ${detail}` : ''}`);
-    if (st === 'online') this.lostAt = 0;
+    if (st === 'online') { this.lostAt = 0; this.resync = !this.isHost; }
     else if (!this.isHost && !this.lostAt && this.net === 'online') this.lostAt = Date.now();
     this.net = st;
     this.netDetail = detail;
     this.paintStatus();
+    if (st === 'moved' || st === 'myroom') this.showMoved(st === 'myroom');
+  }
+
+  /** This page stopped: the same person has the room open in another tab. */
+  showMoved(mine) {
+    this.over = true;
+    this.stage = null;
+    this.dialog?.close?.();
+    document.body.classList.remove('night');
+    this.cardBtn.classList.add('hidden');
+    this.body.replaceChildren(h('div', { class: 'panel' },
+      h('div', { class: 'panel-title' }, mine ? '👑 ' : '📑 ', mine ? T('你就是這個房間的主持', 'You are the host of this room') : T('你在另一個分頁打開了這個房間', 'You opened this room in another tab')),
+      h('div', { class: 'panel-text' }, mine
+        ? T('房間在這部手機的另一個分頁。請關掉這一頁，返回主持的分頁。這個連結是給朋友用的。', 'The room is in another tab on this phone. Close this page and go back to the host tab. This link is for your friends.')
+        : T('這一頁已經停用，請關掉它，返回另一個分頁繼續玩。', 'This page has stopped. Close it and carry on in the other tab.')),
+      mine ? null : h('button', { class: 'btn big', onclick: () => location.reload() }, '👉 ', T('改在這一頁玩', 'Play on this page instead'))));
   }
 
   /**
@@ -153,6 +176,14 @@ export class RoomScreen {
     else if (s === 'noroom') msg = T('找不到這個房間，請檢查 PIN，或者等房主開房。正在重試…', 'Room not found. Check the PIN or wait for the host. Retrying…');
     else if (s === 'offline') msg = T('連線中斷，正在重新連線…', 'Connection lost. Reconnecting…');
     else if (s === 'failed') msg = T('這個瀏覽器不支援連線，請改用 Chrome 或 Safari。', 'This browser cannot connect. Try Chrome or Safari.');
+    if (s === 'noroom' && this.reopen) {
+      if (this.statusEl.querySelector('.reopen')) return; // every retry comes by here: do not swap the button under a finger
+      this.statusEl.replaceChildren(h('div', { class: 'panel reopen' },
+        h('div', { class: 'panel-title' }, '👑 ', T('這是你開的房間', 'This is the room you opened')),
+        h('div', { class: 'panel-text' }, T('主持的分頁好像已經關掉了。如果還開着，請返回那一頁；否則可以在這裏重新打開房間，玩家會自動重新連線。', 'The host tab seems to be closed. If it is still open, go back to it. If not, open the room again here: the players reconnect by themselves.')),
+        h('button', { class: 'btn big primary', onclick: () => this.reopen() }, '🔄 ', T('重新打開房間', 'Open the room again'))));
+      return;
+    }
     this.statusEl.replaceChildren(...(msg ? [h('div', { class: `room-banner ${s === 'online' ? '' : 'warn'}` }, s === 'connecting' || s === 'restoring' ? h('span', { class: 'spinner small' }) : '📡', ' ', msg)] : []), ...lines(this.versionBox()), ...lines(this.handoffBox()));
   }
 
@@ -223,6 +254,7 @@ export class RoomScreen {
   }
 
   showGone(v) {
+    this.over = true; // nothing left to stay for
     document.body.classList.remove('night');
     this.cardBtn.classList.add('hidden');
     const text = v.stage === 'removed' ? T('房主把你移出了房間。', 'The host removed you from the room.') : T('房主已經關閉房間。', 'The host closed the room.');
@@ -262,7 +294,7 @@ export class RoomScreen {
     const first = !this.sections.size;
 
     const parts = [
-      this.section('strip', [v.players.map((p) => [p.name, p.online, p.me, p.seat, p.off ? Math.min(99, p.off) : 0]), pub.out, pub.spotlight, pub.scores, pub.round, pub.gone, v.stage],
+      this.section('strip', [v.players.map((p) => [p.name, p.online, p.me, p.seat, !!p.off]), pub.out, pub.spotlight, pub.scores, pub.round, pub.gone, v.stage],
         () => h('div', { class: 'room-strip' },
           pub.round ? h('span', { class: 'rs round' }, T(`第 ${pub.round} 回合`, `Round ${pub.round}`)) : null,
           v.players.map((p, i) => {
@@ -274,7 +306,7 @@ export class RoomScreen {
               onclick: canTap ? () => this.seatMenu(i) : null,
               title: canTap ? T('按一下：跳過或移出這位玩家', 'Tap to skip or remove this player') : null,
             }, h('i', {}), gone ? '🚪 ' : pub.out?.includes(p.seat) ? '💀 ' : '', !p.online && !gone ? '📵 ' : '', p.name,
-            p.off && !gone ? h('small', { class: 'rs-off' }, ` ${p.off}s`) : null,
+            p.off && !gone ? h('small', { class: 'rs-off', 'data-i': i }) : null, // filled in below, so the name stays tappable
             pub.scores ? h('b', { class: 'rs-pts' }, String(pub.scores[p.seat] ?? 0)) : null);
           }))),
       this.section('resumed', [v.resumed, this.isHost], () => v.resumed && (this.isHost
@@ -308,8 +340,10 @@ export class RoomScreen {
       this.section('report', 1, () => this.reportLink()),
     ];
     if (first) this.body.replaceChildren(...parts);
+    for (const el of this.body.querySelectorAll('.rs-off')) el.textContent = ` ${Math.min(99, v.players[el.dataset.i]?.off || 0)}s`;
     this.paintTimer();
     const p = priv?.panel;
+    this.resend(v);
     const turnKey = isActionable(p) ? JSON.stringify([p.id, p.kind, p.title, p.text]) : null;
     if (turnKey && turnKey !== this.turnKey) { this.yourTurn(); this.answered = true; }
     this.turnKey = turnKey;
@@ -357,6 +391,56 @@ export class RoomScreen {
     label.textContent = waiting ? T('⏸ 等主持重新連線', '⏸ Waiting for the host') : tm.label ? L(tm.label) : '';
   }
 
+  /** The question on this phone, and where in the game it was asked. */
+  askKey(v, p = v.priv?.panel) { return p ? JSON.stringify([v.gid, v.pub?.round, v.pub?.phase, p]) : null; }
+
+  /**
+   * Send an answer and remember it: on a shaky network it can get lost on the way, and the panel locks
+   * itself when it is tapped. resend() sends it again after a reconnect if the question is still open.
+   */
+  answer(p, a, data) {
+    const ok = this.send?.(a, data);
+    if (data?.stroke || data?.undo || data?.clear) return; // a drawing: the picture shows what arrived
+    const key = this.askKey(this.view, p);
+    const at = Date.now();
+    if (ok === false) {
+      if (this.unsent?.key !== key) this.unsent = { key, at, list: [] };
+      this.unsent.list.push([a, data]);
+      kit.toast(T('📡 連線中斷了，重新連線後會自動送出。', '📡 No connection. Your answer goes out as soon as it is back.'));
+      return;
+    }
+    if (p.again) return; // the panel stays open for more: sending twice would count twice
+    this.unsent = { key, at, list: [[a, data]] };
+    if (['reaction', 'draw'].includes(p.kind)) return; // one try only, or open all the time
+    // The host heard us but kept the question open (it did not take the answer): let the player try again.
+    setTimeout(() => {
+      if (this.unsent?.at !== at || this.askKey(this.view) !== key || this.net === 'offline') return;
+      if (this.client && this.client.lastHeard < at + 1000) return;
+      note('unlock');
+      this.unlockPanel();
+    }, 5000);
+  }
+
+  /** Paint the action panel afresh, with its buttons working again. */
+  unlockPanel() {
+    const s = this.sections.get('panel');
+    if (!s || s.el.contains(document.activeElement) && document.activeElement.matches('input:enabled, textarea:enabled')) return;
+    s.json = '';
+    this.show(this.view);
+  }
+
+  /** First view after a reconnect: if the question we answered is still there, the answer never arrived. */
+  resend(v) {
+    if (!this.resync) return;
+    this.resync = false;
+    const u = this.unsent;
+    this.unsent = null;
+    if (!u || this.askKey(v) !== u.key) return;
+    note('resend');
+    this.unlockPanel();
+    if (Date.now() - u.at < 60000) for (const [a, data] of u.list) this.send?.(a, data);
+  }
+
   /** Wraps the action panel: an unanswered action gets a "Your turn" badge. */
   renderPanel(v) {
     const el = this.renderPanelBody(v);
@@ -385,6 +469,31 @@ export class RoomScreen {
       el.style.scrollMarginTop = `${head + 12}px`;
       if (r.top < head || r.top > window.innerHeight - 80) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
+  }
+
+  /**
+   * The keyboard opened (or the phone was turned): it covers half the screen, so bring the field and its
+   * button above it. Phones move the field by themselves, but leave the button behind the keyboard.
+   */
+  fitField() {
+    const vv = window.visualViewport;
+    const height = vv?.height || window.innerHeight;
+    const covered = Math.round(window.innerHeight - height * (vv?.scale || 1));
+    document.body.style.paddingBottom = covered > 80 ? `${covered}px` : ''; // room to scroll up what is behind the keyboard
+    const turned = this.width !== window.innerWidth;
+    this.width = window.innerWidth;
+    const field = document.activeElement;
+    if (!this.body.contains(field) || !field.matches('input[type="text"], textarea')) {
+      if (turned && this.turnKey) this.showPanel('.room-panel.my-turn');
+      return;
+    }
+    const top = Math.ceil(document.querySelector('.room-play .play-top')?.getBoundingClientRect().bottom || 0) + 8;
+    const bottom = (vv?.offsetTop || 0) + height - 12;
+    const f = field.getBoundingClientRect();
+    const btn = field.closest('.panel')?.querySelector('.btn.primary')?.getBoundingClientRect();
+    const end = btn && btn.bottom - f.top <= bottom - top ? btn.bottom : f.bottom; // a long form: at least the field
+    if (end > bottom) window.scrollBy(0, end - bottom);
+    else if (f.top < top) window.scrollBy(0, f.top - top);
   }
 
   /** Scroll the action panel into view, clear of the sticky header. */
@@ -421,7 +530,7 @@ export class RoomScreen {
       }
       return null;
     }
-    const send = (a, data) => { this.send?.(a, data); };
+    const send = (a, data) => this.answer(p, a, data);
     const head = (title) => h('div', { class: 'panel-title' }, L(title));
     const text = (t) => lines(t).map((x) => h('div', { class: 'panel-text' }, L(x)));
     const cls = `panel room-panel night-act ${p.tone === 'done' ? 'done' : ''}`;
@@ -453,6 +562,13 @@ export class RoomScreen {
       let picked = [];
       const cells = new Map();
       const confirmBtn = p.confirm ? h('button', { class: 'btn big primary', disabled: true, onclick: () => submit() }, L(p.confirm)) : null;
+      // Several to pick (a team of 5 out of 10): the button counts them.
+      const count = () => {
+        const g0 = p.items.find((x) => x.id === picked[0])?.group;
+        const rule = g0 ? p.rules.find((r) => r.group === g0) : p.rules.length === 1 ? p.rules[0] : null;
+        if (confirmBtn) confirmBtn.textContent = rule?.count > 1 ? `${L(p.confirm)} ${picked.length}/${rule.count}` : L(p.confirm);
+      };
+      count();
       const lock = () => { for (const c of cells.values()) c.disabled = true; if (confirmBtn) confirmBtn.disabled = true; if (noneBtn) noneBtn.disabled = true; };
       const submit = () => { if (!checkPick(p, picked)) return; lock(); send(p.id, { picked }); };
       const noneBtn = p.none ? h('button', { class: 'btn', onclick: () => { picked = []; lock(); send(p.id, { picked: [] }); } }, L(p.none)) : null;
@@ -467,6 +583,7 @@ export class RoomScreen {
           if (picked.length < rule.count) picked.push(it.id);
         }
         for (const [id, c] of cells) c.classList.toggle('sel', picked.includes(id));
+        count();
         const ok = !!checkPick(p, picked) && picked.length > 0;
         if (confirmBtn) confirmBtn.disabled = !ok;
         else if (ok) setTimeout(submit, 250); // no confirm step: act as soon as the pick is complete
@@ -475,10 +592,12 @@ export class RoomScreen {
       return h('div', { class: cls }, head(p.title), ...text(p.text),
         groups.map((gid) => {
           const items = p.items.filter((i) => i.group === gid);
+          // Players stand in the same order as in the name strip (seats are dealt anew every game).
+          if (gid === 'p') { const at = (i) => v.players.findIndex((x) => `p${x.seat}` === i.id); items.sort((a, b) => at(a) - at(b)); }
           const cols = p.cols?.[gid] || (gid === 'c' ? 3 : null);
-          return h('div', { class: `grid ${cols === 3 ? 'three' : ''} ${p.layout === 'words' ? 'words' : ''}`, style: cols && cols !== 3 ? { gridTemplateColumns: `repeat(${cols}, 1fr)` } : null }, items.map((it) => {
+          return h('div', { class: `grid ${cols === 3 ? 'three' : ''} ${p.layout === 'words' ? 'words' : ''} ${gid === 'p' ? 'names' : ''}`, style: cols && cols !== 3 ? { gridTemplateColumns: `repeat(${cols}, 1fr)` } : null }, items.map((it) => {
             const c = h('button', { class: `cell ${gid === 'c' ? 'center-card' : ''} ${it.tone ? `tone-${it.tone}` : ''}`, disabled: !!it.disabled, onclick: () => toggleItem(it) },
-              gid === 'p' ? [h('span', { class: `cell-main small-name ${nameWidth(it.label) > 6 ? 'long' : ''}` }, it.label), h('span', { class: 'cell-name' }, `#${it.sub}`)]
+              gid === 'p' ? [h('span', { class: `cell-main small-name ${nameWidth(it.label) > 6 ? 'long' : ''}` }, it.label)]
                 : [h('span', { class: 'cell-main' }, L(it.label)), it.sub ? h('span', { class: 'cell-sub' }, L(it.sub)) : null]);
             cells.set(it.id, c);
             return c;

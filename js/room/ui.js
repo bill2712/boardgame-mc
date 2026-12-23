@@ -1,7 +1,7 @@
 // Room pages: the room home, hosting, joining, TV mode and the tutorial.
 // Screens are in screen.js (play), lobby.js and results.js; small helpers in shared.js.
 
-import { h } from '../util.js';
+import { h, isEnter } from '../util.js';
 import { L, N } from '../i18n.js';
 import { settings, recordPlay } from '../settings.js';
 import { saveNight } from '../history.js';
@@ -12,7 +12,7 @@ import { installBanner } from '../install.js';
 import { unlockAudio } from '../sound.js';
 import { gameById } from '../games/index.js';
 import { ClientNet, validPin } from './net.js';
-import { RoomHost, loadSavedRoom, forgetSavedRoom, adoptRoom } from './host.js';
+import { RoomHost, loadSavedRoom, savedGameAt, forgetSavedRoom, adoptRoom } from './host.js';
 import { ROOM_GAMES } from './games/index.js';
 import { gapScale } from '../speed.js';
 import { VERSION, reloadApp } from '../version.js';
@@ -57,11 +57,26 @@ export function leaveRoom() {
 }
 
 /** Leave with a confirmation when that would end a room in progress. */
+/**
+ * The back button (or a swipe from the edge of an iPhone) must not throw somebody out of the room, or close it
+ * for the whole table. Called when the address changes: true = we stay, the address is put back.
+ */
+export function stayInRoom() {
+  if (!cur || cur.demo || cur.tv || cur.leaving || cur.screen?.over) return false;
+  if (!history.state?.seen) return false; // a link or an address somebody chose, not the back button
+  if (/^#\/(host|join|tv|demo)\//.test(location.hash)) return false; // on to another room
+  if (cur.host ? cur.host.players.length < 2 : !cur.client?.lastView) return false;
+  history.pushState(null, '', `${location.pathname}${location.search}#/${cur.key}`);
+  kit.toast(T('你仍然在房間裏。要離開，請按左上角的 ✕。', 'You are still in the room. To leave, tap ✕ at the top left.'));
+  return true;
+}
+
 function exitRoom() {
   if (cur?.demo) { location.hash = `#/game/${cur.host.engine.id}`; return; }
   if (cur?.tv) { location.hash = '#/room'; return; }
   if (cur?.host && cur.host.players.length > 1 && !confirm(T('離開會解散房間，所有玩家都會斷線。確定離開？', 'Leaving closes the room for everyone. Leave?'))) return;
   if (cur?.client && cur.client.lastView?.stage === 'play' && !confirm(T('遊戲進行中，確定離開？', 'A game is in progress. Leave?'))) return;
+  if (cur) cur.leaving = true;
   if (cur?.host) forgetSavedRoom();
   cur?.client?.send({ t: 'leave' });
   location.hash = '#/room';
@@ -82,8 +97,8 @@ function renderRoomHome(app) {
     location.hash = `#/join/${pin}`;
   };
   pinIn.addEventListener('input', () => { pinIn.value = pinIn.value.replace(/\D/g, '').slice(0, 4); });
-  pinIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
-  nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+  pinIn.addEventListener('keydown', (e) => { if (isEnter(e)) join(); });
+  nameIn.addEventListener('keydown', (e) => { if (isEnter(e)) join(); });
 
   app.replaceChildren(
     kit.header({ back: true }),
@@ -181,7 +196,7 @@ function startJoining(app, pin, key) {
     // First visit from a QR code: ask for a name, then join.
     const nameIn = h('input', { class: 'text-input', type: 'text', maxlength: 12, placeholder: T('例如：阿明', 'e.g. Sam'), autocomplete: 'nickname' });
     const go = () => { const n = nameIn.value.trim(); if (!n) { kit.toast(T('請先輸入你的名字', 'Type your name first')); nameIn.focus(); return; } unlockAudio(); saveName(n); startJoining(app, pin, key); };
-    nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    nameIn.addEventListener('keydown', (e) => { if (isEnter(e)) go(); });
     app.replaceChildren(kit.header({ back: true }), h('main', { class: 'wrap room-home join-page' },
       h('section', { class: 'room-hero' }, h('div', { class: 'room-hero-emoji' }, '👋'),
         h('h1', {}, T('朋友邀請你一起玩！', 'Your friends invited you to play!')),
@@ -210,6 +225,8 @@ function startJoining(app, pin, key) {
   screen.client = client;
   screen.send = (a, data) => client.send({ t: 'act', a, data });
   screen.takeOver = takeOver;
+  const mine = savedGameAt(pin);
+  if (mine) screen.reopen = () => { location.hash = `#/host/${mine}`; };
   cur = { key, client, screen };
   keepAwake();
   client.start({ name: savedName(), v: 1, app: VERSION });
@@ -270,7 +287,7 @@ function tvPinForm(pin = '') {
     location.hash = `#/tv/${v}`;
   };
   input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 4); });
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  input.addEventListener('keydown', (e) => { if (isEnter(e)) go(); });
   return h('div', { class: 'qj-row tv-form' }, input, h('button', { class: 'btn primary', onclick: go }, '📺 ', T('打開大螢幕', 'Open the big screen')));
 }
 

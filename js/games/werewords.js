@@ -1,4 +1,4 @@
-import { tx, shuffle, ucfirst } from '../util.js';
+import { tx, shuffle, ucfirst, isEnter } from '../util.js';
 import { recentFor } from '../recent.js';
 import { INSIDER_WORDS, customWords, withCustom } from './words.js';
 
@@ -11,7 +11,7 @@ function mayorPicker(ctx, choices, show, done) {
     if (!v) { input.focus(); return; }
     done([v, v]);
   } }, L(tx('用這個詞', 'Use this word')));
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok.click(); });
+  input.addEventListener('keydown', (e) => { if (isEnter(e)) ok.click(); });
   return h('div', { class: 'panel' },
     h('div', { class: 'panel-title' }, L(tx('🎩 村長：選一個神秘詞語', '🎩 Mayor: choose the magic word'))),
     h('div', { class: 'panel-text' }, L(tx('只有你、狼人和預言家會知道。', 'Only you, the werewolves and the Seer will know it.'))),
