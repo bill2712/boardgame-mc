@@ -126,6 +126,22 @@ export class RoomScreen {
     this.net = st;
     this.netDetail = detail;
     this.paintStatus();
+    if (st === 'moved' || st === 'myroom') this.showMoved(st === 'myroom');
+  }
+
+  /** This page stopped: the same person has the room open in another tab. */
+  showMoved(mine) {
+    this.over = true;
+    this.stage = null;
+    this.dialog?.close?.();
+    document.body.classList.remove('night');
+    this.cardBtn.classList.add('hidden');
+    this.body.replaceChildren(h('div', { class: 'panel' },
+      h('div', { class: 'panel-title' }, mine ? '👑 ' : '📑 ', mine ? T('你就是這個房間的主持', 'You are the host of this room') : T('你在另一個分頁打開了這個房間', 'You opened this room in another tab')),
+      h('div', { class: 'panel-text' }, mine
+        ? T('房間在這部手機的另一個分頁。請關掉這一頁，返回主持的分頁。這個連結是給朋友用的。', 'The room is in another tab on this phone. Close this page and go back to the host tab. This link is for your friends.')
+        : T('這一頁已經停用，請關掉它，返回另一個分頁繼續玩。', 'This page has stopped. Close it and carry on in the other tab.')),
+      mine ? null : h('button', { class: 'btn big', onclick: () => location.reload() }, '👉 ', T('改在這一頁玩', 'Play on this page instead'))));
   }
 
   /**
@@ -160,6 +176,14 @@ export class RoomScreen {
     else if (s === 'noroom') msg = T('找不到這個房間，請檢查 PIN，或者等房主開房。正在重試…', 'Room not found. Check the PIN or wait for the host. Retrying…');
     else if (s === 'offline') msg = T('連線中斷，正在重新連線…', 'Connection lost. Reconnecting…');
     else if (s === 'failed') msg = T('這個瀏覽器不支援連線，請改用 Chrome 或 Safari。', 'This browser cannot connect. Try Chrome or Safari.');
+    if (s === 'noroom' && this.reopen) {
+      if (this.statusEl.querySelector('.reopen')) return; // every retry comes by here: do not swap the button under a finger
+      this.statusEl.replaceChildren(h('div', { class: 'panel reopen' },
+        h('div', { class: 'panel-title' }, '👑 ', T('這是你開的房間', 'This is the room you opened')),
+        h('div', { class: 'panel-text' }, T('主持的分頁好像已經關掉了。如果還開着，請返回那一頁；否則可以在這裏重新打開房間，玩家會自動重新連線。', 'The host tab seems to be closed. If it is still open, go back to it. If not, open the room again here: the players reconnect by themselves.')),
+        h('button', { class: 'btn big primary', onclick: () => this.reopen() }, '🔄 ', T('重新打開房間', 'Open the room again'))));
+      return;
+    }
     this.statusEl.replaceChildren(...(msg ? [h('div', { class: `room-banner ${s === 'online' ? '' : 'warn'}` }, s === 'connecting' || s === 'restoring' ? h('span', { class: 'spinner small' }) : '📡', ' ', msg)] : []), ...lines(this.versionBox()), ...lines(this.handoffBox()));
   }
 

@@ -28,6 +28,15 @@ export function loadSavedRoom(gameId) {
   return null;
 }
 
+/** The game of the room this phone hosts (or hosted a while ago) on that PIN. */
+export function savedGameAt(pin) {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (s && String(s.pin) === String(pin) && Date.now() - s.t < SAVE_HOURS * 3600e3) return s.gameId;
+  } catch { /* ignore */ }
+  return null;
+}
+
 export function forgetSavedRoom() {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
 }
@@ -302,6 +311,10 @@ export class RoomHost {
 
   onMessage(pid, msg) {
     if (this.closed) return;
+    if (pid === this.hostPid) { // the host opened their own invitation in another tab
+      if (msg.t === 'hello') { this.net?.send(pid, { t: 'moved', host: true }); setTimeout(() => this.net?.drop(pid), 500); }
+      return;
+    }
     if (msg.t === 'hello' && msg.tv) {
       this.tvs.add(pid);
       this.sent.delete(pid);

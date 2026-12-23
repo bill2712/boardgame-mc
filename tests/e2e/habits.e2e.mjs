@@ -85,4 +85,39 @@ describe('habits on a phone', { concurrency: 1 }, () => {
     await q.waitForFunction(() => location.hash === '#/room' && !!document.querySelector('.pin-input'), null, { timeout: 5000 });
     assert.deepEqual(errors, []);
   });
+
+  it('the same room in two tabs: the newest one plays, the other one says so', { timeout: 120000 }, async () => {
+    const errors = [];
+    const [host, p] = await open(errors);
+    const link = await p.evaluate(() => location.href);
+    const second = await p.context().newPage();
+    await second.goto(link);
+    await second.waitForSelector('.my-turn .text-input', { timeout: 15000 });
+    await p.waitForFunction(() => /另一個分頁/.test(document.querySelector('.room-body').textContent), null, { timeout: 5000 });
+    await second.waitForTimeout(4000); // long enough for the old tab to come back, if it did
+    assert.equal(await second.$$eval('.room-banner', (l) => l.length), 0, 'the new tab stays connected');
+    assert.equal(await host.$$eval('.room-strip .rs.off', (l) => l.length), 0);
+    await second.fill('.my-turn .text-input', '新分頁');
+    await second.press('.my-turn .text-input', 'Enter');
+    await second.waitForSelector('.room-panel.done', { timeout: 10000 });
+    await p.click('.panel .btn.big'); // back to the first tab after all
+    await p.waitForSelector('.room-strip', { timeout: 15000 });
+    await second.waitForFunction(() => /另一個分頁/.test(document.querySelector('.room-body').textContent), null, { timeout: 5000 });
+    await second.close();
+
+    // The host taps the invitation they sent to the group.
+    const own = await host.context().newPage();
+    await own.goto(link);
+    await own.waitForFunction(() => /你就是這個房間的主持/.test(document.querySelector('.room-body')?.textContent || ''), null, { timeout: 15000 });
+    assert.equal(await host.$$eval('.room-strip .rs.off', (l) => l.length), 0);
+    // The host tab is gone: the invitation can open the room again.
+    await own.close();
+    const again = await host.context().newPage();
+    await host.close({ runBeforeUnload: false });
+    await again.goto(link);
+    await again.click('.reopen .btn', { timeout: 40000 });
+    await again.waitForSelector('.room-strip', { timeout: 60000 });
+    await p.waitForFunction(() => !document.querySelector('.room-banner.warn'), null, { timeout: 40000 });
+    assert.deepEqual(errors, []);
+  });
 });

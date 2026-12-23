@@ -12,7 +12,7 @@ import { installBanner } from '../install.js';
 import { unlockAudio } from '../sound.js';
 import { gameById } from '../games/index.js';
 import { ClientNet, validPin } from './net.js';
-import { RoomHost, loadSavedRoom, forgetSavedRoom, adoptRoom } from './host.js';
+import { RoomHost, loadSavedRoom, savedGameAt, forgetSavedRoom, adoptRoom } from './host.js';
 import { ROOM_GAMES } from './games/index.js';
 import { gapScale } from '../speed.js';
 import { VERSION, reloadApp } from '../version.js';
@@ -225,6 +225,8 @@ function startJoining(app, pin, key) {
   screen.client = client;
   screen.send = (a, data) => client.send({ t: 'act', a, data });
   screen.takeOver = takeOver;
+  const mine = savedGameAt(pin);
+  if (mine) screen.reopen = () => { location.hash = `#/host/${mine}`; };
   cur = { key, client, screen };
   keepAwake();
   client.start({ name: savedName(), v: 1, app: VERSION });

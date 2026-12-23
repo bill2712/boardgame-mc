@@ -185,11 +185,16 @@ export class HostNet {
       if (msg.t === 'probe') { this.sendTo(conn, { t: 'probed', ok: !!this.ev.onProbe?.(msg.night) }); return; }
       if (msg.t === 'hello' && typeof msg.pid === 'string') {
         const old = this.conns.get(msg.pid);
-        if (old && old !== conn) { try { old.close(); } catch { /* ignore */ } }
+        if (old && old !== conn) {
+          // The same person in another tab: tell the first one to stop, or the two keep taking the seat from each other.
+          if (msg.tab && old.tab && msg.tab !== old.tab) { this.sendTo(old, { t: 'moved' }); setTimeout(() => { try { old.close(); } catch { /* ignore */ } }, 500); }
+          else { try { old.close(); } catch { /* ignore */ } }
+        }
         conn.pid = msg.pid;
+        conn.tab = msg.tab;
         this.conns.set(msg.pid, conn);
       }
-      if (!conn.pid) return;
+      if (!conn.pid || this.conns.get(conn.pid) !== conn) return; // replaced by a newer link
       this.seen.set(conn.pid, Date.now());
       if (msg.t === 'ping') { this.sendTo(conn, { t: 'pong', c: msg.c, h: Date.now() }); return; }
       this.ev.onMessage(conn.pid, msg);
@@ -265,7 +270,7 @@ export class HostNet {
  * Player side. Keeps reconnecting until closed: phones lock, Wi-Fi drops, the host reloads.
  * If the host gave a backup PIN (altPin), failed attempts alternate between the two, so the
  * phone follows a backup phone that took over the room.
- * events: onMessage(msg), onState('connecting' | 'online' | 'noroom' | 'offline' | 'failed', detail), onPin(newPin)
+ * events: onMessage(msg), onState('connecting' | 'online' | 'noroom' | 'offline' | 'failed' | 'moved' | 'myroom', detail), onPin(newPin)
  */
 export class ClientNet {
   constructor(pin, pid, events) {
@@ -279,6 +284,7 @@ export class ClientNet {
     this.offset = 0;       // host clock minus our clock
     this.bestRtt = Infinity;
     this.hello = {};
+    this.tab = Math.random().toString(36).slice(2, 10); // this page, as opposed to another tab of the same person
     this.retryTimer = null;
     this.altPin = null;   // the backup host's PIN, from the latest view
     this.useAlt = false;  // the next attempt dials altPin
@@ -364,7 +370,7 @@ export class ClientNet {
       }
       this.conn = conn;
       this.lastHeard = Date.now();
-      sendOn(conn, { t: 'hello', pid: this.pid, ...this.hello });
+      sendOn(conn, { t: 'hello', pid: this.pid, tab: this.tab, ...this.hello });
       this.ping();
       this.ev.onState('online');
     });
@@ -383,6 +389,7 @@ export class ClientNet {
         }
         return;
       }
+      if (msg.t === 'moved') { this.close(); this.ev.onState(msg.host ? 'myroom' : 'moved'); return; }
       this.ev.onMessage(msg);
     });
     const lost = () => {
