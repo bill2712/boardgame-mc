@@ -1,5 +1,5 @@
 // Offline support: network first, cache as fallback, so updates show up right away.
-const CACHE = 'bgmc-v25';
+const CACHE = 'bgmc-v26';
 const FILES = [
   './',
   'index.html',
@@ -75,6 +75,8 @@ const FILES = [
   'js/room/games/endless.js',
   'js/room/games/fresh.js',
   'js/room/games/crowd.js',
+  'js/room/games/experts.js',
+  'js/room/games/topics.js',
   'js/room/games/index.js',
   'js/room/games/night.js',
   'js/room/games/party.js',

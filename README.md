@@ -60,6 +60,7 @@ Every game can be played as a **phone room** (📱), most rooms take **up to 20 
 | 🥸 問題臥底 Odd Question Out | 4–20 | 有人的問題不同，看答案找出來 · Someone was asked a different question |
 | 🛟 少數派生存戰 Minority Survives | 3–20 | 二選一，較少人的一邊留下來 · The smaller side stays in |
 | 🤝 同心小隊 Same Mind Squads | 4–20 | 分隊，不商量寫出同一個答案 · Match your squad without talking |
+| 🎓 冒牌專家 Phony Experts | 4–12 | 只有一人知道冷門詞的真正意思，其他人都在吹牛 · Only one player knows what the rare term really means |
 
 ### 🧰 工具 Tools
 
