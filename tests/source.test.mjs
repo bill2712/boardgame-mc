@@ -30,6 +30,16 @@ test('Chinese text is standard written Chinese', () => {
   }
 });
 
+test('the Simplified Chinese map knows every Chinese character the app uses', () => {
+  const known = new Set(readFileSync('tests/t2s-chars.txt', 'utf8'));
+  const missing = new Set();
+  for (const f of files) {
+    if (f.endsWith('t2s-map.js')) continue;
+    for (const ch of readFileSync(f, 'utf8')) if (/[\u3400-\u9fff]/.test(ch) && !known.has(ch)) missing.add(ch);
+  }
+  assert.equal([...missing].join(''), '', 'run: npm i --no-save opencc-js && node scripts/gen-t2s.mjs');
+});
+
 test('players are never "he" or "she"', () => {
   // 他／她 for a player assumes a gender: use 對方, the role name or rephrase. Allowed: 其他, 他們, 他人,
   // the guitar (結他／吉他) and the two named legends Mordred and Oberon, whose card text says 他.

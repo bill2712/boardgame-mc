@@ -146,8 +146,8 @@ test('phony experts: a real expert or judge who leaves does not stop the game', 
   }
 });
 
-test('phony experts: at least 50 terms, each different, with a full explanation that fits a phone', () => {
-  assert.ok(TOPICS.length >= 50);
+test('phony experts: at least 250 terms, each different, with a full explanation that fits a phone', () => {
+  assert.ok(TOPICS.length >= 250);
   assert.equal(new Set(TOPICS.map((x) => x.t[0])).size, TOPICS.length);
   assert.equal(new Set(TOPICS.map((x) => x.t[1])).size, TOPICS.length);
   for (const { t, d } of TOPICS) {
