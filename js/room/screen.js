@@ -505,6 +505,13 @@ export class RoomScreen {
       let picked = [];
       const cells = new Map();
       const confirmBtn = p.confirm ? h('button', { class: 'btn big primary', disabled: true, onclick: () => submit() }, L(p.confirm)) : null;
+      // Several to pick (a team of 5 out of 10): the button counts them.
+      const count = () => {
+        const g0 = p.items.find((x) => x.id === picked[0])?.group;
+        const rule = g0 ? p.rules.find((r) => r.group === g0) : p.rules.length === 1 ? p.rules[0] : null;
+        if (confirmBtn) confirmBtn.textContent = rule?.count > 1 ? `${L(p.confirm)} ${picked.length}/${rule.count}` : L(p.confirm);
+      };
+      count();
       const lock = () => { for (const c of cells.values()) c.disabled = true; if (confirmBtn) confirmBtn.disabled = true; if (noneBtn) noneBtn.disabled = true; };
       const submit = () => { if (!checkPick(p, picked)) return; lock(); send(p.id, { picked }); };
       const noneBtn = p.none ? h('button', { class: 'btn', onclick: () => { picked = []; lock(); send(p.id, { picked: [] }); } }, L(p.none)) : null;
@@ -519,6 +526,7 @@ export class RoomScreen {
           if (picked.length < rule.count) picked.push(it.id);
         }
         for (const [id, c] of cells) c.classList.toggle('sel', picked.includes(id));
+        count();
         const ok = !!checkPick(p, picked) && picked.length > 0;
         if (confirmBtn) confirmBtn.disabled = !ok;
         else if (ok) setTimeout(submit, 250); // no confirm step: act as soon as the pick is complete
@@ -527,10 +535,12 @@ export class RoomScreen {
       return h('div', { class: cls }, head(p.title), ...text(p.text),
         groups.map((gid) => {
           const items = p.items.filter((i) => i.group === gid);
+          // Players stand in the same order as in the name strip (seats are dealt anew every game).
+          if (gid === 'p') { const at = (i) => v.players.findIndex((x) => `p${x.seat}` === i.id); items.sort((a, b) => at(a) - at(b)); }
           const cols = p.cols?.[gid] || (gid === 'c' ? 3 : null);
-          return h('div', { class: `grid ${cols === 3 ? 'three' : ''} ${p.layout === 'words' ? 'words' : ''}`, style: cols && cols !== 3 ? { gridTemplateColumns: `repeat(${cols}, 1fr)` } : null }, items.map((it) => {
+          return h('div', { class: `grid ${cols === 3 ? 'three' : ''} ${p.layout === 'words' ? 'words' : ''} ${gid === 'p' ? 'names' : ''}`, style: cols && cols !== 3 ? { gridTemplateColumns: `repeat(${cols}, 1fr)` } : null }, items.map((it) => {
             const c = h('button', { class: `cell ${gid === 'c' ? 'center-card' : ''} ${it.tone ? `tone-${it.tone}` : ''}`, disabled: !!it.disabled, onclick: () => toggleItem(it) },
-              gid === 'p' ? [h('span', { class: `cell-main small-name ${nameWidth(it.label) > 6 ? 'long' : ''}` }, it.label), h('span', { class: 'cell-name' }, `#${it.sub}`)]
+              gid === 'p' ? [h('span', { class: `cell-main small-name ${nameWidth(it.label) > 6 ? 'long' : ''}` }, it.label)]
                 : [h('span', { class: 'cell-main' }, L(it.label)), it.sub ? h('span', { class: 'cell-sub' }, L(it.sub)) : null]);
             cells.set(it.id, c);
             return c;

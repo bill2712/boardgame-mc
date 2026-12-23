@@ -826,6 +826,8 @@ body.night .room-main .caption-card { background: rgba(10, 11, 30, .72); }
 .tone-red small, .tone-blue small, .tone-black small { color: #fff; opacity: .92; }
 .cell.tone-red, .cell.tone-blue, .cell.tone-black, .cell.tone-neutral { opacity: .9; }
 .grid.words { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); }
+/* names only: low cells, so ten players and the confirm button fit on one small phone */
+.grid.names .cell { aspect-ratio: auto; min-height: 58px; padding: 6px 2px; }
 .grid.words .cell { aspect-ratio: auto; min-height: 52px; padding: 6px 2px; }
 .grid.words .cell-main { font-size: 14px; font-weight: 800; overflow-wrap: anywhere; line-height: 1.15; }
 .bk-track { display: flex; flex-direction: column; gap: 4px; }

@@ -175,6 +175,7 @@ async function questGame(g, setup, avalon) {
   g.spotlight(null);
   g.setResult(winner);
   teamOutcomes(g, (s) => AV[role[s]].team, winner);
+  lastVote = [];
   board();
   const why2 = { rejects: tx('（連續五次否決）', ' (five rejections in a row)'), assassin: tx('（刺中梅林）', ' (Merlin was assassinated)'), quests: tx('（三個任務失敗）', ' (three missions failed)') }[why] || tx('', '');
   g.reveal({
@@ -402,6 +403,7 @@ export const secretHitler = engine({
     }
     if (!winner) winner = lib >= fas ? 'good' : 'evil';
     g.spotlight(null);
+    lastVote = [];
     board();
     g.setResult(winner);
     teamOutcomes(g, party, winner);
