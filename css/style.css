@@ -864,9 +864,9 @@ body.night .room-main .caption-card { background: rgba(10, 11, 30, .72); }
 .dial-zone.z3 { background: rgba(255,255,255,.45); }
 .dial-zone.z4 { background: rgba(255,255,255,.85); }
 .dial-pin { position: absolute; bottom: -4px; width: 3px; margin-left: -1.5px; background: #1d1d1f; border-radius: 2px; }
-.dial-pin i { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 900; background: #1d1d1f; color: #fff; border: 1.5px solid #fff; }
-.dial-pin.me { background: var(--gold); width: 5px; margin-left: -2.5px; z-index: 1; }
-.dial-pin.me i { background: var(--gold); color: #222; }
+.dial-pin i { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 900; background: #1d1d1f; color: #fff; border: 1.5px solid #fff; z-index: 1; }
+.dial-pin.me { background: var(--gold); width: 5px; margin-left: -2.5px; }
+.dial-pin.me i { background: var(--gold); color: #222; z-index: 2; }
 .dial .bl-row { padding: 5px 10px; }
 .dial-ends { display: flex; justify-content: space-between; gap: 8px; font-weight: 800; font-size: 14px; }
 .slider-box { display: flex; flex-direction: column; gap: 8px; }

@@ -75,16 +75,17 @@ export function renderBoard(b, ctx) {
 function renderDial(b, me) {
   const pct = (v) => `${Math.max(0, Math.min(100, v))}%`;
   const guesses = b.guesses || [];
-  // Markers that would touch go one row higher.
+  // Markers that would touch (26 px, as a share of the bar) go one row higher.
+  const touch = 2600 / Math.max(260, window.innerWidth - 60);
   const rows = [];
   const row = new Map([...guesses].sort((x, y) => x.value - y.value).map((g) => {
-    let r = rows.findIndex((last) => g.value - last >= 9);
+    let r = rows.findIndex((last) => g.value - last >= touch);
     if (r < 0) r = rows.push(0) - 1;
     rows[r] = g.value;
     return [g, r];
   }));
   return h('div', { class: 'dial' },
-    b.clue ? h('div', { class: 'dial-clue' }, '“', txt(b.clue), '”') : null,
+    b.clue && !guesses.length ? h('div', { class: 'dial-clue' }, '“', txt(b.clue), '”') : null,
     h('div', { class: 'dial-bar', style: rows.length ? { marginTop: `${rows.length * 22 + 6}px` } : null },
       b.target != null ? h('div', { class: 'dial-zones' },
         h('span', { class: 'dial-zone z2', style: { left: `${b.target - 13}%`, width: '26%' } }),
