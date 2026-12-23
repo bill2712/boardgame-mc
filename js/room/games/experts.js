@@ -150,7 +150,9 @@ export const phonyExperts = engine({
         { kind: 'text', emoji: '🎓', title: tx('真專家是', 'The real expert was'), big: tx(g.name(real), g.name(real)), sub: verdict },
         { kind: 'text', emoji: '📖', title: tx('真正的意思', 'What it really means'), big: T(topic.t), small: true, sub: T(topic.d) },
       ]);
-      await g.say(tx(`真專家是 ${g.name(real)}！${verdict.zh.slice(3)}「${topic.t[0]}」真正的意思是：${topic.d[0]}`, `The real expert was ${g.name(real)}! ${verdict.en.slice(3)} "${topic.t[1]}" really means: ${topic.d[1]}`));
+      // Two short lines instead of a long one; the emoji is not read out.
+      await g.say(tx(`真專家是 ${g.name(real)}！${verdict.zh.slice(3)}`, `The real expert was ${g.name(real)}! ${verdict.en.slice(3)}`));
+      await g.say(tx(`「${topic.t[0]}」真正的意思是：${topic.d[0]}`, `"${topic.t[1]}" really means: ${topic.d[1]}`));
     }, { pause: 15 });
   },
 });
