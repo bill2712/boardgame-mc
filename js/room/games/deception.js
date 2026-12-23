@@ -128,7 +128,7 @@ export const deception = engine({
       marks.set(t, a.get(fs) ?? Math.floor(random() * 6));
       showAll();
     };
-    g.phase(tx('法醫給線索', 'The Forensic Scientist hints'));
+    g.phase(tx('法醫給線索', 'Forensic hints'));
     showAll();
     for (const [i, t] of tiles.entries()) await fsMark(t, i === 0 ? tx('天亮了。法醫請在手機為每張場景卡放子彈。', 'Morning. Forensic Scientist, place a bullet on each scene tile.') : null);
 
