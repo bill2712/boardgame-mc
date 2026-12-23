@@ -3,10 +3,10 @@
 
 import { tx } from '../util.js';
 
-function roomOnly({ id, emoji, name, tagline, min = 2, def = 8, time = '15+', rules }) {
+function roomOnly({ id, emoji, name, tagline, min = 2, max = 20, def = 8, time = '15+', rules }) {
   return {
     id, emoji, name, tagline, roomOnly: true,
-    players: { min, max: 20, default: def },
+    players: { min, max, default: def },
     time,
     rules,
     roles: [],
@@ -154,6 +154,13 @@ export const ROOM_ONLY_GAMES = [
     rules: {
       zh: ['手機把大家分成約 3 人一隊（9 人就是 3 隊）。', '每題有一個題目，例如「火鍋必點的配料」。不可以商量，每人在手機寫一個答案。', '全隊寫一樣得 3 分；只有部分隊友一樣（最少兩人）得 1 分。', '如果沒有其他隊伍也靠同一個答案得分，再加 1 分。', '分數是每人自己的，每 3 題就換一次隊友。', ENDLESS.zh],
       en: ['The phone splits everyone into squads of about 3 (9 players make 3 squads).', 'Each question gives a prompt, such as "A must-have hot pot ingredient". Without talking, everyone writes an answer.', 'If the whole squad matches, each member scores 3; if only some match (at least two), 1.', 'If no other squad scored with the same answer, add 1 more.', 'Points are personal, and squads change every 3 questions.', ENDLESS.en],
+    },
+  }),
+  roomOnly({
+    id: 'phony-experts', emoji: '🎓', min: 4, max: 12, def: 9, time: '20+', name: tx('冒牌專家', 'Phony Experts'), tagline: tx('人人都說自己知道這個冷門詞的意思，但只有一位說真話', 'Everyone claims to know the rare term, but only one is telling the truth'),
+    rules: {
+      zh: ['每題有一位評審（輪流擔任），其他人都是專家。大家會看到一個很少人知道的詞，例如「和尚跳海」。', '只有一位真專家會在自己的手機看到真正的意思，其他都是冒牌專家，要自己編一個可信的解釋。', '如果評審本來就知道這個詞，可以換一個。', '專家逐一解釋，評審可以追問，然後在手機選出誰是真專家。', '選對：評審和真專家各得 2 分。選錯：被選中的冒牌專家得 3 分。', '最後手機會公開並讀出真正的意思。內置 50 個題目，有香港舊事、美食，也有世界各地的趣聞。', ENDLESS.zh],
+      en: ['Each round has a judge (everyone takes turns) and the rest are experts. A term few people know appears, such as "Monk Jumps into the Sea".', 'Only the real expert sees the true meaning on their phone. The others are phony experts who must make up a believable explanation.', 'If the judge already knows the term, they can change it.', 'The experts explain one by one, the judge may question them, then chooses the real expert on their phone.', 'Right: the judge and the real expert score 2 each. Wrong: the phony expert who was chosen scores 3.', 'Then the true meaning is shown and read aloud. There are 50 built-in terms: old Hong Kong, food and curious things from around the world.', ENDLESS.en],
     },
   }),
 ];

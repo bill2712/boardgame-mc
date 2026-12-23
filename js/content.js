@@ -467,6 +467,19 @@ export const CONTENT = {
       q('寫法不同算一樣嗎？', 'Do different spellings count as the same?', '大小寫、空格、標點和常見的繁簡寫法不影響。但是「牛肉」和「肥牛」算不同答案。', 'Case, spaces, punctuation and common traditional/simplified forms are ignored, but "beef" and "sliced beef" are different answers.'),
     ],
   },
+  'phony-experts': {
+    category: 'party', colors: ['#1d976c', '#2b5876'], best: '5–10',
+    aka: ['冒牌專家', '吹牛遊戲', '真假解釋', '解釋冷門詞語', 'Phony experts', 'Bluffing definition game', 'Fake definition party game'],
+    tips: {
+      zh: ['冒牌專家：加入地名、年份或小故事，解釋會更可信。', '真專家：不要一字不漏地照讀，用自己的話說，否則評審不相信你。', '評審：追問細節，例如「為甚麼叫這個名字？」，看看誰要想很久。'],
+      en: ['Phony experts: a place, a year or a little story makes it believable.', 'Real expert: do not read it out word for word. Use your own words or the judge will not believe you.', 'Judge: ask for details, such as "Why is it called that?", and see who has to think.'],
+    },
+    faq: [
+      q('題目的解釋是真的嗎？', 'Are the explanations true?', '是。50 個題目都是為本 App 撰寫的真實冷知識，每題完結時會公開真正的意思。', 'Yes. All 50 terms are real, written for this app, and the true meaning is shown after every round.'),
+      q('如果真專家以外的人也知道答案怎麼辦？', 'What if someone else knows the answer too?', '冒牌專家知道答案也沒關係，可以說真的，也可以說假的，目標都是令評審選自己。如果評審知道，可以在開始時換一個詞，每題最多換 3 次。', 'A phony expert who knows it may tell the truth or a lie: the aim is still to be chosen. If the judge knows it, they can change the term at the start, up to 3 times per round.'),
+      q('手機螢幕熄了怎麼辦？', 'What if a phone locks?', '不影響遊戲。打開手機後，自己的卡片仍然在畫面上，隨時可以再看。', 'The game goes on. When you unlock it, your card is still there and you can look at it again at any time.'),
+    ],
+  },
 };
 
 // Strategy tips per role, shown in the guide pages ("Role strategy").

@@ -434,8 +434,8 @@ export class RoomScreen {
       const card = v.priv.card;
       if (p.done) return h('div', { class: cls }, h('div', { class: 'panel-text' }, L(p.text)), this.holdCard(card));
       return h('div', { class: cls },
-        h('div', { class: 'panel-title' }, '🪪 ', T('你的身份', 'Your role')),
-        h('div', { class: 'panel-text' }, T('用手遮住螢幕，按一下下面的卡查看。記住之後按「我記住了」。', 'Shield the screen and tap the card to look. Then tap the button below.')),
+        p.title ? head(p.title) : h('div', { class: 'panel-title' }, '🪪 ', T('你的身份', 'Your role')),
+        h('div', { class: 'panel-text' }, p.text ? L(p.text) : T('用手遮住螢幕，按一下下面的卡查看。記住之後按「我記住了」。', 'Shield the screen and tap the card to look. Then tap the button below.')),
         this.holdCard(card),
         h('button', { class: 'btn big primary', onclick: (e) => { e.currentTarget.disabled = true; send(p.id); } }, L(p.button)));
     }
@@ -444,7 +444,8 @@ export class RoomScreen {
         h('div', { class: 'btn-col' }, p.buttons.map((b) => h('button', {
           class: `btn big ${b.style || ''}`,
           onclick: (e) => { e.currentTarget.closest('.btn-col').querySelectorAll('button').forEach((x) => { x.disabled = true; }); send(p.id, { choice: b.id }); },
-        }, L(b.label)))));
+        }, L(b.label)))),
+        p.card ? this.holdCard(v.priv.card) : null); // the speaker can look at their card again
     }
     const extra = renderExtraPanel(p, { send, hostNow: () => this.hostNow(), canvas: this.canvas, cls, head, text, kit });
     if (extra) return extra;
@@ -501,6 +502,8 @@ export class RoomScreen {
     let downAt = 0;
     let timer = null;
     let wasOpen = false;
+    // A tap shows it for a few seconds, longer when there is more to read.
+    const readTime = () => Math.min(20000, Math.max(6000, nameWidth(slot.textContent) * 90));
     const show = () => { if (!open) slot.replaceChildren(renderRoleCard(card)); open = true; hint.textContent = T('🙈 再按一下收起', '🙈 Tap again to hide'); };
     const hide = () => { clearTimeout(timer); open = false; slot.replaceChildren(back()); hint.textContent = T('👆 按一下卡片查看（只有你看到）', '👆 Tap the card to look (only you can see it)'); };
     hide();
@@ -510,14 +513,14 @@ export class RoomScreen {
       downAt = 0;
       if (held > 450 || wasOpen) { hide(); return; } // held down, or a tap on an open card
       clearTimeout(timer);
-      timer = setTimeout(hide, 6000); // a tap shows it for a few seconds
+      timer = setTimeout(hide, readTime());
     };
     return h('div', {
       class: 'hold hold-card', role: 'button', tabindex: 0, 'aria-label': T('按一下查看身份', 'Tap to see your role'),
       oncontextmenu: (e) => e.preventDefault(),
       onpointerdown: (e) => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ } wasOpen = open; downAt = Date.now(); show(); },
       onpointerup: up, onpointercancel: () => { downAt = 0; hide(); },
-      onkeydown: (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (open) hide(); else { show(); timer = setTimeout(hide, 6000); } } },
+      onkeydown: (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (open) hide(); else { show(); timer = setTimeout(hide, readTime()); } } },
     }, slot, hint);
   }
 
