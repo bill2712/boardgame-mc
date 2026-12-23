@@ -323,7 +323,7 @@ body.night .sun { opacity: 0; transform: translateY(120px); }
 
 .play { min-height: 100dvh; display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; padding: 0 16px; }
 .play-top { display: flex; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top) + 12px) 0 10px; }
-.play-title { flex: 1; min-width: 0; text-align: center; }
+.play-title { flex: 1; min-width: 0; text-align: center; overflow-wrap: anywhere; }
 .play-game { font-size: 13px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phase { font-weight: 800; font-size: 19px; letter-spacing: -.01em; }
 .phase.pop { animation: pop .45s ease; }
@@ -341,7 +341,7 @@ body.night .sun { opacity: 0; transform: translateY(120px); }
 .board { margin-bottom: 6px; }
 .play-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 18px 4px; gap: 20px; min-height: 190px; }
 .caption-card { padding: 4px 6px; border-radius: 24px; }
-.caption { font-size: clamp(23px, 5.8vw, 34px); font-weight: 800; line-height: 1.4; max-width: 660px; letter-spacing: -.01em; }
+.caption { overflow-wrap: anywhere; font-size: clamp(23px, 5.8vw, 34px); font-weight: 800; line-height: 1.4; max-width: 660px; letter-spacing: -.01em; }
 .caption.pop { animation: pop .45s cubic-bezier(.2, .8, .2, 1); }
 @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.98); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 .voice-banner { margin: 4px 0 6px; padding: 10px 12px; border-radius: 16px; background: var(--neutral-soft); color: var(--text); border: 1px solid color-mix(in srgb, var(--neutral) 50%, transparent); display: flex; flex-direction: column; gap: 8px; text-shadow: none; }
@@ -863,9 +863,11 @@ body.night .room-main .caption-card { background: rgba(10, 11, 30, .72); }
 .dial-zone { position: absolute; top: 0; bottom: 0; background: rgba(255,255,255,.25); }
 .dial-zone.z3 { background: rgba(255,255,255,.45); }
 .dial-zone.z4 { background: rgba(255,255,255,.85); }
-.dial-pin { position: absolute; top: -8px; bottom: -8px; width: 4px; margin-left: -2px; background: #1d1d1f; border-radius: 2px; }
-.dial-pin i { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10px; font-weight: 800; white-space: nowrap; color: var(--text); }
-.dial-pin.me { background: var(--gold); width: 6px; }
+.dial-pin { position: absolute; bottom: -4px; width: 3px; margin-left: -1.5px; background: #1d1d1f; border-radius: 2px; }
+.dial-pin i { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 900; background: #1d1d1f; color: #fff; border: 1.5px solid #fff; }
+.dial-pin.me { background: var(--gold); width: 5px; margin-left: -2.5px; z-index: 1; }
+.dial-pin.me i { background: var(--gold); color: #222; }
+.dial .bl-row { padding: 5px 10px; }
 .dial-ends { display: flex; justify-content: space-between; gap: 8px; font-weight: 800; font-size: 14px; }
 .slider-box { display: flex; flex-direction: column; gap: 8px; }
 .slider { width: 100%; height: 44px; accent-color: var(--accent); }

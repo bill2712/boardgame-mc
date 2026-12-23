@@ -246,6 +246,7 @@ test('avalon: who voted what stays on the board after the vote', async () => {
   let kept = 0;
   await play('avalon', 10, { seed: 5, respond: (g, s, p) => {
     if (p.id === 'm' && [].concat(g.pub.board)[0]?.sub?.some((x) => x.zh?.startsWith('上次投票'))) kept++;
+    if (p.kind === 'buttons' && p.title?.zh?.includes('同意這支隊伍')) { g.action(s, p.id, { choice: s <= 7 ? 'yes' : 'no' }); return true; } // a mission always starts
     return false;
   } });
   assert.ok(kept > 0);
@@ -269,4 +270,45 @@ test('truth or dare: a player who left is never picked', async () => {
   } });
   assert.ok(picked.length > 5);
   assert.ok(!picked.includes(4), picked.join());
+});
+
+test('estimation: a year is written without a comma, other big numbers with one', async () => {
+  const seen = { year: 0, big: 0 };
+  const zh = (x) => (typeof x === 'string' ? x : x?.zh);
+  let watched = false;
+  await play('estimate', 3, { seed: 7, respond: (g) => {
+    if (!watched) {
+      watched = true;
+      const board = g.board.bind(g);
+      g.board = (b) => {
+        if (Array.isArray(b) && b[1]?.kind === 'list') {
+          if (/哪一年/.test(zh(b[0].title))) { assert.match(zh(b[0].big), /^\d+$/); seen.year++; } else if (/\d,\d/.test(zh(b[0].big))) seen.big++;
+        }
+        return board(b);
+      };
+    }
+    if ((g.pub.round || 0) >= 40) g.finish();
+    return false;
+  } });
+  assert.ok(seen.year > 0 && seen.big > 0, JSON.stringify(seen));
+});
+
+test('wavelength: the reveal lists every guess, closest first, with its points', async () => {
+  let checked = 0;
+  let k = 0;
+  const { g } = await play('wavelength', 10, { seed: 8, respond: (g, s, p) => {
+    if (p.id === 'clue') { if ((g.pub.round || 0) >= 3) g.finish(); return false; }
+    if (p.id !== 'guess') return false;
+    g.action(s, 'guess', { value: (k++ * 17) % 101 });
+    return true;
+  } });
+  const b = [].concat(g.pub.board).find((x) => x.kind === 'dial');
+  if (b?.guesses) {
+    const off = b.guesses.map((x) => Math.abs(x.value - b.target));
+    assert.deepEqual(off, [...off].sort((a, c) => a - c));
+    assert.equal(b.guesses.length, 9);
+    assert.ok(b.guesses.every((x) => x.name === NAMES[x.seat - 1] && Number.isInteger(x.pts)));
+    checked++;
+  }
+  assert.ok(checked > 0);
 });

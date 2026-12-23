@@ -357,8 +357,9 @@ export const wavelength = engine({
       for (const [s, v] of guesses) { const p = wavelengthScore(target, v); sum += p; g.addPoints(s, p); }
       const avg = guesses.size ? Math.round(sum / guesses.size) : 0;
       g.addPoints(psychic, avg);
-      g.board({ kind: 'dial', title: tx(`「${clue}」的答案`, `"${clue}": the answer`), left, right, clue, target, guesses: [...guesses].map(([s, v]) => ({ name: g.name(s), value: v })) });
-      const best = [...guesses].sort((a, b) => Math.abs(a[1] - target) - Math.abs(b[1] - target))[0];
+      const near = [...guesses].sort((a, b) => Math.abs(a[1] - target) - Math.abs(b[1] - target)); // closest first
+      g.board({ kind: 'dial', title: tx(`「${clue}」的答案`, `"${clue}": the answer`), left, right, clue, target, guesses: near.map(([s, v]) => ({ seat: s, name: g.name(s), value: v, pts: wavelengthScore(target, v) })) });
+      const best = near[0];
       await g.say(best ? tx(`最接近的是 ${g.name(best[0])}！通靈者得 ${avg} 分。`, `Closest: ${g.name(best[0])}! The Psychic gets ${avg}.`) : tx('沒有人作答。', 'Nobody guessed.'));
       g.spotlight(null);
       if (!(await nextRound(g, 8))) break;

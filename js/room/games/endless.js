@@ -158,7 +158,7 @@ export const drawGuess = engine({
       const choices = [words(), words(), words()];
       const cp = { ...pickPanel({ id: 'w', title: tx('🎨 選一個詞來畫', '🎨 Pick a word to draw'), items: choices.map((w, i) => ({ id: `w${i}`, label: wordText(w, mode), group: 'w' })), rules: [{ group: 'w', count: 1 }] }), layout: 'words', cols: { w: 1 } };
       g.board({ kind: 'text', emoji: '🎨', big: g.name(artist), sub: tx('正在選詞……', 'is choosing a word…') });
-      const a = await collect(g, { seats: [artist], action: 'w', sec: 15, panel: () => cp, say: tx(`輪到 ${g.name(artist)} 畫畫，請選一個詞。`, `${g.name(artist)}, pick a word to draw.`), validate: (s, d) => (checkPick(cp, d.picked) ? Number(d.picked[0].slice(1)) : null) });
+      const a = await collect(g, { seats: [artist], action: 'w', sec: 15, panel: () => cp, label: tx('選詞中', 'Choosing'), say: tx(`輪到 ${g.name(artist)} 畫畫，請選一個詞。`, `${g.name(artist)}, pick a word to draw.`), validate: (s, d) => (checkPick(cp, d.picked) ? Number(d.picked[0].slice(1)) : null) });
       const word = choices[a.get(artist) ?? 0];
       let strokes = [];
       let gen = 1;

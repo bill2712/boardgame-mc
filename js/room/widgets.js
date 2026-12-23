@@ -53,7 +53,7 @@ export function renderBoard(b, ctx) {
       return wrap(h('div', { class: 'bd-dice' }, b.dice.map((d) => h('span', { class: `die ${b.wild && d === 1 ? 'wild' : ''}` }, DIE[d]))),
         ...lines(b.sub).map((x) => h('div', { class: 'bt-sub' }, txt(x))));
     case 'dial':
-      return wrap(renderDial(b));
+      return wrap(renderDial(b, ctx.players?.find((p) => p.me)?.seat));
     case 'canvas':
       return wrap(ctx.canvas.mount(b), b.word ? h('div', { class: 'bt-sub' }, txt(b.word)) : null);
     case 'scores': {
@@ -68,17 +68,32 @@ export function renderBoard(b, ctx) {
   }
 }
 
-function renderDial(b) {
+/**
+ * The spectrum, and after the reveal everybody's guess: numbered markers on the bar and the names in a list
+ * below. With ten players names on the bar itself would lie on top of each other.
+ */
+function renderDial(b, me) {
   const pct = (v) => `${Math.max(0, Math.min(100, v))}%`;
+  const guesses = b.guesses || [];
+  // Markers that would touch go one row higher.
+  const rows = [];
+  const row = new Map([...guesses].sort((x, y) => x.value - y.value).map((g) => {
+    let r = rows.findIndex((last) => g.value - last >= 9);
+    if (r < 0) r = rows.push(0) - 1;
+    rows[r] = g.value;
+    return [g, r];
+  }));
   return h('div', { class: 'dial' },
     b.clue ? h('div', { class: 'dial-clue' }, '“', txt(b.clue), '”') : null,
-    h('div', { class: 'dial-bar' },
+    h('div', { class: 'dial-bar', style: rows.length ? { marginTop: `${rows.length * 22 + 6}px` } : null },
       b.target != null ? h('div', { class: 'dial-zones' },
         h('span', { class: 'dial-zone z2', style: { left: `${b.target - 13}%`, width: '26%' } }),
         h('span', { class: 'dial-zone z3', style: { left: `${b.target - 8}%`, width: '16%' } }),
         h('span', { class: 'dial-zone z4', style: { left: `${b.target - 3}%`, width: '6%' } })) : null,
-      (b.guesses || []).map((g) => h('span', { class: `dial-pin ${g.me ? 'me' : ''}`, style: { left: pct(g.value) }, title: g.name }, h('i', {}, g.name)))),
-    h('div', { class: 'dial-ends' }, h('span', {}, '⬅ ', txt(b.left)), h('span', {}, txt(b.right), ' ➡')));
+      guesses.map((g, i) => h('span', { class: `dial-pin ${g.seat === me ? 'me' : ''}`, style: { left: pct(g.value), top: `${-6 - row.get(g) * 22}px` }, title: g.name }, h('i', {}, String(i + 1))))),
+    h('div', { class: 'dial-ends' }, h('span', {}, '⬅ ', txt(b.left)), h('span', {}, txt(b.right), ' ➡')),
+    guesses.length ? h('div', { class: 'bl-rows ranks' }, guesses.map((g, i) => h('div', { class: `bl-row ${g.seat === me ? 'tone-me' : ''}` },
+      h('i', { class: 'rank' }, String(i + 1)), h('b', {}, g.name), h('span', { class: 'pts' }, `+${g.pts}`)))) : null);
 }
 
 // ---------- the shared drawing ----------

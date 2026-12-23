@@ -92,7 +92,8 @@ export async function lookAtCards(g, text, seats = g.range()) {
  * panel(seat) builds the question; validate(seat, data) returns the answer, or null to ignore the tap.
  * Ends when everyone answered, the time is up or the host skips. Returns Map seat → answer.
  */
-export async function collect(g, { seats = g.alive(), panel, action, sec = null, say = null, label = tx('已回答', 'Answered'),
+export async function collect(g, { seats = g.alive(), panel, action, sec = null, say = null,
+  label = seats.length === 1 ? tx('進行中', 'In progress') : tx('已回答', 'Answered'), // one person's turn: nobody has answered yet
   validate = (s, d) => d, done = () => infoPanel(tx('✅ 已提交', '✅ Sent'), tx('等待其他玩家…', 'Waiting for the others…'), 'done'), idle = null, timerLabel = null, keep = false }) {
   const answers = new Map();
   g.panels((s) => (seats.includes(s) ? panel(s) : idle ? idle(s) : null));
