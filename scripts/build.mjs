@@ -4,7 +4,7 @@
 //   guides/<id>/, zh-hans/guides/<id>/, en/guides/<id>/ (articles)
 //   sitemap.xml, robots.txt, 404.html
 // Run: node scripts/build.mjs   (no dependencies)
-import { writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { GAMES, makeSetup } from '../js/games/index.js';
 import { CATEGORIES, ROLE_TIPS } from '../js/content.js';
@@ -41,6 +41,44 @@ const clip = (s, max) => {
   return (at > max * 0.4 ? cut.slice(0, at + 1) : `${cut.replace(/\s+\S*$/, '')}…`).trim();
 };
 
+// Every module of the app, so a phone fetches them all at once instead of one import after another.
+const MODULES = [...readFileSync(join(ROOT, 'sw.js'), 'utf8').matchAll(/'(js\/[^']+\.js)'/g)].map((m) => m[1]).filter((f) => f !== 'js/app.js' && !f.includes('/vendor/'));
+
+/**
+ * Start-up check, in the page itself because it has to work when the app's files do not arrive.
+ * Someone who scanned a room's QR code sees "Loading" instead of the home page; if a file fails, the
+ * page tries again twice by itself; after that, or when it takes very long, it says so with a button.
+ */
+function bootScript(lang) {
+  const say = { load: T(lang, '正在載入…', 'Loading…'), slow: T(lang, '網絡比較慢，仍在載入…', 'Slow connection, still loading…'), fail: T(lang, '載入失敗，請檢查網絡。', 'Could not load. Check your connection.'), again: T(lang, '重新載入', 'Reload') };
+  return `<script>
+(function () {
+  var S = ${JSON.stringify(say)}, root = document.documentElement, done = false, box = null, wait = null;
+  function tries(n) { try { if (n === undefined) return +sessionStorage.getItem('bgmc-boot') || 0; sessionStorage.setItem('bgmc-boot', n); } catch (e) { return 9; } }
+  function el(tag, cls, text) { var x = document.createElement(tag); x.className = cls; if (text) x.textContent = text; return x; }
+  function bar(text) {
+    if (done) return;
+    if (box) box.remove();
+    box = el('div', 'boot-bar'); box.setAttribute('role', 'alert'); box.appendChild(el('span', '', text));
+    var b = el('button', 'btn small primary', S.again); b.onclick = function () { location.reload(); }; box.appendChild(b);
+    document.body.appendChild(box);
+  }
+  window.bgmcReady = function () { done = true; tries(0); root.classList.remove('booting'); if (box) box.remove(); if (wait) wait.remove(); };
+  window.bgmcFailed = function () {
+    if (done) return;
+    var n = tries();
+    if (n < 2) { tries(n + 1); setTimeout(function () { if (!done) location.reload(); }, 700 * (n + 1)); } else { if (wait) wait.remove(); bar(S.fail); }
+  };
+  window.addEventListener('error', function (e) { if (!done && e.message) window.bgmcFailed(); }); // files of two versions mixed up
+  if (/^#\\/(join|host|tv|demo|room|game|stats)/.test(location.hash)) {
+    root.classList.add('booting');
+    wait = el('div', 'boot-wait'); wait.appendChild(el('div', 'spinner')); wait.appendChild(el('p', '', S.load)); document.body.appendChild(wait);
+  }
+  setTimeout(function () { bar(S.slow); }, 9000);
+})();
+</script>`;
+}
+
 function head({ lang, title, desc, path, image, alternates, jsonld, base }) {
   const L = LANGS.find((l) => l.id === lang);
   return `<meta charset="utf-8">
@@ -71,7 +109,7 @@ ${alternates.map((a) => `  <link rel="alternate" hreflang="${a.hreflang}" href="
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="css/style.css?v=${VERSION}">
 ${jsonld.map((j) => `  <script type="application/ld+json">${JSON.stringify(j)}</script>`).join('\n')}`;
 }
@@ -135,12 +173,14 @@ function homePage(lang) {
 <html lang="${L.html}"${lang === 'zh' ? '' : ` data-lang="${lang}"`}>
 <head>
   ${head({ lang, title, desc, path, image: 'og/home.jpg', alternates, jsonld, base })}
+${MODULES.map((f) => `  <link rel="modulepreload" href="${f}">`).join('\n')}
 </head>
 <body>
+  ${bootScript(lang)}
   <div id="app">
   ${prerender}
   </div>
-  <script type="module" src="js/app.js?v=${VERSION}"></script>
+  <script type="module" src="js/app.js?v=${VERSION}" onerror="bgmcFailed()"></script>
 </body>
 </html>
 `;

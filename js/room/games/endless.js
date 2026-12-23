@@ -324,7 +324,8 @@ export const truthDare = engine({
     let prev = null;
     await endlessLoop(g, async (round) => {
       g.phase(tx(`第 ${round} 回合`, `Round ${round}`));
-      const pool = seats.length > 1 ? seats.filter((s) => s !== prev) : seats;
+      const here = seats.filter((s) => !g.isGone(s));
+      const pool = here.length > 1 ? here.filter((s) => s !== prev) : here.length ? here : seats;
       for (let i = 0; i < 12; i++) { g.spotlight([pick(pool)]); await g.wait(0.1 + i * 0.02); }
       const who = pick(pool);
       prev = who;

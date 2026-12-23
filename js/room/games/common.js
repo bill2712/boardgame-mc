@@ -119,11 +119,13 @@ export async function collect(g, { seats = g.alive(), panel, action, sec = null,
 export async function discuss(g, sec, intro, { seats = g.alive(), title = tx('☀️ 討論時間', '☀️ Discussion') } = {}) {
   const ready = new Set();
   const label = tx('準備投票', 'Ready to vote');
+  const waiting = () => seats.filter((s) => !g.isGone(s)); // someone who left does not hold up the vote
+  const readyNow = () => waiting().filter((s) => ready.has(s)).length;
   const btn = () => buttonsPanel('readyVote', title,
     tx('大家討論完，所有人都按「準備投票」就會提早投票。', 'When everyone taps "Ready to vote", voting starts early.'),
     [{ id: 'yes', label: tx('🗳️ 準備投票', '🗳️ Ready to vote'), style: 'primary' }]);
   g.panels((s) => (seats.includes(s) ? btn() : null));
-  g.progress({ done: 0, total: seats.length, label });
+  g.progress({ done: 0, total: waiting().length, label });
   g.handle((seat, a) => {
     if (a !== 'readyVote' || !seats.includes(seat)) return;
     if (ready.has(seat)) {
@@ -135,10 +137,10 @@ export async function discuss(g, sec, intro, { seats = g.alive(), title = tx('�
         tx('等待其他玩家。想再討論可以取消。', 'Waiting for the others. Tap to cancel if you want more time.'),
         [{ id: 'no', label: tx('↩️ 取消', '↩️ Cancel') }]), tone: 'done' });
     }
-    g.progress({ done: ready.size, total: seats.length, label });
+    g.progress({ done: readyNow(), total: waiting().length, label });
   });
   await g.say(intro);
-  await g.timer(sec, { label: tx('討論', 'Discussion'), until: () => ready.size >= seats.length, warn: true, talk: true });
+  await g.timer(sec, { label: tx('討論', 'Discussion'), until: () => ready.size > 0 && readyNow() >= waiting().length, warn: true, talk: true });
   g.handle(null);
   g.progress(null);
   g.clearPanels();

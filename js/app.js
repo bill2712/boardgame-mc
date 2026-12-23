@@ -854,6 +854,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // ---------- boot ----------
 watchProblems();
 route();
+window.bgmcReady?.(); // the page's own start-up check (scripts/build.mjs) can stand down
 lookForUpdate();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

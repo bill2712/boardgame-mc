@@ -114,7 +114,7 @@ export class RoomScreen {
 
   netStatus(st, detail) {
     if (st !== this.net) note(`net ${st}${detail && !/^\d{4}$/.test(detail) ? ` ${detail}` : ''}`);
-    if (st === 'online') this.lostAt = 0;
+    if (st === 'online') { this.lostAt = 0; this.resync = !this.isHost; }
     else if (!this.isHost && !this.lostAt && this.net === 'online') this.lostAt = Date.now();
     this.net = st;
     this.netDetail = detail;
@@ -262,7 +262,7 @@ export class RoomScreen {
     const first = !this.sections.size;
 
     const parts = [
-      this.section('strip', [v.players.map((p) => [p.name, p.online, p.me, p.seat, p.off ? Math.min(99, p.off) : 0]), pub.out, pub.spotlight, pub.scores, pub.round, pub.gone, v.stage],
+      this.section('strip', [v.players.map((p) => [p.name, p.online, p.me, p.seat, !!p.off]), pub.out, pub.spotlight, pub.scores, pub.round, pub.gone, v.stage],
         () => h('div', { class: 'room-strip' },
           pub.round ? h('span', { class: 'rs round' }, T(`第 ${pub.round} 回合`, `Round ${pub.round}`)) : null,
           v.players.map((p, i) => {
@@ -274,7 +274,7 @@ export class RoomScreen {
               onclick: canTap ? () => this.seatMenu(i) : null,
               title: canTap ? T('按一下：跳過或移出這位玩家', 'Tap to skip or remove this player') : null,
             }, h('i', {}), gone ? '🚪 ' : pub.out?.includes(p.seat) ? '💀 ' : '', !p.online && !gone ? '📵 ' : '', p.name,
-            p.off && !gone ? h('small', { class: 'rs-off' }, ` ${p.off}s`) : null,
+            p.off && !gone ? h('small', { class: 'rs-off', 'data-i': i }) : null, // filled in below, so the name stays tappable
             pub.scores ? h('b', { class: 'rs-pts' }, String(pub.scores[p.seat] ?? 0)) : null);
           }))),
       this.section('resumed', [v.resumed, this.isHost], () => v.resumed && (this.isHost
@@ -308,8 +308,10 @@ export class RoomScreen {
       this.section('report', 1, () => this.reportLink()),
     ];
     if (first) this.body.replaceChildren(...parts);
+    for (const el of this.body.querySelectorAll('.rs-off')) el.textContent = ` ${Math.min(99, v.players[el.dataset.i]?.off || 0)}s`;
     this.paintTimer();
     const p = priv?.panel;
+    this.resend(v);
     const turnKey = isActionable(p) ? JSON.stringify([p.id, p.kind, p.title, p.text]) : null;
     if (turnKey && turnKey !== this.turnKey) { this.yourTurn(); this.answered = true; }
     this.turnKey = turnKey;
@@ -355,6 +357,56 @@ export class RoomScreen {
     ring.classList.toggle('big', big);
     ring.firstChild.textContent = text;
     label.textContent = waiting ? T('⏸ 等主持重新連線', '⏸ Waiting for the host') : tm.label ? L(tm.label) : '';
+  }
+
+  /** The question on this phone, and where in the game it was asked. */
+  askKey(v, p = v.priv?.panel) { return p ? JSON.stringify([v.gid, v.pub?.round, v.pub?.phase, p]) : null; }
+
+  /**
+   * Send an answer and remember it: on a shaky network it can get lost on the way, and the panel locks
+   * itself when it is tapped. resend() sends it again after a reconnect if the question is still open.
+   */
+  answer(p, a, data) {
+    const ok = this.send?.(a, data);
+    if (data?.stroke || data?.undo || data?.clear) return; // a drawing: the picture shows what arrived
+    const key = this.askKey(this.view, p);
+    const at = Date.now();
+    if (ok === false) {
+      if (this.unsent?.key !== key) this.unsent = { key, at, list: [] };
+      this.unsent.list.push([a, data]);
+      kit.toast(T('📡 連線中斷了，重新連線後會自動送出。', '📡 No connection. Your answer goes out as soon as it is back.'));
+      return;
+    }
+    if (p.again) return; // the panel stays open for more: sending twice would count twice
+    this.unsent = { key, at, list: [[a, data]] };
+    if (['reaction', 'draw'].includes(p.kind)) return; // one try only, or open all the time
+    // The host heard us but kept the question open (it did not take the answer): let the player try again.
+    setTimeout(() => {
+      if (this.unsent?.at !== at || this.askKey(this.view) !== key || this.net === 'offline') return;
+      if (this.client && this.client.lastHeard < at + 1000) return;
+      note('unlock');
+      this.unlockPanel();
+    }, 5000);
+  }
+
+  /** Paint the action panel afresh, with its buttons working again. */
+  unlockPanel() {
+    const s = this.sections.get('panel');
+    if (!s || s.el.contains(document.activeElement) && document.activeElement.matches('input:enabled, textarea:enabled')) return;
+    s.json = '';
+    this.show(this.view);
+  }
+
+  /** First view after a reconnect: if the question we answered is still there, the answer never arrived. */
+  resend(v) {
+    if (!this.resync) return;
+    this.resync = false;
+    const u = this.unsent;
+    this.unsent = null;
+    if (!u || this.askKey(v) !== u.key) return;
+    note('resend');
+    this.unlockPanel();
+    if (Date.now() - u.at < 60000) for (const [a, data] of u.list) this.send?.(a, data);
   }
 
   /** Wraps the action panel: an unanswered action gets a "Your turn" badge. */
@@ -421,7 +473,7 @@ export class RoomScreen {
       }
       return null;
     }
-    const send = (a, data) => { this.send?.(a, data); };
+    const send = (a, data) => this.answer(p, a, data);
     const head = (title) => h('div', { class: 'panel-title' }, L(title));
     const text = (t) => lines(t).map((x) => h('div', { class: 'panel-text' }, L(x)));
     const cls = `panel room-panel night-act ${p.tone === 'done' ? 'done' : ''}`;

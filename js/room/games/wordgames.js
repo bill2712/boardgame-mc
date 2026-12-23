@@ -80,15 +80,16 @@ export const spyfall = engine({
     const first = pick(seats);
     const ready = new Set();
     let guess = null; // { seat, ok }
-    const need = Math.floor(g.n / 2) + 1;
+    const need = () => Math.floor(g.alive().length / 2) + 1; // players who left do not count
+    const want = () => g.alive().filter((s) => ready.has(s)).length;
     const panelFor = (s) => {
       const btns = [{ id: 'vote', label: ready.has(s) ? tx('↩️ 取消投票要求', '↩️ Cancel vote request') : tx('🗳️ 我想投票', '🗳️ I want to vote'), style: ready.has(s) ? '' : 'primary' }];
       if (isSpy(s)) btns.push({ id: 'guess', label: tx('🎯 我知道地點！', '🎯 I know the place!'), style: 'danger' });
-      return buttonsPanel('q', tx('🗣️ 問答中', '🗣️ Questions'), tx(`過半數（${need} 人）按「我想投票」就會立即投票。`, `When a majority (${need}) want to vote, voting starts.`), btns);
+      return buttonsPanel('q', tx('🗣️ 問答中', '🗣️ Questions'), tx(`過半數（${need()} 人）按「我想投票」就會立即投票。`, `When a majority (${need()}) want to vote, voting starts.`), btns);
     };
     const guessPanel = () => ({ ...pickPanel({ id: 'loc', title: tx('🎯 地點是？', '🎯 Where are we?'), text: tx('猜錯就輸了。', 'A wrong guess loses the game.'), items: wordItems(places, mode), rules: [{ group: 'w', count: 1 }], confirm: tx('確定', 'Confirm'), none: tx('取消', 'Cancel') }), layout: 'words' });
     g.panels(panelFor);
-    g.progress({ done: 0, total: need, label: tx('想投票', 'Want to vote') });
+    g.progress({ done: 0, total: need(), label: tx('想投票', 'Want to vote') });
     g.handle((s, a, d) => {
       if (a === 'q' && d.choice === 'vote') { if (ready.has(s)) ready.delete(s); else ready.add(s); g.panel(s, panelFor(s)); }
       if (a === 'q' && d.choice === 'guess' && isSpy(s)) g.panel(s, guessPanel());
@@ -97,10 +98,10 @@ export const spyfall = engine({
         if (grp === 'none') g.panel(s, panelFor(s));
         else if (grp === 'w') guess = { seat: s, ok: places[Number(d.picked[0].slice(1))] === loc };
       }
-      g.progress({ done: ready.size, total: need, label: tx('想投票', 'Want to vote') });
+      g.progress({ done: want(), total: need(), label: tx('想投票', 'Want to vote') });
     });
     await g.say(tx(`由 ${g.name(first)} 開始，向任何一位玩家問一條問題。被問的人回答後，再問下一位。`, `${g.name(first)} starts by asking anyone a question. Whoever answers asks the next one.`));
-    await g.timer(setup.opts.minutes * 60, { label: tx('問答', 'Questions'), until: () => guess || ready.size >= need, warn: true });
+    await g.timer(setup.opts.minutes * 60, { label: tx('問答', 'Questions'), until: () => guess || want() >= need(), warn: true });
     g.handle(null);
     g.progress(null);
     g.clearPanels();

@@ -135,7 +135,7 @@ export const deception = engine({
     // ---------- three rounds of presentations, then badges ----------
     const badge = new Set(players);
     let solved = null;
-    for (let round = 1; round <= 3 && !solved; round++) {
+    for (let round = 1; round <= 3 && !solved && badge.size; round++) {
       g.setRound(round);
       if (round > 1) {
         g.phase(tx(`第 ${round} 輪：更換場景卡`, `Round ${round}: new scene tile`));
