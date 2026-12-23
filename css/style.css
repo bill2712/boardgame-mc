@@ -277,7 +277,7 @@ a { color: inherit; }
 .switch .knob { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); transition: transform .25s cubic-bezier(.3, 1.5, .5, 1); }
 .switch.on { background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
 .switch.on .knob { transform: translateX(20px); }
-.select { flex: none; max-width: 60%; font: inherit; font-size: 15px; color: var(--text); background: var(--surface-solid); border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; }
+.select { flex: none; max-width: 60%; font: inherit; font-size: 16px; color: var(--text); background: var(--surface-solid); border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; }
 .summary { padding: 14px 18px; }
 .summary-main { font-weight: 700; }
 .msg { font-weight: 500; font-size: 14px; margin-top: 8px; padding: 9px 12px; border-radius: 12px; }
@@ -657,7 +657,7 @@ body.night .caption { color: #e6e4ff; }
 .rt-head { display: flex; align-items: center; gap: 8px; }
 .rt-head .role-emoji { font-size: 22px; }
 .rt-list { margin: 6px 0 0; padding-left: 1.2em; font-size: 14px; color: var(--muted); line-height: 1.5; }
-.textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; color: var(--text); background: var(--surface-solid); border: 1px solid var(--line); border-radius: 12px; padding: 10px; resize: vertical; }
+.textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: var(--text); background: var(--surface-solid); border: 1px solid var(--line); border-radius: 12px; padding: 10px; resize: vertical; }
 
 /* ---------- guide articles ---------- */
 .guide-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 18px; }
@@ -1091,3 +1091,15 @@ body.playing .update-bar { display: none; } /* never over a game; rooms have the
 .booting #app { display: none; }
 .boot-wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 70vh; font-weight: 700; }
 .boot-bar { position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 90; display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 520px; margin: 0 auto; padding: 12px 14px; border-radius: 16px; background: var(--surface-solid); color: var(--text, #fff); border: 1px solid var(--accent, #8b5cf6); box-shadow: 0 10px 30px rgba(0,0,0,.35); font-weight: 700; font-size: 15px; }
+
+/* the lobby cards lie on the sunset: solid enough to read the small print */
+.room-body .card-sec { background: color-mix(in srgb, var(--surface-solid) 82%, transparent); }
+
+/* ---------- phones without color-mix() (iOS 15): plain colours, so nothing is left see-through ---------- */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .room-play .play-top { background: var(--bg); }
+  .panel, .board, .room-body .card-sec, .timer, .deal, .dialog, .quest-board, .sh-board, .topic-board, .scoreboard, .loc-list, .seat, .reveal, .night-track, .center-chip, .night-log,
+  .winner-line, .rs, .coach, .demo-cta, .report-row .report-link { background: var(--surface-solid); }
+  .cell.sel, .die-btn.sel, .chip-btn.sel, .nt-step.now { background: var(--accent); color: #fff; }
+  .rp-bar, .pl-tag, .rs-pts { background: var(--surface-2); }
+}

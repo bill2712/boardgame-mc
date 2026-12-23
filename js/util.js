@@ -94,4 +94,6 @@ export function countBy(list) {
   return out;
 }
 
+/** Enter pressed to send, not to pick a character in a Chinese keyboard (Safari ends the composition first, but says 229). */
+export const isEnter = (e) => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
 export const ucfirst = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);

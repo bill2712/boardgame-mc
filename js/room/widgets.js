@@ -1,7 +1,7 @@
 // Room screen widgets: shared boards (word grids, tracks, drawings, dials …) and the
 // extra answer panels (text box, slider, form, reaction test, drawing, dice bids).
 
-import { h, tx } from '../util.js';
+import { h, tx, isEnter } from '../util.js';
 import { L } from '../i18n.js';
 import { bidAbove, wordKey } from './games/common.js';
 
@@ -214,7 +214,7 @@ export function renderExtraPanel(p, ctx) {
       input.disabled = true; btn.disabled = true;
       unlockIfIgnored(ctx, [input, btn]);
     };
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    input.addEventListener('keydown', (e) => { if (isEnter(e)) go(); });
     if (p.numeric) input.addEventListener('input', () => { input.value = input.value.replace(/[^\d]/g, ''); });
     if (p.focus) setTimeout(() => input.focus(), 60);
     const skip = p.skip ? h('button', { class: 'btn', onclick: () => { input.disabled = true; btn.disabled = true; skip.disabled = true; send(p.id, { skip: true }); } }, L(p.skip)) : null;

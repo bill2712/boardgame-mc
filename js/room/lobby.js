@@ -1,6 +1,6 @@
 // Lobby screens: the host and player lobby, the TV lobby, the tutorial intro and the leaderboard.
 
-import { h, tx } from '../util.js';
+import { h, tx, isEnter } from '../util.js';
 import { L, N } from '../i18n.js';
 import { settings } from '../settings.js';
 import { unlockWith, resetVoiceMemory } from '../speech.js';
@@ -258,7 +258,7 @@ export const lobbyMethods = {
       input.focus(); // ready for the next word
       kit.toast(T(`已加入「${w}」`, `Added "${w}"`));
     };
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+    input.addEventListener('keydown', (e) => { if (isEnter(e)) add(); });
     return h('section', { class: 'card-sec words-sec' },
       h('h3', {}, '📝 ', T('一起出題（詞庫有 ', 'Add words ('), count, T(' 個詞）', ' so far)')),
       h('p', { class: 'muted small' }, T('想到好玩的詞？加進房間詞庫，其他玩家看不到你加了什麼。', 'Got a fun word? Add it to the room list; other players will not see what you added.')),

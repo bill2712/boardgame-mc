@@ -48,6 +48,10 @@ export class RoomScreen {
     this.reload = reloadApp;
     this.onUpdate = () => this.paintStatus();
     window.addEventListener('bgmc-update', this.onUpdate);
+    this.viewport = window.visualViewport || window;
+    this.width = window.innerWidth;
+    this.onResize = () => { clearTimeout(this.fitTimer); this.fitTimer = setTimeout(() => { this.fitField(); this.fitTimer = setTimeout(() => this.fitField(), 500); }, 200); }; // once more when everything has stopped moving
+    this.viewport.addEventListener('resize', this.onResize);
     this.tick = setInterval(() => this.paintTimer(), 200);
     this.paintShell();
   }
@@ -55,6 +59,9 @@ export class RoomScreen {
   destroy() {
     clearInterval(this.tick);
     window.removeEventListener('bgmc-update', this.onUpdate);
+    this.viewport.removeEventListener('resize', this.onResize);
+    clearTimeout(this.fitTimer);
+    document.body.style.paddingBottom = '';
     clearTimeout(this.handoffTimer);
     this.dialog?.close?.();
     document.body.classList.remove('tv-mode');
@@ -223,6 +230,7 @@ export class RoomScreen {
   }
 
   showGone(v) {
+    this.over = true; // nothing left to stay for
     document.body.classList.remove('night');
     this.cardBtn.classList.add('hidden');
     const text = v.stage === 'removed' ? T('房主把你移出了房間。', 'The host removed you from the room.') : T('房主已經關閉房間。', 'The host closed the room.');
@@ -437,6 +445,31 @@ export class RoomScreen {
       el.style.scrollMarginTop = `${head + 12}px`;
       if (r.top < head || r.top > window.innerHeight - 80) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
+  }
+
+  /**
+   * The keyboard opened (or the phone was turned): it covers half the screen, so bring the field and its
+   * button above it. Phones move the field by themselves, but leave the button behind the keyboard.
+   */
+  fitField() {
+    const vv = window.visualViewport;
+    const height = vv?.height || window.innerHeight;
+    const covered = Math.round(window.innerHeight - height * (vv?.scale || 1));
+    document.body.style.paddingBottom = covered > 80 ? `${covered}px` : ''; // room to scroll up what is behind the keyboard
+    const turned = this.width !== window.innerWidth;
+    this.width = window.innerWidth;
+    const field = document.activeElement;
+    if (!this.body.contains(field) || !field.matches('input[type="text"], textarea')) {
+      if (turned && this.turnKey) this.showPanel('.room-panel.my-turn');
+      return;
+    }
+    const top = Math.ceil(document.querySelector('.room-play .play-top')?.getBoundingClientRect().bottom || 0) + 8;
+    const bottom = (vv?.offsetTop || 0) + height - 12;
+    const f = field.getBoundingClientRect();
+    const btn = field.closest('.panel')?.querySelector('.btn.primary')?.getBoundingClientRect();
+    const end = btn && btn.bottom - f.top <= bottom - top ? btn.bottom : f.bottom; // a long form: at least the field
+    if (end > bottom) window.scrollBy(0, end - bottom);
+    else if (f.top < top) window.scrollBy(0, f.top - top);
   }
 
   /** Scroll the action panel into view, clear of the sticky header. */
