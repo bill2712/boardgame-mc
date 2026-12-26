@@ -86,6 +86,32 @@ describe('habits on a phone', { concurrency: 1 }, () => {
     assert.deepEqual(errors, []);
   });
 
+  it('back does not leave the room for guests who came straight from the QR code, or after a change of game', { timeout: 120000 }, async () => {
+    const errors = [];
+    const [host, p, q] = await open(errors); // no page of ours before the room
+    const back = async (x) => { await x.evaluate(() => history.back()); await x.waitForTimeout(700); };
+    const inRoom = (x) => x.evaluate(() => !!document.querySelector('.play-top') && /^#\/(host|join)\//.test(location.hash));
+    for (const x of [p, host]) await x.click('.my-turn .text-input'); // the first tap in the room
+    for (const x of [p, p, host, host, p]) { await back(x); assert.ok(await inRoom(x), 'still in the room'); }
+    assert.match(await p.textContent('.toast'), /仍然在房間/);
+    await p.reload(); // a reloaded page is held as well
+    await p.click('.my-turn .text-input', { timeout: 20000 });
+    await back(p);
+    assert.ok(await inRoom(p), 'still in the room after a reload');
+    // Another game in the same room: back must not open the old game again.
+    await host.click('.controls .ctl:last-child');
+    await host.click('.switch-game');
+    await host.click('.pick-game [data-game="herd"]');
+    await host.waitForFunction(() => location.hash === '#/host/herd');
+    await back(host);
+    assert.equal(await host.evaluate(() => location.hash), '#/host/herd');
+    assert.equal(await host.$$eval('.player-list .pl:not(.off)', (l) => l.length), 3, 'everybody is still there');
+    // The cross still leaves.
+    await q.click('.play-top .icon-btn');
+    await q.waitForFunction(() => location.hash === '#/room' && !!document.querySelector('.pin-input'), null, { timeout: 5000 });
+    assert.deepEqual(errors, []);
+  });
+
   it('the same room in two tabs: the newest one plays, the other one says so', { timeout: 120000 }, async () => {
     const errors = [];
     const [host, p] = await open(errors);
