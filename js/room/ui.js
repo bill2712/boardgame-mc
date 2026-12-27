@@ -56,21 +56,31 @@ export function leaveRoom() {
   document.body.classList.remove('night', 'day', 'playing', 'in-room');
 }
 
-/** Leave with a confirmation when that would end a room in progress. */
+/** Somebody is in a room that the back button must not end. */
+const inRoom = () => !!cur && !cur.demo && !cur.tv && !cur.leaving && !cur.screen?.over
+  && (cur.host ? cur.host.players.length > 1 : !!cur.client?.lastView);
+
+function holdRoom() {
+  history.pushState({ room: true }, '', `${location.pathname}${location.search}#/${cur.key}`);
+  kit.toast(T('你仍然在房間裏。要離開，請按左上角的 ✕。', 'You are still in the room. To leave, tap ✕ at the top left.'));
+}
+
+// Most guests come straight from the QR code: there is no page of ours behind the room, so "back" would close it.
+// The first tap in the room puts one there (browsers skip a page that was added without a tap).
+document.addEventListener('click', () => { if (inRoom() && !history.state?.room) history.pushState({ room: true }, ''); }, true);
+window.addEventListener('popstate', () => { if (inRoom() && !history.state?.room && location.hash === `#/${cur.key}`) holdRoom(); });
+
 /**
  * The back button (or a swipe from the edge of an iPhone) must not throw somebody out of the room, or close it
  * for the whole table. Called when the address changes: true = we stay, the address is put back.
  */
 export function stayInRoom() {
-  if (!cur || cur.demo || cur.tv || cur.leaving || cur.screen?.over) return false;
-  if (!history.state?.seen) return false; // a link or an address somebody chose, not the back button
-  if (/^#\/(host|join|tv|demo)\//.test(location.hash)) return false; // on to another room
-  if (cur.host ? cur.host.players.length < 2 : !cur.client?.lastView) return false;
-  history.pushState(null, '', `${location.pathname}${location.search}#/${cur.key}`);
-  kit.toast(T('你仍然在房間裏。要離開，請按左上角的 ✕。', 'You are still in the room. To leave, tap ✕ at the top left.'));
+  if (!inRoom() || !history.state?.seen) return false; // not seen: a link or an address somebody chose, not the back button
+  holdRoom();
   return true;
 }
 
+/** Leave with a confirmation when that would end a room in progress. */
 function exitRoom() {
   if (cur?.demo) { location.hash = `#/game/${cur.host.engine.id}`; return; }
   if (cur?.tv) { location.hash = '#/room'; return; }
@@ -183,7 +193,7 @@ function startHosting(app, gameId, key) {
 /** Another game in the same room. The address follows, so a reload reopens the room on the new game. */
 function switchGame(id) {
   if (!cur?.host || cur.demo || !cur.host.switchGame(ROOM_GAMES[id])) return false;
-  history.replaceState(null, '', `${location.pathname}${location.search}#/host/${id}`);
+  history.replaceState(history.state, '', `${location.pathname}${location.search}#/host/${id}`);
   cur.key = `host/${id}`;
   return true;
 }
@@ -240,7 +250,7 @@ function saveBackup(room) {
 
 /** The room moved to the backup phone's PIN: keep the address in step (reloads land in the right room). */
 function followPin(page, pin) {
-  history.replaceState(null, '', `${location.pathname}${location.search}#/${page}/${pin}`);
+  history.replaceState(history.state, '', `${location.pathname}${location.search}#/${page}/${pin}`);
   if (cur) cur.key = `${page}/${pin}`;
   kit.toast(T(`已轉到新主持的房間（PIN ${pin}）`, `Moved to the new host's room (PIN ${pin})`));
 }
