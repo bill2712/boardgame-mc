@@ -1095,11 +1095,59 @@ body.playing .update-bar { display: none; } /* never over a game; rooms have the
 /* the lobby cards lie on the sunset: solid enough to read the small print */
 .room-body .card-sec { background: color-mix(in srgb, var(--surface-solid) 82%, transparent); }
 
+/* ---------- gift swap ---------- */
+.gift-box { position: relative; display: inline-block; width: 62px; height: 58px; flex: none; font-style: normal; }
+.gift-body { position: absolute; left: 4px; right: 4px; bottom: 0; height: 38px; border-radius: 4px 4px 8px 8px; background: linear-gradient(90deg, transparent 41%, var(--rb) 41% 59%, transparent 59%), linear-gradient(135deg, var(--g1), var(--g2)); box-shadow: 0 5px 12px rgba(0, 0, 0, .28); }
+.gift-lid { position: absolute; left: 0; right: 0; top: 11px; height: 13px; border-radius: 4px; z-index: 1; background: linear-gradient(90deg, transparent 43%, var(--rb) 43% 57%, transparent 57%), linear-gradient(135deg, var(--g1), var(--g2)); filter: brightness(1.16); transition: transform .5s; }
+.gift-box.dots .gift-body { background: linear-gradient(90deg, transparent 41%, var(--rb) 41% 59%, transparent 59%), radial-gradient(circle at 25% 30%, rgba(255, 255, 255, .75) 2.5px, transparent 3px) 0 0 / 12px 12px, linear-gradient(135deg, var(--g1), var(--g2)); }
+.gift-bow { position: absolute; left: 0; right: 0; top: -7px; text-align: center; font-size: 19px; line-height: 1; font-style: normal; z-index: 2; }
+.gift-box > b { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); min-width: 27px; padding: 3px 5px; border-radius: 999px; background: #fff; color: #1d1838; font-size: 15px; font-weight: 900; line-height: 1.2; text-align: center; z-index: 2; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.gift-box.open .gift-lid { transform: translate(17px, -9px) rotate(24deg); }
+.gift-box.big { width: 124px; height: 116px; margin: 12px auto 4px; display: block; }
+.gift-box.big .gift-body { height: 76px; left: 8px; right: 8px; border-radius: 8px 8px 16px 16px; }
+.gift-box.big .gift-lid { top: 22px; height: 26px; border-radius: 8px; }
+.gift-box.big .gift-bow { font-size: 40px; top: -14px; }
+.gift-box.big > b { font-size: 30px; min-width: 52px; bottom: 12px; padding: 3px 10px; }
+.board-gift-one { text-align: center; }
+.board-gift-one .gift-box { animation: gift-wiggle 1.4s ease-in-out 3; }
+.gift-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 8px; }
+.gift { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 12px 4px 8px; border-radius: 14px; background: var(--surface-2); border: 2px solid transparent; text-align: center; }
+.gift.mine { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 16%, var(--surface-2)); }
+.gift.moved .gift-box { animation: gift-land .7s cubic-bezier(.3, 1.6, .5, 1); }
+.gift-who { max-width: 100%; font-size: 14px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.gift-what { font-size: 13px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.gift-hint, .gift-by { max-width: 100%; font-size: 12px; line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
+.board-act { color: #fff; text-align: center; align-items: center; padding: 16px 14px; border: 0; background: linear-gradient(135deg, var(--c1), var(--c2)); box-shadow: 0 12px 28px rgba(0, 0, 0, .28); animation: pop .35s; }
+.board-act .bt-sub { color: #fff; font-size: 15px; }
+.board-act .bt-emoji { font-size: 46px; }
+.board-act .bt-emoji.spin { animation: spin 1.1s linear 4; }
+.act-title { font-weight: 800; font-size: 16px; }
+.award-act { background: repeating-conic-gradient(from 0deg at 50% 38%, rgba(255, 255, 255, .13) 0 10deg, transparent 10deg 20deg), linear-gradient(135deg, var(--c1), var(--c2)); }
+.award-gifts { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.swap-row { display: flex; align-items: center; justify-content: space-around; gap: 6px; padding-top: 2px; }
+.swap-side { display: flex; flex-direction: column; align-items: center; gap: 14px; flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: center; }
+.swap-mark { font-size: 32px; }
+.swap-side.s0 .gift-box { animation: gift-right .9s ease-out; }
+.swap-side.s1 .gift-box { animation: gift-left .9s ease-out; }
+.btn.party-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 14px 16px; text-align: left; border: 0; color: #fff; background: linear-gradient(135deg, var(--c1), var(--c2)); box-shadow: 0 8px 18px rgba(0, 0, 0, .25); }
+.btn.party-card b { font-size: 20px; }
+.btn.party-card small { font-size: 14px; font-weight: 600; line-height: 1.35; white-space: normal; }
+.cell.gift-cell { aspect-ratio: auto; padding: 14px 4px 8px; gap: 3px; min-width: 0; }
+.gift-cell .cell-sub { font-size: 12px; max-width: 100%; overflow-wrap: anywhere; line-height: 1.2; }
+@keyframes gift-wiggle { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
+@keyframes gift-land { from { transform: translateY(-34px) rotate(-14deg) scale(1.2); opacity: .2; } }
+@keyframes gift-right { from { transform: translateX(130px) rotate(18deg); } }
+@keyframes gift-left { from { transform: translateX(-130px) rotate(-18deg); } }
+body.tv-mode .gift-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+body.tv-mode .gift-who, body.tv-mode .gift-what { font-size: 20px; }
+body.tv-mode .gift-hint, body.tv-mode .gift-by { font-size: 16px; }
+
 /* ---------- phones without color-mix() (iOS 15): plain colours, so nothing is left see-through ---------- */
 @supports not (color: color-mix(in srgb, red, blue)) {
   .room-play .play-top { background: var(--bg); }
   .panel, .board, .room-body .card-sec, .timer, .deal, .dialog, .quest-board, .sh-board, .topic-board, .scoreboard, .loc-list, .seat, .reveal, .night-track, .center-chip, .night-log,
   .winner-line, .rs, .coach, .demo-cta, .report-row .report-link { background: var(--surface-solid); }
   .cell.sel, .die-btn.sel, .chip-btn.sel, .nt-step.now { background: var(--accent); color: #fff; }
+  .gift.mine { background: var(--surface-2); }
   .rp-bar, .pl-tag, .rs-pts { background: var(--surface-2); }
 }

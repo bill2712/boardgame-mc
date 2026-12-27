@@ -1,5 +1,5 @@
 // Offline support: network first, so updates show up right away; the saved copy steps in when the network is slow or gone.
-const CACHE = 'bgmc-v30';
+const CACHE = 'bgmc-v31';
 const FILES = [
   './',
   'index.html',
@@ -76,6 +76,7 @@ const FILES = [
   'js/room/games/fresh.js',
   'js/room/games/crowd.js',
   'js/room/games/experts.js',
+  'js/room/games/gifts.js',
   'js/room/games/topics.js',
   'js/room/games/index.js',
   'js/room/games/night.js',

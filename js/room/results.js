@@ -11,7 +11,7 @@ import { T, kit } from './shared.js';
 export const resultMethods = {
   renderReveal(r, outcome) {
     return h('div', { class: 'room-reveal' },
-      outcome ? h('div', { class: `outcome ${outcome}` }, outcome === 'win' ? T('🎉 你贏了！', '🎉 You win!') : outcome === 'draw' ? T('🤝 平手', '🤝 A tie') : T('😢 你輸了', '😢 You lose')) : null,
+      outcome ? h('div', { class: `outcome ${outcome}` }, outcome === 'win' ? T('🎉 你贏了！', '🎉 You win!') : r.party ? T('🎁 禮物帶回家！', '🎁 Enjoy your gift!') : outcome === 'draw' ? T('🤝 平手', '🤝 A tie') : T('😢 你輸了', '😢 You lose')) : null,
       h('div', { class: `winner-line win-${r.team || 'none'}` }, L(r.winner)),
       h('div', { class: 'reveal-list' }, r.rows.map((row) => h('div', { class: `reveal team-${row.team} ${row.dead ? 'dead' : ''} ${row.top ? 'voted' : ''}` },
         h('div', { class: 'rv-head' }, h('b', {}, row.name), row.dead ? ' 💀' : '', row.top ? ' 👉' : '', row.votes != null ? h('span', { class: 'rv-votes' }, `🗳️ ${row.votes}`) : null),
@@ -19,7 +19,7 @@ export const resultMethods = {
         row.sub ? h('div', { class: 'muted small' }, typeof row.sub === 'string' ? row.sub : L(row.sub)) : null,
         row.votedFor === undefined ? null : h('div', { class: 'muted small' }, row.votedFor ? T(`投給 ${row.votedFor}`, `Voted for ${row.votedFor}`) : T('沒有投票', 'Did not vote'))))),
       r.center ? h('div', { class: 'center-row' }, h('span', { class: 'muted small' }, T('中間：', 'Center: ')), r.center.map((c) => h('span', { class: 'center-chip' }, L(c)))) : null,
-      r.log?.length ? h('details', { class: 'night-log' }, h('summary', {}, '🌙 ', T('昨晚發生了什麼', 'What happened last night')), h('ol', {}, r.log.map((x) => h('li', {}, L(x))))) : null,
+      r.log?.length ? h('details', { class: 'night-log' }, h('summary', {}, r.logTitle ? L(r.logTitle) : ['🌙 ', T('昨晚發生了什麼', 'What happened last night')]), h('ol', {}, r.log.map((x) => h('li', {}, L(x))))) : null,
       this.isTv ? null : this.shareButton(T('分享結果圖片', 'Share the result'), () => this.revealCard(r), 'result'));
   },
 

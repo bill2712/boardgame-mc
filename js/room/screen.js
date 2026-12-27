@@ -15,7 +15,7 @@ import { compareVersion, reloadApp, update } from '../version.js';
 import { RoomLog, note, openReport } from '../report.js';
 import { gameById } from '../games/index.js';
 import { checkPick, actionable } from './runtime.js';
-import { renderBoard, renderExtraPanel, CanvasView } from './widgets.js';
+import { renderBoard, renderExtraPanel, CanvasView, giftBox } from './widgets.js';
 import { speedButton } from '../speed.js';
 import { T, lines, kit, exitRoom, isActionable, toggleFullscreen } from './shared.js';
 import { lobbyMethods } from './lobby.js';
@@ -336,7 +336,7 @@ export class RoomScreen {
         h('summary', {}, '📝 ', T('我的記錄（只有你看到）', 'My notes (only you can see)')),
         h('ol', {}, notes.map((x) => h('li', {}, L(x)))))),
       this.section('end', [v.stage, this.isHost, v.totals, v.awards], () => v.stage === 'end' && h('div', {}, this.renderEnd(), this.renderAwards(v), this.renderTotals(v.totals), this.renderAwardsButton(v))),
-      this.section('controls', [this.isHost, v.paused, v.stage, v.endless, v.wantsFinish], () => this.isHost && v.stage === 'play' && this.renderControls(v.paused, v.endless, v.wantsFinish)),
+      this.section('controls', [this.isHost, v.paused, v.stage, v.endless, v.wantsFinish, v.finish], () => this.isHost && v.stage === 'play' && this.renderControls(v.paused, v.finish || (v.endless ? { icon: '🏁', label: tx('結算', 'Finish'), done: tx('結算中', 'Finishing') } : null), v.wantsFinish)),
       this.section('report', 1, () => this.reportLink()),
     ];
     if (first) this.body.replaceChildren(...parts);
@@ -355,6 +355,10 @@ export class RoomScreen {
       this.showResult(v.stage === 'end' ? ['.outcome', '.winner-line', '.board'] : ['.board']);
     }
     this.news = news;
+    // A board may ask for confetti (a gift opened, an award), once.
+    const burst = v.stage === 'play' ? [priv?.board || pub.board].flat().find((b) => b?.burst)?.burst : null;
+    if (burst && burst !== this.burst && !first) confetti({ count: 90, duration: 2400 });
+    this.burst = burst || this.burst;
     // News at night (you saw the thief, you were picked): bring it into view, but no buzz on the table.
     const seeKey = !turnKey && night && p?.kind === 'info' && p.tone !== 'done' ? JSON.stringify([p.title, p.lines]) : null;
     if (seeKey && seeKey !== this.seeKey) this.showPanel('.room-panel.night-act');
@@ -551,9 +555,9 @@ export class RoomScreen {
     if (p.kind === 'buttons') {
       return h('div', { class: cls }, head(p.title), ...text(p.text),
         h('div', { class: 'btn-col' }, p.buttons.map((b) => h('button', {
-          class: `btn big ${b.style || ''}`,
+          class: `btn big ${b.style || ''} ${b.c ? 'party-card' : ''}`, style: b.c ? { '--c1': b.c[0], '--c2': b.c[1] } : null,
           onclick: (e) => { e.currentTarget.closest('.btn-col').querySelectorAll('button').forEach((x) => { x.disabled = true; }); send(p.id, { choice: b.id }); },
-        }, L(b.label)))),
+        }, b.c ? [h('b', {}, L(b.label)), h('small', {}, L(b.sub))] : L(b.label)))),
         p.card ? this.holdCard(v.priv.card) : null); // the speaker can look at their card again
     }
     const extra = renderExtraPanel(p, { send, hostNow: () => this.hostNow(), canvas: this.canvas, cls, head, text, kit });
@@ -596,8 +600,9 @@ export class RoomScreen {
           if (gid === 'p') { const at = (i) => v.players.findIndex((x) => `p${x.seat}` === i.id); items.sort((a, b) => at(a) - at(b)); }
           const cols = p.cols?.[gid] || (gid === 'c' ? 3 : null);
           return h('div', { class: `grid ${cols === 3 ? 'three' : ''} ${p.layout === 'words' ? 'words' : ''} ${gid === 'p' ? 'names' : ''}`, style: cols && cols !== 3 ? { gridTemplateColumns: `repeat(${cols}, 1fr)` } : null }, items.map((it) => {
-            const c = h('button', { class: `cell ${gid === 'c' ? 'center-card' : ''} ${it.tone ? `tone-${it.tone}` : ''}`, disabled: !!it.disabled, onclick: () => toggleItem(it) },
-              gid === 'p' ? [h('span', { class: `cell-main small-name ${nameWidth(it.label) > 6 ? 'long' : ''}` }, it.label)]
+            const c = h('button', { class: `cell ${gid === 'c' ? 'center-card' : ''} ${it.tone ? `tone-${it.tone}` : ''} ${it.gift ? 'gift-cell' : ''}`, disabled: !!it.disabled, onclick: () => toggleItem(it) },
+              it.gift ? [giftBox(it.gift, { open: it.open }), h('span', { class: 'gift-who' }, L(it.label)), h('span', { class: 'cell-sub' }, L(it.sub))]
+                : gid === 'p' ? [h('span', { class: `cell-main small-name ${nameWidth(it.label) > 6 ? 'long' : ''}` }, it.label)]
                 : [h('span', { class: 'cell-main' }, L(it.label)), it.sub ? h('span', { class: 'cell-sub' }, L(it.sub)) : null]);
             cells.set(it.id, c);
             return c;
@@ -659,13 +664,13 @@ export class RoomScreen {
     dlg.showModal();
   }
 
-  renderControls(paused, endless, finishing) {
+  renderControls(paused, finish, finishing) {
     const host = this.host;
-    return h('footer', { class: `controls ${endless ? 'five' : ''}` },
+    return h('footer', { class: `controls ${finish ? 'five' : ''}` },
       h('button', { class: 'ctl', onclick: () => host.repeat() }, h('span', { class: 'ctl-ico' }, '↺'), h('span', {}, T('重複', 'Repeat'))),
       h('button', { class: 'ctl main', onclick: () => (paused ? this.resumeTap() : host.pause()) }, h('span', { class: 'ctl-ico' }, paused ? '▶' : '⏸'), h('span', {}, paused ? T('繼續', 'Resume') : T('暫停', 'Pause'))),
       h('button', { class: 'ctl', onclick: () => host.skip() }, h('span', { class: 'ctl-ico' }, '⏭'), h('span', {}, T('跳過', 'Skip'))),
-      endless ? h('button', { class: `ctl ${finishing ? 'on' : ''}`, disabled: finishing, onclick: () => host.finish() }, h('span', { class: 'ctl-ico' }, '🏁'), h('span', {}, finishing ? T('結算中', 'Finishing') : T('結算', 'Finish'))) : null,
+      finish ? h('button', { class: `ctl ${finishing ? 'on' : ''}`, disabled: finishing, onclick: () => host.finish() }, h('span', { class: 'ctl-ico' }, finish.icon), h('span', {}, L(finishing ? finish.done : finish.label))) : null,
       h('button', { class: 'ctl', onclick: () => { if (confirm(T('結束這一局並返回大廳？', 'End this game and go back to the lobby?'))) host.toLobby(); } }, h('span', { class: 'ctl-ico' }, '⏹'), h('span', {}, T('結束', 'End'))));
   }
 

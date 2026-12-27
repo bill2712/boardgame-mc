@@ -54,6 +54,28 @@ export function renderBoard(b, ctx) {
         ...lines(b.sub).map((x) => h('div', { class: 'bt-sub' }, txt(x))));
     case 'dial':
       return wrap(renderDial(b, ctx.players?.find((p) => p.me)?.seat));
+    case 'gifts': {
+      const me = ctx.players?.find((p) => p.me)?.seat;
+      return wrap(h('div', { class: 'gift-grid' }, b.items.map((it) => h('div', { class: `gift ${it.seat === me ? 'mine' : ''} ${it.moved ? 'moved' : ''}` },
+        giftBox(it.n, { open: it.open }),
+        h('b', { class: 'gift-who' }, it.who, it.lock ? ' 🔒' : '', '🛡️'.repeat(it.shields || 0)),
+        it.what ? h('span', { class: 'gift-what' }, it.what) : null,
+        it.hint ? h('span', { class: 'gift-hint' }, quoted(it.hint)) : null,
+        it.by ? h('span', { class: 'gift-by' }, '💌 ', it.by) : null))));
+    }
+    case 'gift-one':
+      return wrap(giftBox(b.n, { open: b.open, big: true }),
+        b.what ? h('div', { class: 'bt-big' }, b.what) : null, b.hint ? h('div', { class: 'bt-sub' }, quoted(b.hint)) : null);
+    case 'swap':
+      return wrap(h('div', { class: 'swap-row' }, [b.a, b.b].map((x, i) => [i ? h('span', { class: 'swap-mark', 'aria-hidden': 'true' }, '🔁') : null, h('div', { class: `swap-side s${i}` }, h('b', {}, x.who), giftBox(x.n))])));
+    case 'act':
+      return h('section', { class: 'board board-act', style: { '--c1': b.c[0], '--c2': b.c[1] } },
+        h('div', { class: `bt-emoji ${b.spin ? 'spin' : ''}` }, b.emoji), h('div', { class: 'bt-big' }, txt(b.big)), b.sub ? h('div', { class: 'bt-sub' }, txt(b.sub)) : null);
+    case 'award':
+      return h('section', { class: 'board board-act award-act', style: { '--c1': b.c[0], '--c2': b.c[1] } },
+        h('div', { class: 'bt-emoji' }, b.emoji), h('div', { class: 'act-title' }, txt(b.title)),
+        h('div', { class: 'award-gifts' }, b.gifts.map((x) => h('div', {}, giftBox(x.n, { open: true, big: b.gifts.length < 3 }), x.what ? h('div', { class: 'bt-big' }, x.what) : null))),
+        lines(b.sub).map((x) => h('div', { class: 'bt-sub' }, txt(x))));
     case 'canvas':
       return wrap(ctx.canvas.mount(b), b.word ? h('div', { class: 'bt-sub' }, txt(b.word)) : null);
     case 'scores': {
@@ -67,6 +89,18 @@ export function renderBoard(b, ctx) {
       return null;
   }
 }
+
+// ---------- gifts ----------
+/** Wrapping paper: two colours and a ribbon. Numbers above ten get the same papers with dots. */
+const PAPER = [['#e03131', '#f76707', '#ffe066'], ['#7048e8', '#c2255c', '#99e9f2'], ['#1971c2', '#0ca678', '#ffec99'], ['#d6336c', '#7048e8', '#ffd43b'], ['#2f9e44', '#1098ad', '#ffc9c9'],
+  ['#e8590c', '#e03131', '#d0ebff'], ['#364fc7', '#ae3ec9', '#ffd8a8'], ['#087f5b', '#2f9e44', '#fcc2d7'], ['#a61e4d', '#e8590c', '#c3fae8'], ['#0b7285', '#364fc7', '#ffe066']];
+/** A wrapped present with its number; open: the lid is off. */
+export function giftBox(n, { open = false, big = false } = {}) {
+  const [a, b, r] = PAPER[(n - 1) % PAPER.length];
+  return h('span', { class: `gift-box ${n > PAPER.length ? 'dots' : ''} ${open ? 'open' : ''} ${big ? 'big' : ''}`, style: { '--g1': a, '--g2': b, '--rb': r } },
+    h('i', { class: 'gift-lid' }), h('i', { class: 'gift-body' }), h('i', { class: 'gift-bow' }, open ? '✨' : '🎀'), h('b', {}, String(n)));
+}
+const quoted = (x) => T(`「${txt(x)}」`, `"${txt(x)}"`);
 
 /**
  * The spectrum, and after the reveal everybody's guess: numbered markers on the bar and the names in a list
