@@ -212,6 +212,7 @@ export class RoomHost {
     this.backupPin = !takeover && saved?.pin === this.pin && saved.backupPin && saved.backupPin !== this.pin ? saved.backupPin : otherPin(this.pin);
     this.monitor = setInterval(() => this.watchOffline(), 1000);
     const resume = saved?.game && saved.pin === this.pin ? saved.game : null;
+    if (!resume && this.pageSetup) this.usePageSetup(this.pageSetup);
     this.save();
     this.push();
     if (resume) this.resumeGame(resume);
@@ -513,6 +514,15 @@ export class RoomHost {
     this.save();
     this.push();
     return fits;
+  }
+  /** What was changed on the game's page before this room was opened. */
+  usePageSetup({ opts, roles }) {
+    this.pageSetup = null;
+    // A card the room version does not have: then the whole mix would never fit.
+    const known = roles && Object.entries(roles).every(([id, n]) => !n || this.engine.roles.some((r) => r.id === id));
+    const before = JSON.stringify([this.setup, this.presetRoles]);
+    this.applyPreset({ opts, roles: known ? roles : null });
+    if (JSON.stringify([this.setup, this.presetRoles]) !== before) this.onPageSetup?.();
   }
   setFlag(key, v) { if (['autoSkip', 'rotate', 'tvVoice'].includes(key)) { this[key] = !!v; this.save(); this.push(); } }
 

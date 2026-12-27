@@ -47,6 +47,30 @@ export function makeSetup(game, n, prevOpts) {
   return { n, roles: { ...game.defaults(n).roles }, opts };
 }
 
+/**
+ * What was changed on the game's page, in a form a room can use (RoomHost.applyPreset): only what differs
+ * from the defaults, as the two have their own. Null when nothing was changed. A card that is a switch in
+ * the room (the Fall Mouse) also goes out as an option.
+ */
+export function changedSetup(game, setup) {
+  const base = makeSetup(game, setup.n);
+  const opts = {};
+  for (const o of game.options) if (setup.opts[o.id] !== o.default) opts[o.id] = setup.opts[o.id];
+  const own = game.roles.filter((r) => !r.fixed && !r.auto);
+  const changed = own.filter((r) => (setup.roles[r.id] || 0) !== (base.roles[r.id] || 0));
+  if (!changed.length && !Object.keys(opts).length) return null;
+  const switches = Object.fromEntries(changed.map((r) => [r.id, !!setup.roles[r.id]]));
+  return { opts: { ...switches, ...opts }, roles: changed.length ? Object.fromEntries(own.map((r) => [r.id, setup.roles[r.id] || 0])) : null };
+}
+
+/** The same cards with another number of players, if somebody chose them and they still fit; otherwise the usual ones. */
+export function resizeSetup(game, setup, n) {
+  const next = makeSetup(game, n, setup.opts);
+  if (!changedSetup(game, { ...setup, opts: makeSetup(game, setup.n).opts })) return next;
+  const kept = { ...next, roles: { ...next.roles, ...setup.roles } };
+  return game.check(kept).errors.length ? next : kept;
+}
+
 /** A saved option value is reused only if it still fits the option (old saves can be stale). */
 function validOption(o, v) {
   if (v === undefined || v === null) return false;

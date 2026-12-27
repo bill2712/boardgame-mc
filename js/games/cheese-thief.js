@@ -43,6 +43,10 @@ export function followerRule(n, spread = false) {
   return tx(`${n} 人：天亮前，芝士大盜選 3 個共犯，四人互相認識。`, `${n} players: the thief picks 3 Followers, and all four see each other.`);
 }
 
+/** Everybody should know that the Fall Mouse is in the game (not who it is). */
+const FALL_LINE = tx('這局有一隻背鍋鼠：得到最高票的話，背鍋鼠會獨自勝利。', 'The Fall Mouse is in this game: it wins alone by getting the most votes.');
+export const withFall = (t, fall) => (fall ? tx(`${t.zh}${FALL_LINE.zh}`, `${t.en} ${FALL_LINE.en}`) : t);
+
 /**
  * Who wins, from the seats tied for the most votes.
  * Fall Mouse among them wins alone; otherwise the Sleepyheads win if the thief is there.
@@ -102,7 +106,7 @@ export default {
   check(s) {
     const errors = [];
     if (s.roles.fall && s.n < 6) errors.push(tx('背鍋鼠要 6 人或以上才可以使用。', 'The Fall Mouse needs 6 or more players.'));
-    return { errors, warnings: [], summary: followerRule(s.n, !!s.opts.digital && s.opts.spread !== false) };
+    return { errors, warnings: [], summary: withFall(followerRule(s.n, !!s.opts.digital && s.opts.spread !== false), s.roles.fall && s.n >= 6) };
   },
 
   async run(ctx, s) {
@@ -210,7 +214,7 @@ export default {
 
     ctx.phase(tx('白天', 'Day'));
     ctx.board(null);
-    await ctx.say(tx('天亮了！所有人請睜開眼睛。芝士不見了！開始討論誰是芝士大盜。', 'Dawn! Everyone open your eyes. The cheese is gone! Discuss who the Cheese Thief is.'));
+    await ctx.say(withFall(tx('天亮了！所有人請睜開眼睛。芝士不見了！開始討論誰是芝士大盜。', 'Dawn! Everyone open your eyes. The cheese is gone! Discuss who the Cheese Thief is.'), s.roles.fall && n >= 6));
     await ctx.timer(s.opts.talk * 60, { title: tx('討論時間', 'Discussion') });
     await ctx.say(tx('準備投票。三、二、一，所有人同時指向你認為是芝士大盜的玩家！', 'Get ready to vote. Three, two, one: everyone point at the Cheese Thief!'), { after: 1 });
     ctx.phase(tx('結算', 'Result'));

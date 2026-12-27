@@ -4,7 +4,7 @@ import { statsPage } from './stats.js';
 import { presetCard } from './presets.js';
 import { loadPlays, loadNights } from './history.js';
 import { t, L, N, UI_LANGS } from './i18n.js';
-import { GAMES, gameById, bestFor, makeSetup, restoreSetup } from './games/index.js';
+import { GAMES, gameById, bestFor, restoreSetup, resizeSetup, changedSetup } from './games/index.js';
 import { CATEGORIES, ROLE_TIPS } from './content.js';
 import { customPairs, customWords } from './games/words.js';
 import { GUIDES } from './guides.js';
@@ -16,6 +16,7 @@ import { canScan, openScanner } from './qrscan.js';
 import { unlockAudio } from './sound.js';
 import { confetti, sky } from './fx.js';
 import { mountRoom, leaveRoom, stayInRoom, ROOM_GAMES } from './room/ui.js';
+import { handPageSetup } from './room/shared.js';
 import { keepAwake } from './awake.js';
 import { updateReady, reloadApp } from './version.js';
 import { openReport, watchProblems, note, noteError } from './report.js';
@@ -356,7 +357,7 @@ function renderSetup(game) {
       h('section', { class: 'card-sec players-sec' },
         h('div', { class: 'row' },
           h('div', { class: 'row-label' }, h('b', {}, t('players'))),
-          stepper(setup.n, game.players.min, game.players.max, 1, (v) => { setup = makeSetup(game, v, setup.opts); paint(); }, t('playersShort')),
+          stepper(setup.n, game.players.min, game.players.max, 1, (v) => { setup = resizeSetup(game, setup, v); paint(); }, t('playersShort')),
         ),
         h('div', { class: 'people', 'aria-hidden': 'true' }, Array.from({ length: setup.n }, (_, i) => h('span', { style: { '--i': i } }, String(i + 1)))),
         usesSeats ? namesEditor(setup.n) : null,
@@ -416,7 +417,7 @@ function renderSetup(game) {
         h('summary', {}, '📖 ', t('rules')),
         h('ul', {}, rulesOf(game).map((line) => h('li', {}, line))),
         h('a', { class: 'guide-link', href: guideHref(game.id) }, t('guide'), ' →')),
-      ROOM_GAMES[game.id] ? h('a', { class: 'room-cta setup-room', href: hashHref(`#/host/${game.id}`) },
+      ROOM_GAMES[game.id] ? h('a', { class: 'room-cta setup-room', href: hashHref(`#/host/${game.id}`), onclick: () => handPageSetup(game.id, game.roomOnly ? null : changedSetup(game, setup)) },
         h('span', { class: 'room-cta-icon', 'aria-hidden': 'true' }, '📱'),
         h('span', {}, h('b', {}, t('roomHostCta')), h('small', {}, t('roomHostText'))),
         h('span', { 'aria-hidden': 'true' }, '→')) : null,

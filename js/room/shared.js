@@ -30,6 +30,22 @@ export function devicePid() {
 export const savedName = () => (store('bgmc-name') || '').trim();
 export const saveName = (n) => store('bgmc-name', String(n || '').trim().slice(0, 12));
 
+// What was ticked on the game's page goes along into the room opened from there (once).
+const PAGE_KEY = 'bgmc-page-setup';
+export function handPageSetup(gameId, setup) {
+  try {
+    if (setup) sessionStorage.setItem(PAGE_KEY, JSON.stringify({ gameId, setup }));
+    else sessionStorage.removeItem(PAGE_KEY);
+  } catch { /* private mode */ }
+}
+export function takePageSetup(gameId) {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(PAGE_KEY) || 'null');
+    sessionStorage.removeItem(PAGE_KEY);
+    return s?.gameId === gameId ? s.setup : null;
+  } catch { return null; }
+}
+
 export function askName(current) {
   const v = prompt(T('你的名字（最多 12 個字）', 'Your name (up to 12 characters)'), current || '');
   if (v == null) return null;
