@@ -61,6 +61,7 @@ Every game can be played as a **phone room** (📱), most rooms take **up to 20 
 | 🛟 少數派生存戰 Minority Survives | 3–20 | 二選一，較少人的一邊留下來 · The smaller side stays in |
 | 🤝 同心小隊 Same Mind Squads | 4–20 | 分隊，不商量寫出同一個答案 · Match your squad without talking |
 | 🎓 冒牌專家 Phony Experts | 4–12 | 只有一人知道冷門詞的真正意思，其他人都在吹牛 · Only one player knows what the rare term really means |
+| 🎁 交換禮物大亂鬥 Gift Swap Mayhem | 3–20 | 帶真禮物來，用派對卡迫人交換，再投票選最好和最差 · Bring real gifts, force swaps with party cards, vote for the best and the worst |
 
 ### 🧰 工具 Tools
 

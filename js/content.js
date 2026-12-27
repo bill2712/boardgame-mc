@@ -480,6 +480,20 @@ export const CONTENT = {
       q('手機螢幕熄了怎麼辦？', 'What if a phone locks?', '不影響遊戲。打開手機後，自己的卡片仍然在畫面上，隨時可以再看。', 'The game goes on. When you unlock it, your card is still there and you can look at it again at any time.'),
     ],
   },
+  'gift-swap': {
+    category: 'party', colors: ['#e03131', '#7048e8'], best: '5–12',
+    aka: ['交換禮物', '聖誕交換禮物遊戲', '交換禮物玩法', '抽禮物', '搶禮物', 'Gift exchange game', 'Christmas gift swap', 'Party gift game'],
+    tips: {
+      zh: ['提示可以是煙幕：普通的禮物寫得神秘一點，會有人來搶。', '護盾留到後面才用，因為越後面越難再搶回來。', '對手上的禮物表現得很失望，別人就不會想搶。', '包裝大小可以騙人：小禮物放進大盒子試試看。'],
+      en: ['A teaser can be a smokescreen: make a plain gift sound mysterious and someone will want it.', 'Save your shield for later, when there are fewer chances to win a gift back.', 'Look disappointed with what you hold and nobody will come for it.', 'Wrapping can lie: try a small gift in a big box.'],
+    },
+    faq: [
+      q('要帶真的禮物嗎？', 'Do we need real gifts?', '要，每人一份包好的禮物。忘記帶的話，可以用信封裝一張手寫欠條，例如「請你喝一杯奶茶」。', 'Yes, one wrapped gift each. If somebody forgot, put a handwritten IOU in an envelope, such as "One milk tea on me".'),
+      q('會不會抽到自己的禮物？', 'Can I end up with my own gift?', '抽的時候一定不會。交換途中可能會換回來，但拆禮物之前手機會檢查，並自動安排最後一次交換。只有「安慰獎」的交換在拆開之後，而手機也不會讓任何人換回自己那份。', 'Never in the draw. It can come back during the swaps, but before opening the phone checks and arranges one last swap. The consolation swap after opening never gives anyone their own gift either.'),
+      q('大概要玩多久？', 'How long does it take?', '8 人玩兩個回合大約 20 分鐘。大廳會顯示預計時間，可以減少回合或選「一起拆」。主持也可以隨時按「🎁 拆禮物」，提早結束交換。', 'About 20 minutes for 8 players and two rounds. The lobby shows an estimate; use fewer rounds or open all at once to save time. The host can also tap "🎁 Open now" to end the swapping early.'),
+      q('有人中途離開怎麼辦？', 'What if somebody leaves?', '遊戲會繼續，離開的人和手上的禮物不再參與交換和投票。', 'The game goes on without them, and the gift they hold leaves the swaps and the votes.'),
+    ],
+  },
 };
 
 // Strategy tips per role, shown in the guide pages ("Role strategy").

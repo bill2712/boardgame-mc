@@ -276,10 +276,13 @@ export const sameWord = (a, b) => !!wordKey(a) && wordKey(a) === wordKey(b);
 export const faceRank = (f) => (f === 1 ? 7 : f);
 export const bidAbove = (b, last) => !last || b.q > last.q || (b.q === last.q && faceRank(b.f) > faceRank(last.f));
 
-/** Build a room game from the usual parts: player range, options, an optional role list and the script. */
-export function engine({ id, min, max, options = [], roles = [], endless = false, defaults = () => ({}), deck = null, extraCheck = null, summary = null, run }) {
+/**
+ * Build a room game from the usual parts: player range, options, an optional role list and the script.
+ * finish: { icon, label, done } for a game that is not endless but whose middle part the host may cut short.
+ */
+export function engine({ id, min, max, options = [], roles = [], endless = false, defaults = () => ({}), deck = null, extraCheck = null, summary = null, finish = null, run }) {
   const e = {
-    id, min, max, options, roles, endless, defaults, run,
+    id, min, max, options, roles, endless, defaults, finish, run,
     check(setup, n) {
       const errors = [];
       const warnings = [];

@@ -805,7 +805,7 @@ export class RoomHost {
         off: playing && isHost ? this.offlineFor(p.pid) : 0,
         old: isHost && p.app != null && compareVersion(p.app) === 'theirs', // tell the host whose phone needs a reload
       })),
-      endless: !!this.engine.endless,
+      endless: !!this.engine.endless, finish: (this.rt?.canCut && this.engine.finish) || null,
       totals: this.stage === 'play' ? null : this.leaderboard(),
       awards: this.stage === 'play' ? null : this.awards,
       flags: { autoSkip: this.autoSkip, rotate: this.rotate, tvVoice: this.tvVoice },
