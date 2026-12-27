@@ -4,6 +4,7 @@
 const W = 1080;
 const PAD = 64;
 const FONT = '"PingFang HK", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif';
+const PARTY = ['#ff4fa3', '#ff9f1c', '#ffe14d', '#06d6a0', '#4dd2ff', '#a78bfa', '#ff5d73', '#8be300'];
 const TONE = { good: '#3b82f6', evil: '#ef4444', neutral: '#a78bfa', none: '#fbbf24' };
 
 /** Split text into lines that fit `max` pixels. Works for Chinese (no spaces) and English. */
@@ -50,14 +51,25 @@ export function drawCard(card) {
   c.height = Math.ceil(H);
 
   const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#1e1b4b');
-  bg.addColorStop(1, '#0f172a');
+  const stops = card.party ? ['#c2185b', '#8e24aa', '#5f3dc4', '#1864ab', '#0b7285'] : ['#1e1b4b', '#0f172a'];
+  stops.forEach((x, i) => bg.addColorStop(i / (stops.length - 1), x));
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = 'top';
+  if (card.party) { // scattered paper, the same every time
+    for (let i = 0; i < H / 9; i++) {
+      ctx.save();
+      ctx.translate((i * 397) % W, (i * 211) % H);
+      ctx.rotate(i);
+      ctx.fillStyle = PARTY[i % PARTY.length];
+      ctx.globalAlpha = 0.45;
+      ctx.fillRect(-7, -4, 14, 8);
+      ctx.restore();
+    }
+  }
 
   let y = PAD;
-  ctx.fillStyle = '#c4b5fd';
+  ctx.fillStyle = card.party ? '#ffffff' : '#c4b5fd';
   ctx.font = font(34, 600);
   ctx.fillText(card.game || '', PAD, y);
   y += 56;
@@ -65,14 +77,14 @@ export function drawCard(card) {
   ctx.font = font(44, 700);
   ctx.fillText(card.title || '', PAD, y);
   y += 70;
-  ctx.fillStyle = TONE[card.team] || TONE.none;
+  ctx.fillStyle = card.party ? '#ffe14d' : TONE[card.team] || TONE.none;
   ctx.font = font(64, 800);
   for (const l of winLines) { ctx.fillText(l, PAD, y); y += 80; }
   y += 30;
 
-  for (const r of rows) {
-    const tone = TONE[r.tone] || '#64748b';
-    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+  for (const [i, r] of rows.entries()) {
+    const tone = card.party ? PARTY[i % PARTY.length] : TONE[r.tone] || '#64748b';
+    ctx.fillStyle = card.party ? 'rgba(18,16,54,0.86)' : 'rgba(255,255,255,0.07)';
     roundRect(ctx, PAD, y, inner, r.h, 22);
     ctx.fill();
     ctx.fillStyle = tone;
@@ -87,7 +99,7 @@ export function drawCard(card) {
     ctx.fillStyle = '#e2e8f0';
     ctx.font = font(34, 500);
     for (const l of r.main) { ctx.fillText(l, PAD + 32, ty); ty += 44; }
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = card.party ? '#dbe4ff' : '#94a3b8';
     ctx.font = font(28);
     for (const l of r.sub) { ctx.fillText(l, PAD + 32, ty); ty += 38; }
     ctx.globalAlpha = 1;
@@ -95,7 +107,7 @@ export function drawCard(card) {
   }
 
   y += 30;
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = card.party ? '#dbe4ff' : '#94a3b8';
   ctx.font = font(28, 500);
   ctx.fillText(card.foot || '', PAD, y);
   return c;

@@ -56,7 +56,7 @@ export function renderBoard(b, ctx) {
       return wrap(renderDial(b, ctx.players?.find((p) => p.me)?.seat));
     case 'gifts': {
       const me = ctx.players?.find((p) => p.me)?.seat;
-      return wrap(h('div', { class: 'gift-grid' }, b.items.map((it) => h('div', { class: `gift ${it.seat === me ? 'mine' : ''} ${it.moved ? 'moved' : ''}` },
+      return wrap(h('div', { class: 'gift-grid' }, b.items.map((it) => h('div', { class: `gift ${it.seat === me ? 'mine' : ''} ${it.moved ? 'moved' : ''} ${it.open ? 'opened' : ''}`, style: paper(it.n) },
         giftBox(it.n, { open: it.open }),
         h('b', { class: 'gift-who' }, it.who, it.lock ? ' 🔒' : '', '🛡️'.repeat(it.shields || 0)),
         it.what ? h('span', { class: 'gift-what' }, it.what) : null,
@@ -67,12 +67,12 @@ export function renderBoard(b, ctx) {
       return wrap(giftBox(b.n, { open: b.open, big: true }),
         b.what ? h('div', { class: 'bt-big' }, b.what) : null, b.hint ? h('div', { class: 'bt-sub' }, quoted(b.hint)) : null);
     case 'swap':
-      return wrap(h('div', { class: 'swap-row' }, [b.a, b.b].map((x, i) => [i ? h('span', { class: 'swap-mark', 'aria-hidden': 'true' }, '🔁') : null, h('div', { class: `swap-side s${i}` }, h('b', {}, x.who), giftBox(x.n))])));
+      return wrap(h('div', { class: 'swap-row' }, [b.a, b.b].map((x, i) => [i ? h('span', { class: 'swap-mark', 'aria-hidden': 'true' }, '🔁') : null, h('div', { class: `swap-side s${i}`, style: paper(x.n) }, h('b', {}, x.who), giftBox(x.n))])));
     case 'act':
-      return h('section', { class: 'board board-act', style: { '--c1': b.c[0], '--c2': b.c[1] } },
+      return h('section', { class: 'board board-act', style: { '--c1': b.c[0], '--c2': b.c[1], '--c3': b.c[2] } },
         h('div', { class: `bt-emoji ${b.spin ? 'spin' : ''}` }, b.emoji), h('div', { class: 'bt-big' }, txt(b.big)), b.sub ? h('div', { class: 'bt-sub' }, txt(b.sub)) : null);
     case 'award':
-      return h('section', { class: 'board board-act award-act', style: { '--c1': b.c[0], '--c2': b.c[1] } },
+      return h('section', { class: 'board board-act award-act', style: { '--c1': b.c[0], '--c2': b.c[1], '--c3': b.c[2] } },
         h('div', { class: 'bt-emoji' }, b.emoji), h('div', { class: 'act-title' }, txt(b.title)),
         h('div', { class: 'award-gifts' }, b.gifts.map((x) => h('div', {}, giftBox(x.n, { open: true, big: b.gifts.length < 3 }), x.what ? h('div', { class: 'bt-big' }, x.what) : null))),
         lines(b.sub).map((x) => h('div', { class: 'bt-sub' }, txt(x))));
@@ -91,14 +91,22 @@ export function renderBoard(b, ctx) {
 }
 
 // ---------- gifts ----------
-/** Wrapping paper: two colours and a ribbon. Numbers above ten get the same papers with dots. */
-const PAPER = [['#e03131', '#f76707', '#ffe066'], ['#7048e8', '#c2255c', '#99e9f2'], ['#1971c2', '#0ca678', '#ffec99'], ['#d6336c', '#7048e8', '#ffd43b'], ['#2f9e44', '#1098ad', '#ffc9c9'],
-  ['#e8590c', '#e03131', '#d0ebff'], ['#364fc7', '#ae3ec9', '#ffd8a8'], ['#087f5b', '#2f9e44', '#fcc2d7'], ['#a61e4d', '#e8590c', '#c3fae8'], ['#0b7285', '#364fc7', '#ffe066']];
+/** Wrapping paper: two colours, a ribbon, a pattern (see .pp-… in style.css) and a bow. Twenty gifts, no two alike. */
+const PAPER = [
+  ['#ff2e63', '#ff9a00', '#ffe066', 'dots', '🎀'], ['#7c3aed', '#ff4fa3', '#99f6ff', 'stars', '⭐'], ['#0077ff', '#00d2a8', '#fff27a', 'stripes', '🦋'], ['#ff4fa3', '#ffb3d9', '#7c3aed', 'hearts', '💖'],
+  ['#00a35c', '#a4e400', '#ff2e63', 'checks', '🍀'], ['#ff6a00', '#ffd000', '#0077ff', 'rays', '🌻'], ['#3730a3', '#00c2ff', '#ffd000', 'stars', '🌙'], ['#00b8a9', '#7cffcb', '#ff6a00', 'zigzag', '🐬'],
+  ['#c2006b', '#ff6a00', '#c3fae8', 'stripes', '🌺'], ['#1d4ed8', '#c026d3', '#ffe066', 'dots', '🔮'], ['#ffb300', '#ff3d00', '#ffffff', 'checks', '🔥'], ['#a21caf', '#6366f1', '#a4e400', 'hearts', '🍇'],
+  ['#e11d48', '#ffffff', '#16a34a', 'stripes', '🍭'], ['#0891b2', '#e0f7ff', '#ff4fa3', 'zigzag', '❄️'], ['#4d7c0f', '#ffe14d', '#c2006b', 'dots', '🍋'], ['#111827', '#7c3aed', '#ffd000', 'stars', '🌟'],
+  ['#ff7eb6', '#7afcff', '#fff27a', 'rays', '🦄'], ['#92400e', '#ffb300', '#ffe8c7', 'checks', '🧸'], ['#dc2626', '#7f1d1d', '#ffd700', 'hearts', '🎄'], ['#ff2e63', '#00c2ff', '#ffe14d', 'zigzag', '🌈'],
+];
+const paperOf = (n) => PAPER[(n - 1) % PAPER.length];
+/** The colours of gift n, to tint whatever it sits on. */
+export const paper = (n) => { const [a, b, r] = paperOf(n); return { '--g1': a, '--g2': b, '--rb': r }; };
 /** A wrapped present with its number; open: the lid is off. */
 export function giftBox(n, { open = false, big = false } = {}) {
-  const [a, b, r] = PAPER[(n - 1) % PAPER.length];
-  return h('span', { class: `gift-box ${n > PAPER.length ? 'dots' : ''} ${open ? 'open' : ''} ${big ? 'big' : ''}`, style: { '--g1': a, '--g2': b, '--rb': r } },
-    h('i', { class: 'gift-lid' }), h('i', { class: 'gift-body' }), h('i', { class: 'gift-bow' }, open ? '✨' : '🎀'), h('b', {}, String(n)));
+  const [, , , pattern, bow] = paperOf(n);
+  return h('span', { class: `gift-box pp-${pattern} ${open ? 'open' : ''} ${big ? 'big' : ''}`, style: paper(n) },
+    h('i', { class: 'gift-lid' }), h('i', { class: 'gift-body' }), h('i', { class: 'gift-bow' }, open ? '✨' : bow), h('b', {}, String(n)));
 }
 const quoted = (x) => T(`「${txt(x)}」`, `"${txt(x)}"`);
 

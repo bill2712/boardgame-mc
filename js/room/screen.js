@@ -10,12 +10,12 @@ import { unlockWith, resetVoiceMemory } from '../speech.js';
 import { claimMusic, stopMusic } from '../music.js';
 import { unlockAudio, sfx } from '../sound.js';
 import { renderRoleCard } from '../runner.js';
-import { confetti, sky } from '../fx.js';
+import { confetti, fireworks, sky } from '../fx.js';
 import { compareVersion, reloadApp, update } from '../version.js';
 import { RoomLog, note, openReport } from '../report.js';
 import { gameById } from '../games/index.js';
 import { checkPick, actionable } from './runtime.js';
-import { renderBoard, renderExtraPanel, CanvasView, giftBox } from './widgets.js';
+import { renderBoard, renderExtraPanel, CanvasView, giftBox, paper } from './widgets.js';
 import { speedButton } from '../speed.js';
 import { T, lines, kit, exitRoom, isActionable, toggleFullscreen } from './shared.js';
 import { lobbyMethods } from './lobby.js';
@@ -64,7 +64,7 @@ export class RoomScreen {
     document.body.style.paddingBottom = '';
     clearTimeout(this.handoffTimer);
     this.dialog?.close?.();
-    document.body.classList.remove('tv-mode');
+    document.body.classList.remove('tv-mode', 'party');
   }
 
   hostNow() { return this.isHost ? Date.now() : (this.client ? this.client.hostNow() : Date.now()); }
@@ -91,6 +91,7 @@ export class RoomScreen {
         this.body));
     document.body.classList.add('playing', 'in-room');
     document.body.classList.toggle('tv-mode', this.isTv);
+    document.body.classList.toggle('party', !!ROOM_GAMES[g?.id]?.party);
     document.body.classList.toggle('day', !document.body.classList.contains('night'));
     this.paintStatus();
     if (!this.view) this.body.replaceChildren(h('div', { class: 'room-wait' }, h('div', { class: 'spinner' }), h('p', {}, this.isHost ? T('正在開房…', 'Opening the room…') : T('正在連線到房間…', 'Connecting to the room…'))));
@@ -290,6 +291,7 @@ export class RoomScreen {
     // At the end the last step's title ("Round 4: vote") would be stale.
     this.phaseEl.textContent = ended ? T('遊戲結束', 'Game over') : pub.phase ? L(pub.phase.title) : '';
     this.cardBtn.classList.toggle('hidden', !priv?.card);
+    if (pub.phase?.tint) pub.phase.tint.forEach((c, i) => document.body.style.setProperty(`--t${i + 1}`, c)); // the party backdrop
     this.timer = pub.timer;
     const first = !this.sections.size;
 
@@ -356,8 +358,9 @@ export class RoomScreen {
     }
     this.news = news;
     // A board may ask for confetti (a gift opened, an award), once.
-    const burst = v.stage === 'play' ? [priv?.board || pub.board].flat().find((b) => b?.burst)?.burst : null;
-    if (burst && burst !== this.burst && !first) confetti({ count: 90, duration: 2400 });
+    const show = v.stage === 'play' ? [priv?.board || pub.board].flat().find((b) => b?.burst) : null;
+    const burst = show?.burst;
+    if (burst && burst !== this.burst && !first) confetti({ count: 90, duration: 2600, emoji: show.fx, sides: true });
     this.burst = burst || this.burst;
     // News at night (you saw the thief, you were picked): bring it into view, but no buzz on the table.
     const seeKey = !turnKey && night && p?.kind === 'info' && p.tone !== 'done' ? JSON.stringify([p.title, p.lines]) : null;
@@ -371,7 +374,7 @@ export class RoomScreen {
       const named = ROOM_GAMES[v.game]?.roles.length || NAMED_ROLES.includes(v.game); // elsewhere the card shows a word, not a role
       addPlay({ id: v.gid, game: v.game, outcome: v.priv.outcome, team: c?.team, role: named && c?.title ? { title: c.title, emoji: c.emoji } : null, pts: v.pts, n: v.n });
     }
-    if (v.stage === 'end' && !this.celebrated) { this.celebrated = true; if (priv?.outcome === 'win' || (!priv && (this.isHost || this.isTv))) confetti(); if (this.isHost) sfx('end'); }
+    if (v.stage === 'end' && !this.celebrated) { this.celebrated = true; if (pub.reveal?.party) fireworks(); else if (priv?.outcome === 'win' || (!priv && (this.isHost || this.isTv))) confetti(); if (this.isHost) sfx('end'); }
     if (v.stage !== 'end') this.celebrated = false;
   }
 
@@ -555,9 +558,9 @@ export class RoomScreen {
     if (p.kind === 'buttons') {
       return h('div', { class: cls }, head(p.title), ...text(p.text),
         h('div', { class: 'btn-col' }, p.buttons.map((b) => h('button', {
-          class: `btn big ${b.style || ''} ${b.c ? 'party-card' : ''}`, style: b.c ? { '--c1': b.c[0], '--c2': b.c[1] } : null,
+          class: `btn big ${b.style || ''} ${b.c ? 'party-card' : ''}`, style: b.c ? { '--c1': b.c[0], '--c2': b.c[1], '--c3': b.c[2] || b.c[0] } : null,
           onclick: (e) => { e.currentTarget.closest('.btn-col').querySelectorAll('button').forEach((x) => { x.disabled = true; }); send(p.id, { choice: b.id }); },
-        }, b.c ? [h('b', {}, L(b.label)), h('small', {}, L(b.sub))] : L(b.label)))),
+        }, b.c ? [h('b', {}, L(b.label)), b.sub ? h('small', {}, L(b.sub)) : null] : L(b.label)))),
         p.card ? this.holdCard(v.priv.card) : null); // the speaker can look at their card again
     }
     const extra = renderExtraPanel(p, { send, hostNow: () => this.hostNow(), canvas: this.canvas, cls, head, text, kit });
@@ -600,7 +603,7 @@ export class RoomScreen {
           if (gid === 'p') { const at = (i) => v.players.findIndex((x) => `p${x.seat}` === i.id); items.sort((a, b) => at(a) - at(b)); }
           const cols = p.cols?.[gid] || (gid === 'c' ? 3 : null);
           return h('div', { class: `grid ${cols === 3 ? 'three' : ''} ${p.layout === 'words' ? 'words' : ''} ${gid === 'p' ? 'names' : ''}`, style: cols && cols !== 3 ? { gridTemplateColumns: `repeat(${cols}, 1fr)` } : null }, items.map((it) => {
-            const c = h('button', { class: `cell ${gid === 'c' ? 'center-card' : ''} ${it.tone ? `tone-${it.tone}` : ''} ${it.gift ? 'gift-cell' : ''}`, disabled: !!it.disabled, onclick: () => toggleItem(it) },
+            const c = h('button', { class: `cell ${gid === 'c' ? 'center-card' : ''} ${it.tone ? `tone-${it.tone}` : ''} ${it.gift ? 'gift-cell' : ''}`, style: it.gift ? paper(it.gift) : null, disabled: !!it.disabled, onclick: () => toggleItem(it) },
               it.gift ? [giftBox(it.gift, { open: it.open }), h('span', { class: 'gift-who' }, L(it.label)), h('span', { class: 'cell-sub' }, L(it.sub))]
                 : gid === 'p' ? [h('span', { class: `cell-main small-name ${nameWidth(it.label) > 6 ? 'long' : ''}` }, it.label)]
                 : [h('span', { class: 'cell-main' }, L(it.label)), it.sub ? h('span', { class: 'cell-sub' }, L(it.sub)) : null]);

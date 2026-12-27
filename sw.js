@@ -1,5 +1,5 @@
 // Offline support: network first, so updates show up right away; the saved copy steps in when the network is slow or gone.
-const CACHE = 'bgmc-v31';
+const CACHE = 'bgmc-v32';
 const FILES = [
   './',
   'index.html',

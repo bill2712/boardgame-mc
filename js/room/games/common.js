@@ -278,11 +278,12 @@ export const bidAbove = (b, last) => !last || b.q > last.q || (b.q === last.q &&
 
 /**
  * Build a room game from the usual parts: player range, options, an optional role list and the script.
+ * party: true gives the game the loud, many-coloured backdrop (see body.party in style.css).
  * finish: { icon, label, done } for a game that is not endless but whose middle part the host may cut short.
  */
-export function engine({ id, min, max, options = [], roles = [], endless = false, defaults = () => ({}), deck = null, extraCheck = null, summary = null, finish = null, run }) {
+export function engine({ id, min, max, options = [], roles = [], endless = false, defaults = () => ({}), deck = null, extraCheck = null, summary = null, finish = null, party = false, run }) {
   const e = {
-    id, min, max, options, roles, endless, defaults, finish, run,
+    id, min, max, options, roles, endless, defaults, finish, party, run,
     check(setup, n) {
       const errors = [];
       const warnings = [];

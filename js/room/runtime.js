@@ -169,7 +169,7 @@ export class RoomRuntime {
   changed() { if (!this.replay) this.onChange(); }
 
   // ---------- public state ----------
-  phase(title, opts = {}) { this.pub.phase = { title, night: !!opts.night }; this.changed(); }
+  phase(title, opts = {}) { this.pub.phase = { title, night: !!opts.night, ...(opts.tint ? { tint: opts.tint } : {}) }; this.changed(); }
   track(steps, current) { this.pub.track = steps ? { steps, current } : null; this.changed(); }
   progress(p) { this.pub.progress = p; this.changed(); }
   reveal(r) { this.pub.reveal = r; this.changed(); }
