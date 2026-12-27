@@ -100,6 +100,11 @@ test('room: cheese thief plays to the end with every player count', async () => 
         assert.ok(['good', 'evil', 'neutral'].includes(g.result));
         const thieves = g.pub.reveal.rows.filter((r) => r.main.en.includes('Cheese Thief'));
         assert.equal(thieves.length, 1, 'exactly one thief');
+        const mice = g.pub.reveal.rows.filter((r) => r.main.en.includes('Fall Mouse'));
+        assert.equal(mice.length, fall && n >= 6 ? 1 : 0, `Fall Mouse n=${n} ticked=${fall}`);
+        const told = /Fall Mouse is in this game/;
+        assert.equal(told.test(cheese.check(setup, n).summary.en), mice.length === 1, 'the lobby says whether it is in');
+        if (mice[0]?.main.en.includes('(Follower)')) assert.match(JSON.stringify(g.priv.get(mice[0].seat).card), /still the Fall Mouse/);
         const followers = g.pub.reveal.rows.filter((r) => r.main.en.includes('(Follower)')).length;
         if (n >= 6) assert.equal(followers, n === 6 ? 1 : n <= 9 ? 2 : 3, `followers n=${n}`);
         if (n === 4) assert.equal(followers, 0);

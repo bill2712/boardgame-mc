@@ -2,7 +2,7 @@
 // The phones show who else is awake, so nobody needs to open their eyes at the table.
 
 import { tx, shuffle, randInt } from '../../util.js';
-import { DICE, R, RESULT, SPREAD_LABEL, rollDice, followerRule, followerCount, cheeseWinner } from '../../games/cheese-thief.js';
+import { DICE, R, RESULT, withFall, SPREAD_LABEL, rollDice, followerRule, followerCount, cheeseWinner } from '../../games/cheese-thief.js';
 import { pickPanel, infoPanel, buttonsPanel, checkPick } from '../runtime.js';
 import { lookAtCards, discuss, vote, tally, playerItems, seatOf } from './common.js';
 
@@ -14,6 +14,8 @@ export function cheesePersonal(role, follower, winner) {
   if (winner === 'good') return role === 'sleepy' && !follower;
   return role === 'thief' || follower;
 }
+
+const FALL_FOLLOWER = tx('你仍然是背鍋鼠：自己得到最高票，就會獨自勝利。', 'You are still the Fall Mouse: with the most votes you win alone.');
 
 export default {
   id: 'cheese-thief',
@@ -33,7 +35,7 @@ export default {
     if (n < this.min) errors.push(tx(`最少要 ${this.min} 位玩家（現在 ${n} 位）。`, `Needs at least ${this.min} players (now ${n}).`));
     if (n > this.max) errors.push(tx(`最多 ${this.max} 位玩家（現在 ${n} 位）。`, `At most ${this.max} players (now ${n}).`));
     if (setup.opts.fall && n < 6) warnings.push(tx('背鍋鼠要 6 人或以上才會加入，這局不會使用。', 'The Fall Mouse is only used with 6 or more players, so not this game.'));
-    return { errors, warnings, summary: n >= this.min && n <= this.max ? followerRule(n, setup.opts.spread !== false) : tx(`${n} 位玩家`, `${n} players`) };
+    return { errors, warnings, summary: n >= this.min && n <= this.max ? withFall(followerRule(n, setup.opts.spread !== false), setup.opts.fall && n >= 6) : tx(`${n} 位玩家`, `${n} players`) };
   },
 
   async run(g, setup) {
@@ -67,14 +69,14 @@ export default {
         emoji: f ? '🤝' : R[id].emoji,
         title: f ? tx(`${R[id].name.zh}（已成為共犯）`, `${R[id].name.en} (now a Follower)`) : R[id].name,
         team: f ? 'evil' : R[id].team,
-        body: [diceLine, f ? tx('你是芝士大盜的共犯：芝士大盜沒有被投中，你就勝利。', 'You are a Follower: you win if the Cheese Thief is not caught.') : R[id].desc],
+        body: [diceLine, f ? tx('你是芝士大盜的共犯：芝士大盜沒有被投中，你就勝利。', 'You are a Follower: you win if the Cheese Thief is not caught.') : R[id].desc, ...(f && id === 'fall' ? [FALL_FOLLOWER] : [])],
       };
     };
     for (const s of seats) g.card(s, cardFor(s));
 
     g.phase(tx('查看身份', 'Your role'));
-    await lookAtCards(g, tx('每部手機已經派了身份，也擲好了骰子。請偷偷查看，記住後按「我記住了」。請在桌子中間放一件小物品當作芝士。',
-      'Every phone has a role and a dice roll. Look secretly and tap "Got it". Put a small object in the middle as the cheese.'));
+    await lookAtCards(g, withFall(tx('每部手機已經派了身份，也擲好了骰子。請偷偷查看，記住後按「我記住了」。請在桌子中間放一件小物品當作芝士。',
+      'Every phone has a role and a dice roll. Look secretly and tap "Got it". Put a small object in the middle as the cheese.'), fall));
 
     // 4 players: each Sleepyhead with two different numbers picks one wake-up hour.
     if (four) {
@@ -289,7 +291,7 @@ export default {
             n <= 6 ? tx(`芝士大盜是 ${who(thief)}。`, `The Cheese Thief is ${who(thief)}.`)
               : n === 7 ? tx(`另一位共犯是 ${g.names(mate).zh}。你不知道誰是芝士大盜。`, `The other Follower is ${g.names(mate).en}. You do not know who the thief is.`)
                 : tx(`芝士大盜是 ${who(thief)}，${others(mate).zh}`, `The Cheese Thief is ${who(thief)} and ${others(mate).en}`),
-            tx('你現在和芝士大盜同一隊：大盜沒有被投中，你就勝利。', 'You are now on the thief\'s side: you win if the thief is not caught.'), close]);
+            tx('你現在和芝士大盜同一隊：大盜沒有被投中，你就勝利。', 'You are now on the thief\'s side: you win if the thief is not caught.'), ...(roleOf(s) === 'fall' ? [FALL_FOLLOWER] : []), close]);
         }
         if (s === thief) return infoPanel(tx('🤝 你的共犯', '🤝 Your Followers'), [tx(`你的共犯：${g.names(picked).zh}`, `Your Followers: ${g.names(picked).en}`), close]);
         return infoPanel(tx('😴 你沒有被選中', '😴 You were not picked'), [tx('你不是共犯，身份沒有改變。', 'You are not a Follower; your role has not changed.'), close]);
@@ -303,7 +305,7 @@ export default {
     // ---------- day ----------
     g.track(null);
     g.phase(tx('白天', 'Day'));
-    await discuss(g, setup.opts.talk * 60, tx('天亮了！所有人請睜開眼睛。芝士不見了！開始討論誰是芝士大盜。', 'Dawn! Everyone open your eyes. The cheese is gone! Discuss who the Cheese Thief is.'));
+    await discuss(g, setup.opts.talk * 60, withFall(tx('天亮了！所有人請睜開眼睛。芝士不見了！開始討論誰是芝士大盜。', 'Dawn! Everyone open your eyes. The cheese is gone! Discuss who the Cheese Thief is.'), fall));
     g.phase(tx('投票', 'Vote'));
     const votes = await vote(g, { text: tx('投票時間！請在手機選擇你認為是芝士大盜的玩家。', 'Time to vote! Pick the Cheese Thief on your phone.') });
 

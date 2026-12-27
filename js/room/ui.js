@@ -17,7 +17,7 @@ import { ROOM_GAMES } from './games/index.js';
 import { gapScale } from '../speed.js';
 import { VERSION, reloadApp } from '../version.js';
 import { keepAwake } from '../awake.js';
-import { T, kit, setKit, setExitRoom, devicePid, savedName, saveName } from './shared.js';
+import { T, kit, setKit, setExitRoom, devicePid, takePageSetup, savedName, saveName } from './shared.js';
 import { RoomScreen } from './screen.js';
 import { BOT_NAMES, DemoNet, Bot } from './demo.js';
 
@@ -187,6 +187,8 @@ function startHosting(app, gameId, key) {
   cur = { key, host, screen };
   window.addEventListener('beforeunload', onBeforeUnload);
   keepAwake();
+  host.pageSetup = takePageSetup(gameId);
+  host.onPageSetup = () => kit.toast(T('已套用你在遊戲頁選好的設定。', 'Your settings from the game page are in use.'));
   host.open(loadSavedRoom(gameId)).catch((e) => screen.fatal(e));
 }
 

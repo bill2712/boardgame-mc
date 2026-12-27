@@ -62,3 +62,33 @@ test('saved setups on the setup page and in the room lobby', { timeout: 120000 }
     await servers.close();
   }
 });
+
+test('what is ticked on the game page is ticked in the room opened from it', { timeout: 120000 }, async () => {
+  const servers = await startServers({});
+  const browser = await launch();
+  const errors = [];
+  const inRoom = async (p) => {
+    await p.click('.setup-room');
+    await p.waitForFunction(() => /^\d{4}$/.test(document.querySelector('.pin-big')?.textContent || ''), null, { timeout: 30000 });
+    return p.locator('.settings-sec .row', { hasText: '背鍋鼠' }).locator('.switch').getAttribute('aria-checked');
+  };
+  try {
+    const p = await newPage(browser, errors);
+    await p.goto(servers.url('#/game/cheese-thief'));
+    const fall = p.locator('.role', { hasText: '背鍋鼠' });
+    await fall.locator('.switch').click();
+    await setPlayers(p, 10);
+    assert.equal(await fall.locator('.switch').getAttribute('aria-checked'), 'true', 'still ticked for ten players');
+    assert.equal(await inRoom(p), 'true', 'the Fall Mouse is in the room too');
+    await p.waitForSelector('text=已套用你在遊戲頁選好的設定');
+
+    // A fresh page where nothing was changed: the room starts with its own settings.
+    const q = await newPage(browser, errors);
+    await q.goto(servers.url('#/game/cheese-thief'));
+    assert.equal(await inRoom(q), 'false');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await servers.close();
+  }
+});
