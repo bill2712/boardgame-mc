@@ -50,11 +50,23 @@ export function drawCard(card) {
   c.height = Math.ceil(H);
 
   const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#1e1b4b');
-  bg.addColorStop(1, '#0f172a');
+  const stops = card.party ? ['#c2185b', '#8e24aa', '#5f3dc4', '#1864ab', '#0b7285'] : ['#1e1b4b', '#0f172a'];
+  stops.forEach((x, i) => bg.addColorStop(i / (stops.length - 1), x));
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = 'top';
+  if (card.party) { // scattered paper, the same every time
+    const paper = ['#ffd166', '#ff4fa3', '#06d6a0', '#4dd2ff', '#ff9f1c', '#8be300'];
+    for (let i = 0; i < H / 9; i++) {
+      ctx.save();
+      ctx.translate((i * 397) % W, (i * 211) % H);
+      ctx.rotate(i);
+      ctx.fillStyle = paper[i % paper.length];
+      ctx.globalAlpha = 0.55;
+      ctx.fillRect(-7, -4, 14, 8);
+      ctx.restore();
+    }
+  }
 
   let y = PAD;
   ctx.fillStyle = '#c4b5fd';
@@ -72,7 +84,7 @@ export function drawCard(card) {
 
   for (const r of rows) {
     const tone = TONE[r.tone] || '#64748b';
-    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    ctx.fillStyle = card.party ? 'rgba(18,16,54,0.72)' : 'rgba(255,255,255,0.07)';
     roundRect(ctx, PAD, y, inner, r.h, 22);
     ctx.fill();
     ctx.fillStyle = tone;

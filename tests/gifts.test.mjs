@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RoomRuntime } from '../js/room/runtime.js';
 import { ROOM_GAMES } from '../js/room/games/index.js';
-import { CARDS, PTS, ACTS, FORFEITS } from '../js/room/games/gifts.js';
+import { CARDS, PTS, ACTS, FORFEITS, minutes } from '../js/room/games/gifts.js';
 
 const engine = ROOM_GAMES['gift-swap'];
 const rand = (a) => a[Math.floor(Math.random() * a.length)];
@@ -78,7 +78,10 @@ test('gifts: nobody else learns who brought what before the reveal', async () =>
       if (!t || !by || /Vote|Last swap|reveal/i.test(g.pub.phase.title.en)) return;
       assert.ok(t.items.every((i) => i.by === null));
       assert.ok(!('giver' in t.items[0]));
-      for (const s of g.range()) assert.equal(g.priv.get(s).notes.length, 1, 'a phone only knows its own gift');
+      for (const s of g.range()) {
+        const told = g.lines.filter((l) => l.startsWith(`P${s}x now knows`)).length;
+        assert.ok(g.priv.get(s).notes.length <= 1 + told + 1, 'a phone only knows its own gift and what its spies found');
+      }
     } });
   }
 });
@@ -126,7 +129,7 @@ test('gifts: a locked gift cannot be chosen or blown away', async () => {
     const locked = (table(g)?.items || []).filter((i) => i.lock).map((i) => i.seat);
     for (const s of g.range()) {
       const p = g.priv.get(s).panel;
-      if (p?.id !== 'gift' || /shield will you steal/.test(p.title.en) || !/Swaps/.test(g.pub.phase.title.en)) continue;
+      if (p?.id !== 'gift' || /shield will you steal|Whose secret/.test(p.title.en) || !/Swaps/.test(g.pub.phase.title.en)) continue;
       for (const x of locked) { checked++; assert.ok(!p.items.some((i) => i.id === `g${x}`), 'a locked gift is not on offer'); }
     }
   } });
@@ -193,4 +196,97 @@ test('gifts: what players type is trimmed, and the lists are long enough', async
   for (const r of g.pub.reveal.rows) assert.ok([...r.main.zh].length < 32, r.main.zh);
   assert.ok(ACTS.length >= 15 && FORFEITS.length >= 10);
   for (const l of [ACTS, FORFEITS]) assert.equal(new Set(l.map((x) => x[0])).size, l.length);
+});
+
+test('gifts: the hint step does not end on the giver\'s own tap', async () => {
+  let checked = 0;
+  for (let i = 0; i < 6 && !checked; i++) {
+    let by = null;
+    let sentAt = 0;
+    await play(6, { rounds: 4, shields: 0 }, {
+      script: (g, s, p) => {
+        if (p.id !== 'newhint') return wants('hint')(g, s, p);
+        if (/is yours/.test(p.title.en)) { by = s; sentAt = 1; return { value: 'giver' }; } // the giver is first
+        setTimeout(() => { if (g.priv.get(s).panel === p) g.action(s, 'newhint', { value: 'fake' }); }, 9);
+        return false;
+      },
+      onChange: (g) => {
+        if (!sentAt || g.priv.get(by)?.panel?.title.en !== '✍️ Sent') return;
+        const typing = g.range().filter((s) => g.priv.get(s).panel?.id === 'newhint').length;
+        if (typing) checked++; // the giver has sent, and the others are still writing
+      },
+    });
+  }
+  assert.ok(checked);
+});
+
+test('gifts: inside info goes to one phone only, and it is true', async () => {
+  let notes = 0;
+  for (let i = 0; i < 6 && !notes; i++) {
+    const g = await play(6, { rounds: 4 }, { script: wants('spy') });
+    const by = broughtBy(g);
+    for (const s of g.range()) {
+      const seen = new Set();
+      for (const x of g.priv.get(s).notes.slice(1)) {
+        const [, no, who] = x.en.match(/No\. (\d+) was brought by P(\d+)x/);
+        assert.equal(by.get(Number(no)), Number(who));
+        assert.notEqual(Number(who), s, 'not about their own gift');
+        assert.ok(!seen.has(no), 'never the same secret twice');
+        seen.add(no);
+        notes++;
+      }
+    }
+  }
+  assert.ok(notes);
+  const off = await play(5, { rounds: 4, guess: false }, { script: (g, s, p) => { if (p.id === 'card') assert.ok(!p.buttons.some((b) => b.id === 'spy'), 'useless without the guessing round'); return null; } });
+  assert.ok(off.pub.reveal);
+});
+
+test('gifts: a tie for the worst or the best gets one run-off; all level means no worst gift', async () => {
+  // Three players in a ring: everybody votes for a different gift, both times.
+  const ring = (g, s, p) => {
+    if (p.id !== 'best') return null;
+    const by = broughtBy(g);
+    return { picked: [p.items.find((i) => by.get(i.gift) === (s % 3) + 1).id] };
+  };
+  const g = await play(3, { more: false, guess: false }, { script: ring });
+  assert.equal(g.lines.filter((l) => l.startsWith('A tie! Vote again')).length, 2, 'one run-off each for worst and best');
+  assert.ok(g.lines.some((l) => /no worst gift/.test(l)));
+  assert.ok(!g.lines.some((l) => /forfeit/.test(l)), 'so nobody pays for it');
+  assert.deepEqual(Object.values(g.points), [3, 3, 3], 'the best is shared');
+  assert.ok(!g.range().some((s) => g.priv.get(s).outcome === 'lose'));
+});
+
+test('gifts: somebody who leaves right after being chosen is not swapped with', async () => {
+  let gone = 0;
+  for (let i = 0; i < 8 && !gone; i++) {
+    let out = null;
+    const g = await play(6, { rounds: 3, shields: 0, finale: false }, { script: (x, s, p) => {
+      if (p.id === 'gift' && !out && /Whose gift/.test(p.title.en)) { out = Number(p.items[0].id.slice(1)); setTimeout(() => x.removeSeat(out), 0); return { picked: [p.items[0].id] }; }
+      return wants('force')(x, s, p);
+    } });
+    if (g.lines.some((l) => l.includes('has left, so there is no swap'))) gone++;
+    assert.ok(g.pub.reveal);
+  }
+  assert.ok(gone);
+});
+
+test('gifts: white text can be read on every party colour, and every wrapping paper is different', async () => {
+  const lum = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../js/room/games/gifts.js', import.meta.url), 'utf8'));
+  const lists = src.split('\n').filter((l) => !/TINTS|^  \[?\['#/.test(l)).flatMap((l) => [...l.matchAll(/\[('#[0-9a-f]{6}'(?:, '#[0-9a-f]{6}')*)\]/g)].map((m) => m[1].match(/#[0-9a-f]{6}/g)));
+  assert.ok(lists.length > 20);
+  for (const l of lists) { assert.equal(l.length, 3, `three colours: ${l}`); for (const c of l) assert.ok(1.05 / (lum(c) + 0.05) >= 4.5, `${c} is too light for white text`); }
+  const w = await import('node:fs').then((fs) => fs.readFileSync(new URL('../js/room/widgets.js', import.meta.url), 'utf8'));
+  const papers = w.slice(w.indexOf('const PAPER = ['), w.indexOf('const paperOf')).match(/\['#.*?'\]/g);
+  assert.equal(papers.length, engine.max);
+  assert.equal(new Set(papers.map((x) => x.split(',').slice(0, 2).join())).size, engine.max);
+  assert.equal(new Set(papers.map((x) => x.split(',')[4])).size, engine.max, 'and its own bow');
+});
+
+test('gifts: the lobby says how long it takes and how to make it shorter', () => {
+  assert.equal(minutes({ rounds: 2, open: 'one' }, 8), 20);
+  assert.ok(minutes({ rounds: 1, open: 'all' }, 20) < minutes({ rounds: 2, open: 'one' }, 20));
+  assert.match(JSON.stringify(engine.check({ roles: {}, opts: defaults }, 20)), /減少回合/);
+  assert.doesNotMatch(JSON.stringify(engine.check({ roles: {}, opts: defaults }, 8)), /減少回合/);
 });

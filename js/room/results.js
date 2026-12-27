@@ -6,15 +6,17 @@ import { settings } from '../settings.js';
 import { unlockWith, resetVoiceMemory } from '../speech.js';
 import { shareCard } from '../shareimg.js';
 import { T, kit } from './shared.js';
+import { giftBox, paper } from './widgets.js';
 
 /** Mixed into RoomScreen (see screen.js). */
 export const resultMethods = {
   renderReveal(r, outcome) {
     return h('div', { class: 'room-reveal' },
-      outcome ? h('div', { class: `outcome ${outcome}` }, outcome === 'win' ? T('🎉 你贏了！', '🎉 You win!') : r.party ? T('🎁 禮物帶回家！', '🎁 Enjoy your gift!') : outcome === 'draw' ? T('🤝 平手', '🤝 A tie') : T('😢 你輸了', '😢 You lose')) : null,
+      outcome ? h('div', { class: `outcome ${r.party ? 'party-end' : outcome}` }, outcome === 'win' && r.party ? T('🌟 你是派對之星！', '🌟 You are the star of the party!') : outcome === 'win' ? T('🎉 你贏了！', '🎉 You win!') : r.party ? T('🎁 禮物帶回家！', '🎁 Enjoy your gift!') : outcome === 'draw' ? T('🤝 平手', '🤝 A tie') : T('😢 你輸了', '😢 You lose')) : null,
       h('div', { class: `winner-line win-${r.team || 'none'}` }, L(r.winner)),
-      h('div', { class: 'reveal-list' }, r.rows.map((row) => h('div', { class: `reveal team-${row.team} ${row.dead ? 'dead' : ''} ${row.top ? 'voted' : ''}` },
-        h('div', { class: 'rv-head' }, h('b', {}, row.name), row.dead ? ' 💀' : '', row.top ? ' 👉' : '', row.votes != null ? h('span', { class: 'rv-votes' }, `🗳️ ${row.votes}`) : null),
+      h('div', { class: 'reveal-list' }, r.rows.map((row) => h('div', { class: `reveal team-${row.team} ${row.dead ? 'dead' : ''} ${row.top ? 'voted' : ''} ${row.gift ? 'rv-gift' : ''} ${row.star ? 'rv-star' : ''}`, style: row.gift ? paper(row.gift) : null },
+        row.gift ? giftBox(row.gift, { open: true }) : null,
+        h('div', { class: 'rv-head' }, h('b', {}, row.name), row.star ? ' 🌟' : '', row.dead ? ' 💀' : '', row.top ? ' 👉' : '', row.votes != null ? h('span', { class: 'rv-votes' }, `🗳️ ${row.votes}`) : null),
         h('div', {}, row.from ? h('span', { class: 'muted' }, `${L(row.from)} → `) : null, L(row.main)),
         row.sub ? h('div', { class: 'muted small' }, typeof row.sub === 'string' ? row.sub : L(row.sub)) : null,
         row.votedFor === undefined ? null : h('div', { class: 'muted small' }, row.votedFor ? T(`投給 ${row.votedFor}`, `Voted for ${row.votedFor}`) : T('沒有投票', 'Did not vote'))))),
@@ -45,7 +47,7 @@ export const resultMethods = {
 
   revealCard(r) {
     return {
-      game: L(this.meta.name), title: T('遊戲結果', 'Game result'), winner: L(r.winner), team: r.team || 'none',
+      game: L(this.meta.name), title: T('遊戲結果', 'Game result'), winner: L(r.winner), team: r.team || 'none', party: !!r.party,
       rows: r.rows.map((row) => ({
         name: row.name, tone: row.team, dead: row.dead,
         main: `${row.from ? `${L(row.from)} → ` : ''}${L(row.main)}`,
